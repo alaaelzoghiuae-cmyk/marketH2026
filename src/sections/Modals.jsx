@@ -956,7 +956,7 @@ export function renderLoginModal(ctx) {
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <a
-                      href={`https://wa.me/${String(siteSettings.whatsappNumber || '201285854144').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً إدارة ${siteSettings.storeName || 'ELZOGHBI'}، قمت بطلب استعادة كلمة المرور لحساب: ${forgotStepStatus.clientName} (${forgotStepStatus.phone})، يرجى التفعيل أو إرسال كود OTP.`)}`}
+                      href={`https://wa.me/${String(siteSettings.whatsappNumber || '+44 7412 835581').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً إدارة ${siteSettings.storeName || 'ELZOGHBI'}، قمت بطلب استعادة كلمة المرور لحساب: ${forgotStepStatus.clientName} (${forgotStepStatus.phone})، يرجى التفعيل أو إرسال كود OTP.`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="flex-1 py-2 px-3 rounded-xl bg-go text-go-ink font-extrabold text-center shadow-xs"

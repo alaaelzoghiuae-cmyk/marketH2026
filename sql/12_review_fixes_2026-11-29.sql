@@ -124,7 +124,7 @@ grant execute on function public.get_cache_versions() to anon, authenticated;
 -- A5. [S3] Correct the stored placeholder WhatsApp in site_settings.settings
 --     (only while it still holds the placeholder value).
 update public.site_settings
-set settings = settings || '{"whatsappUrl":"https://wa.me/201285854144","whatsappNumber":"01285854144"}'::jsonb,
+set settings = settings || '{"whatsappUrl":"https://wa.me/447412835581","whatsappNumber":"+44 7412 835581"}'::jsonb,
     updated_at = now()
 where id = 'main'
   and coalesce(settings ->> 'whatsappUrl', '') like '%201012345678%';
