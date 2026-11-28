@@ -3474,8 +3474,8 @@ const pullFromSupabaseCloud = async (silent = false) => {
             if (cand.length > 0) {
               const alive = new Set();
               let allOk = true;
-              for (let i = 0; i < cand.length; i += 50) {
-                const chunk = cand.slice(i, i + 50);
+              for (let i = 0; i < cand.length; i += 200) {
+                const chunk = cand.slice(i, i + 200);
                 const inList = chunk.map(id => '"' + id.replace(/"/g, '') + '"').join(',');
                 const rr = await fetch(`${sbUrl}/rest/v1/spare_parts?select=id&id=in.(${encodeURIComponent(inList)})`, { headers: sbHeaders(sbKey) });
                 if (!rr.ok) { allOk = false; break; }
