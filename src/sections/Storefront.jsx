@@ -1719,7 +1719,7 @@ export function renderStickyCartBar(ctx) {
 }
 
 export function renderStorefront(ctx) {
-  const { calculatePartPrice, cartSummary, changeCols, currentGroup, favoritePartIds, fetchSparePartsSliceOnDemand, filteredParts, isCategoryHidden, isPartCashbackEnabled, mobileCols, mobileFiltersExpanded, partPassesStoreFilters, productsGridAnchorRef, publicBrands, publicModels, publicPartCountByModelIdMap, publicParts, renderProductCard, renderSourcingBanner, renderStickyCartBar, searchQuery, selectedBrand, selectedCategory, selectedModelId, setMobileFiltersExpanded, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setStoreExtraEightShown, setStorePage, setStorePriceRangeFilter, setStoreSortBy, setStoreStockFilter, siteSettings, storeExtraEightShown, storeGridTopRef, storePage, storePriceRangeFilter, storeSortBy, storeStockFilter } = ctx;
+  const { calculatePartPrice, cartSummary, catalogHasMore, loadNextCatalogWave, changeCols, currentGroup, favoritePartIds, fetchSparePartsSliceOnDemand, filteredParts, isCategoryHidden, isPartCashbackEnabled, mobileCols, mobileFiltersExpanded, partPassesStoreFilters, productsGridAnchorRef, publicBrands, publicModels, publicPartCountByModelIdMap, publicParts, renderProductCard, renderSourcingBanner, renderStickyCartBar, searchQuery, selectedBrand, selectedCategory, selectedModelId, setMobileFiltersExpanded, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setStoreExtraEightShown, setStorePage, setStorePriceRangeFilter, setStoreSortBy, setStoreStockFilter, siteSettings, storeExtraEightShown, storeGridTopRef, storePage, storePriceRangeFilter, storeSortBy, storeStockFilter } = ctx;
     const catCounts = {};
     publicParts.filter(p => partPassesStoreFilters(p, true)).forEach(p => {
       const normCat = normalizePartCategory(p.category, p.name);
@@ -2290,6 +2290,19 @@ export function renderStorefront(ctx) {
                     الصفحة التالية ←
                   </button>
                 </div>
+              </div>
+            )}
+
+            {!hasActiveFilters && catalogHasMore && (
+              <div className="flex justify-center py-2">
+                <button
+                  type="button"
+                  onClick={() => loadNextCatalogWave()}
+                  className="px-7 py-3 rounded-full bg-surface border border-line hover:border-[#0071E3] text-fg text-xs sm:text-sm font-extrabold transition flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>عرض المزيد من منتجات المتجر</span>
+                </button>
               </div>
             )}
           </div>
