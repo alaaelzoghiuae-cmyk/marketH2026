@@ -2243,6 +2243,16 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
             colsList = realTable === 'brands' ? ['name'] : ['id'];
             continue;
           }
+          if (res.status === 401 || res.status === 403) {
+            // [F1] Against a locked-down DB (sql/12 PART C) one forbidden column
+            // (e.g. cost_price for anon) fails the whole request with 42501.
+            // Retry once without the secret price columns instead of returning
+            // nothing — the dashboard keeps working, minus the costs it may no
+            // longer read, until Supabase Auth admin login is wired.
+            const SECRET_COLS = ['cost_price', 'vip_price', 'tier_economy_price', 'tier_first_class_price', 'tier_original_price'];
+            const stripped = colsList.filter(c => !SECRET_COLS.includes(c));
+            if (stripped.length > 0 && stripped.length < colsList.length) { colsList = stripped; continue; }
+          }
           break;
         }
       } catch (err) {}
