@@ -73,7 +73,7 @@ export function renderPrintModal(ctx) {
                   <p className="text-[11px] text-slate-600">
                     {effectiveMode === 'picking'
                       ? 'مستند داخلي للمخازن: إذن تحضير ومراجعة وفحص أصناف'
-                      : `فاتورة مبيعات وضمان معتمدة — واتساب / خدمة العملاء: ${siteSettings.whatsappNumber || '01012345678'}`}
+                      : `فاتورة مبيعات وضمان معتمدة — واتساب / خدمة العملاء: ${siteSettings.whatsappNumber || '01285854144'}`}
                   </p>
                 </div>
               </div>
