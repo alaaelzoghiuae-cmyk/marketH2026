@@ -2058,6 +2058,12 @@ const invalidateSessionTableCache = (tableName) => {
 // Storefront gets only public columns. cost_price / warranty_text / compatible_models are NOT in the public list
 // (cost lives in spare_parts_private → admin only; warranty/compat load on product open).
 const PART_ADMIN_COLUMNS = 'id,sku,model_id,category,name,quality_grade,colors,compatible_models,warranty_text,image,stock,low_stock_threshold,max_order_qty,cost_price,base_price,custom_group_prices,waitlist_count,sold_out,created_at';
+// [F1] Tables whose admin view needs columns the public list must never carry (cost_price).
+// sbFetchTable uses these ONLY in the admin context; everyone else gets TABLE_LIGHT_COLUMNS.
+const TABLE_ADMIN_COLUMNS = {
+  spare_parts: PART_ADMIN_COLUMNS,
+  auto_templates: 'id,sku_prefix,category,name_pattern,quality_grade,colors,warranty_text,image_key,cost_price,base_price,default_stock,low_stock_threshold,max_order_qty,enabled',
+};
 const TABLE_LIGHT_COLUMNS = {
   guide_phones: 'id,data,created_at,updated_at',
   price_alerts: 'id,data,created_at,updated_at',
@@ -2068,7 +2074,7 @@ const TABLE_LIGHT_COLUMNS = {
     store_ads: 'id,badge,title,subtitle,theme,gradient,image,button_text,linked_part_id,layout,align,image_fit,overlay,show_badge,show_button,start_date,end_date,active,sort_order',
     showcase_bars: 'id,title,subtitle,badge_color,part_ids,active,sort_order',
     promo_codes: 'id,code,type,value,max_discount_cap,min_order_amount,usage_limit,used_count,expiry_date,description,active',
-    auto_templates: 'id,sku_prefix,category,name_pattern,quality_grade,colors,warranty_text,image_key,cost_price,base_price,default_stock,low_stock_threshold,max_order_qty,enabled',
+    auto_templates: 'id,sku_prefix,category,name_pattern,quality_grade,colors,warranty_text,image_key,base_price,default_stock,low_stock_threshold,max_order_qty,enabled',
     site_settings: 'id,settings,currencies,notifications,updated_at',
     clients: 'id,name,owner,phone,email,address,secondary_address,group_id,credit_limit,wallet_balance,ledger,status,type,account_type,avatar,avatar_bg,avatar_image,created_at,data',
     orders: 'id,client_id,client_name,group_id,currency,exchange_rate_used,status,payment_method,address,notes,items,delivery_fee_base,discount_base,wallet_used_base,total,admin_edited,admin_edit_note,created_at',
@@ -2127,8 +2133,12 @@ useEffect(() => {
           },
           then: async (resolve, reject) => {
             try {
-              const wantsSparePartsJoin = String(selectCols).includes('spare_parts');
-              const actualSelect = wantsSparePartsJoin ? 'id,brand,name,aliases' : selectCols;
+              // [F1] Never let a '*' select reach PostgREST through this shim: swap in the
+              // table's explicit public column list (spare_parts included). Admin reads go
+              // through sbFetchTable, which applies TABLE_ADMIN_COLUMNS in admin context.
+              const effectiveSelect = (!selectCols || selectCols === '*') ? (TABLE_LIGHT_COLUMNS[realTbl] || selectCols) : selectCols;
+              const wantsSparePartsJoin = String(effectiveSelect).includes('spare_parts');
+              const actualSelect = wantsSparePartsJoin ? 'id,brand,name,aliases' : effectiveSelect;
               const q = (filters.length ? '&' + filters.join('&') : '') + (limitNum ? `&limit=${limitNum}` : '');
               const res = await fetch(`${sbUrl}/rest/v1/${realTbl}?select=${encodeURIComponent(actualSelect)}${q}`, {
                 headers: sbHeaders(sbKey)
@@ -2169,7 +2179,7 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
     const realTable = resolveActualTableName(tableName);
     const isAdminCtx = (appPortal === 'admin' || adminAuthenticated);
     await ensureCacheVersions(sbUrl, sbKey);
-    let colsList = ((!select || select === '*') ? ((realTable === 'spare_parts' && isAdminCtx) ? PART_ADMIN_COLUMNS : (TABLE_LIGHT_COLUMNS[realTable] || 'id')) : select)
+    let colsList = ((!select || select === '*') ? ((isAdminCtx && TABLE_ADMIN_COLUMNS[realTable]) ? TABLE_ADMIN_COLUMNS[realTable] : (TABLE_LIGHT_COLUMNS[realTable] || 'id')) : select)
       .split(',')
       .map(c => c.trim())
       .filter(Boolean);
