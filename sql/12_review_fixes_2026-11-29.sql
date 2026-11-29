@@ -212,7 +212,28 @@ where id = 'ad_1793931438342'
 -- (_tierEconomyPrice etc.). Closing that needs an app-level split of that
 -- jsonb — out of scope here, recorded honestly.
 
--- C1. is_admin(): true only for the owner's Supabase Auth JWT.
+-- C0. PREREQUISITE (verified live 2026-11-29): the app ALREADY speaks
+--     Supabase Auth — sbHeaders sends the admin JWT when a session exists,
+--     and email login goes through adminSignIn + my_admin_profile(). The
+--     RBAC objects (admin_profiles, my_admin_profile, is_admin based on
+--     admin_profiles) also already exist live. The only missing piece is the
+--     owner row linking the Auth user to admin_profiles. Run ONCE:
+--
+--       insert into public.admin_profiles (user_id, role, display_name, is_active)
+--       select id, 'owner', 'المالك', true from auth.users
+--       where email = 'alaaelzoghiuae@gmail.com'
+--       on conflict (user_id) do update set role = 'owner', is_active = true;
+--
+--     Then log into the dashboard with the EMAIL (not the username) + the
+--     Auth password: the success toast reads "دخلت لوحة التحكم بحساب
+--     Supabase Auth ✓". Recommended hygiene: Supabase → Authentication →
+--     Providers → Email → disable "Allow new users to sign up".
+--
+-- C1. is_admin(): SKIP THIS if the RBAC is_admin() already exists live
+--     (it does — it checks admin_profiles by auth.uid(), which also covers
+--     future employee Auth users). The version below (email-claim based) is
+--     kept only as a fallback for a DB without the RBAC objects; running it
+--     would REPLACE the profile-based one.
 create or replace function public.is_admin()
 returns boolean
 language plpgsql
