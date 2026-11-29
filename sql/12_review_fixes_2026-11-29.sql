@@ -301,7 +301,7 @@ grant select (
   category, category_id, colors, compatible_models, created_at,
   custom_group_prices, description, image, image_url, image_urls, images,
   is_promoted_ad, is_vip_only, low_stock_threshold, max_order_qty, model_id,
-  name, old_price, quality_grade, search_aliases, sold_out, stock, thumbnail,
+  name, base_price, old_price, quality_grade, search_aliases, sold_out, stock, thumbnail,
   updated_at, waitlist_count, warranty_text
 ) on public.spare_parts to anon, authenticated;
 
