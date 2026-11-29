@@ -230,6 +230,11 @@ end;
 $$;
 
 -- C2. Public catalog tables: everyone may read; only the admin may write.
+--     NOTE: guide_phones does not exist yet on the live DB (it is created by
+--     sql/05_karambo_guide.sql, never run — the app serves the guide from its
+--     bundled seed meanwhile). The loop SKIPS any missing table instead of
+--     aborting; if you run sql/05 later, re-run PART C so the new tables
+--     (guide_phones, price_alerts) get their policies too.
 do $$
 declare t text;
 begin
@@ -237,6 +242,7 @@ begin
                            'store_ads','showcase_bars','promo_codes','feature_flags',
                            'guide_phones']
   loop
+    if to_regclass('public.' || t) is null then continue; end if;
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || '_public_read', t);
     execute format('create policy %I on public.%I for select to anon, authenticated using (true)', t || '_public_read', t);
@@ -254,6 +260,7 @@ begin
   foreach t in array array['orders','complaints','returns_list','sourcing_requests',
                            'account_requests','price_alerts','restock_waitlist']
   loop
+    if to_regclass('public.' || t) is null then continue; end if;
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || '_anon_insert', t);
     execute format('create policy %I on public.%I for insert to anon, authenticated with check (true)', t || '_anon_insert', t);
@@ -269,6 +276,7 @@ declare t text;
 begin
   foreach t in array array['clients','app_state_sync','auto_templates']
   loop
+    if to_regclass('public.' || t) is null then continue; end if;
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || '_admin_all', t);
     execute format('create policy %I on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t || '_admin_all', t);
