@@ -210,7 +210,7 @@ function KaramboAdminPanel({ ctx }) {
  <CategoryIconsAdmin categories={(ctx.getTopCategories ? ctx.getTopCategories(60) : []).map(c => c.cat)} overrides={(ctx.siteSettings || {}).categoryIcons || {}} onChange={(next) => ctx.setSiteSettings && ctx.setSiteSettings(prev => ({ ...prev, categoryIcons: next }))} />
  {/* Header */}
  <div className="flex items-center gap-3 flex-wrap">
- <img src={cfg.mascotUrl || '/karambo.png'} alt="كرومبو" className="w-12 h-12 rounded-2xl object-cover border border-line bg-[#0071E3]" />
+ <img src={cfg.mascotUrl || '/karambo-v2.png'} alt="كرومبو" className="w-12 h-12 rounded-2xl object-cover border border-line bg-[#0071E3]" />
  <div>
  <h2 className="text-xl font-black text-fg">كرومبو الشغلانة — مركز التحكم الكامل</h2>
  <p className="text-xs font-bold text-muted">تحكم شامل في الشريط، ألوانه، ترتيب وتخصيص الـ 11 خدمة، أسس الحسابات، الكتالوج العالمي، الأخبار، والرادار</p>
@@ -250,7 +250,7 @@ function KaramboAdminPanel({ ctx }) {
  <div className={`flex ${cfg.layout === 'compact' ? 'flex-row items-center' : 'flex-col sm:flex-row'} gap-3`}>
  <div className="flex items-center gap-3 shrink-0">
  {cfg.showMascot !== false && (
- <img src={cfg.mascotUrl || '/karambo.png'} alt="" className="w-14 h-14 rounded-2xl object-cover border-2 border-white/50 bg-white/10" />
+ <img src={cfg.mascotUrl || '/karambo-v2.png'} alt="" className="w-14 h-14 rounded-2xl object-cover border-2 border-white/50 bg-white/10" />
  )}
  <div>
  {cfg.badgeText && <span className="inline-block px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-black mb-1">{cfg.badgeText}</span>}
@@ -305,7 +305,7 @@ function KaramboAdminPanel({ ctx }) {
  </div>
  <div>
  <label className="text-[11px] font-black text-muted block mb-1">رابط صورة شخصية كرومبو</label>
- <input defaultValue={cfg.mascotUrl || '/karambo.png'} onBlur={e => patchCfg({ mascotUrl: e.target.value || '/karambo.png' })} className="w-full px-3 py-2 rounded-xl border border-line bg-surface2 text-sm font-bold" />
+ <input defaultValue={cfg.mascotUrl || '/karambo-v2.png'} onBlur={e => patchCfg({ mascotUrl: e.target.value || '/karambo-v2.png' })} className="w-full px-3 py-2 rounded-xl border border-line bg-surface2 text-sm font-bold" />
  </div>
  </div>
 

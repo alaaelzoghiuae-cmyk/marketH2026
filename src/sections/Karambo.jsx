@@ -330,7 +330,7 @@ export function renderKaramboStrip(ctx) {
       <div className="flex items-end justify-between gap-4">
         <button type="button" onClick={() => go('hub')} aria-label={`كل خدمات ${cfg.title}`} className="flex items-center gap-4 min-w-0 text-start cursor-pointer group">
           {cfg.showMascot !== false && (
-            <img src={cfg.mascotUrl || '/karambo.png'} alt="" className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] object-cover bg-surface shrink-0" />
+            <img src={cfg.mascotUrl || '/karambo-v2.png'} alt="" className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] object-cover bg-surface shrink-0" />
           )}
           <div className="min-w-0">
             {cfg.badgeText && <div className="text-[12px] font-semibold text-[#0066CC] dark:text-[#2997FF]">{cfg.badgeText}</div>}
@@ -412,7 +412,7 @@ export function renderKaramboPage(ctx) {
       <div style={barStyle} className="border-b shadow-lg">
         <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            <img src={cfg.mascotUrl || '/karambo.png'} alt="كرومبو" className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/60 shadow-lg bg-white/10 shrink-0" />
+            <img src={cfg.mascotUrl || '/karambo-v2.png'} alt="كرومبو" className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/60 shadow-lg bg-white/10 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-black">{cfg.title}</span>
@@ -558,7 +558,7 @@ export function renderKaramboPage(ctx) {
     return wrapKoromboPortal(
       <div className="space-y-4">
         <div className="bg-surface border border-line rounded-3xl p-5 flex items-center gap-4 flex-wrap">
-          <img src={cfg.mascotUrl || '/karambo.png'} alt="كرومبو" className="w-16 h-16 rounded-2xl object-cover border border-line bg-[#0071E3]" />
+          <img src={cfg.mascotUrl || '/karambo-v2.png'} alt="كرومبو" className="w-16 h-16 rounded-2xl object-cover border border-line bg-[#0071E3]" />
           <div className="flex-1 min-w-[200px]">
             <h2 className="text-lg font-black text-fg">أهلاً بك في عالم {cfg.title} المستقل</h2>
             <p className="text-xs font-bold text-muted mt-0.5">{cfg.subtitle}</p>

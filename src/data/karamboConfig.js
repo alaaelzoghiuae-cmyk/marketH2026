@@ -68,7 +68,7 @@ export const DEFAULT_KARAMBO_CFG = {
   disclaimer: 'الأسعار المعروضة استرشادية للسوق المصري والعالمي — والأجهزة المعروضة في الدليل ليست للبيع المباشر لدينا',
   layout: 'full',
   showMascot: true,
-  mascotUrl: '/karambo.png',
+  mascotUrl: '/karambo-v2.png',
   theme: 'blue',
   customFrom: '#1E4E8C',
   customTo: '#1E4E8C',

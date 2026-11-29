@@ -10256,6 +10256,38 @@ useEffect(() => {
     io.observe(el);
     return () => io.disconnect();
   }, [gridLimit, filteredParts.length, clientTab]);
+// [B2+] Auto-load the next catalog wave when the visitor scrolls the
+// store grid's bottom sentinel near the viewport, so the full catalog is
+// reachable by scrolling alone; the manual wave button stays as a
+// fallback. Scroll listener (capture phase, so inner scroll containers
+// count too) + a position check that re-runs after every wave
+// (parts.length) — loadNextCatalogWave's busy/done guards prevent spam,
+// and the chain stops when it reports the catalog exhausted.
+useEffect(() => {
+    // The catalog grid (and its wave sentinel) renders under the home,
+    // store and search tabs alike — the check itself no-ops whenever the
+    // sentinel is not in the DOM.
+    if (clientTab !== 'store' && clientTab !== 'home' && clientTab !== 'search') return undefined;
+    let ticking = false;
+    const check = () => {
+      ticking = false;
+      const el = document.getElementById('catalog-wave-more');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight + 400 && r.bottom > -400) loadNextCatalogWave();
+    };
+    const onScroll = () => { if (!ticking) { ticking = true; setTimeout(check, 150); } };
+    check();
+    // The grid (and its sentinel) can render after this effect first runs,
+    // and some webviews dispatch scroll events unreliably — so alongside
+    // the scroll listener, re-check on a light interval while this tab is
+    // active. The sentinel unmounts once the catalog is exhausted, which
+    // turns every check into a no-op return.
+    const iv = setInterval(check, 1500);
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onScroll);
+    return () => { clearInterval(iv); document.removeEventListener('scroll', onScroll, { capture: true }); window.removeEventListener('resize', onScroll); };
+  }, [clientTab, catalogHasMore, parts.length]);
 const rootRef = React.useRef(null);
 const i18nActive = lang === 'en' && appPortal !== 'admin';
 useEffect(() => {

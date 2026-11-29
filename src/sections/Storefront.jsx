@@ -458,7 +458,7 @@ export function renderClientHeader(ctx) {
         items = [{
           id: 'karambo',
           label: String(kc.title || 'كرومبو').split(' ')[0],
-          img: kc.mascotUrl || '/karambo.png',
+          img: kc.mascotUrl || '/karambo-v2.png',
           go: () => goK('hub'),
           alwaysGo: true,
           children: () => [{ id: 'karambo>hub', label: 'كل خدمات ' + String(kc.title || 'كرومبو'), emoji: '🧭', go: () => goK('hub') }, ...svcs.map(x => ({ id: 'karambo>' + x.id, label: x.title, emoji: '✦', go: () => goK(x.id) }))],
@@ -2294,7 +2294,7 @@ export function renderStorefront(ctx) {
             )}
 
             {!hasActiveFilters && catalogHasMore && (
-              <div className="flex justify-center py-2">
+              <div id="catalog-wave-more" className="flex justify-center py-2">
                 <button
                   type="button"
                   onClick={() => loadNextCatalogWave()}
