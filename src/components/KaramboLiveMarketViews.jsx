@@ -11,6 +11,42 @@ import {
 } from '../services/karamboLiveClient.js';
 import GsmarenaPhonePicker from './GsmarenaPhonePicker.jsx';
 
+// ---------- Spec extraction for the advisor's spec filters ----------
+// Works on BOTH data shapes the advisor shows: live market items (specs live in
+// the product title, EN/AR) and guide phones (structured Arabic spec groups).
+// Returns 0 / false for anything unknown — an active filter excludes unknowns,
+// and the UI says so honestly.
+export function extractPhoneSpecs(x) {
+  let t = `${x?.name || ''} ${x?.brand || ''}`;
+  if (Array.isArray(x?.specs)) for (const g of x.specs) for (const r of (g?.rows || [])) t += ` ${r[0]}: ${r[1]}`;
+  if (Array.isArray(x?.highlights)) t += ' ' + x.highlights.join(' ');
+  if (x?.desc) t += ' ' + x.desc;
+  let ram = 0;
+  { const m = t.match(/\b(\d{1,2})\s*(?:GB|جيجا)?\s*(?:RAM|رام)/i) || t.match(/(?:RAM|الرام|رام)\s*:?\s*(\d{1,2})/i); if (m) ram = parseInt(m[1], 10); }
+  const gbNums = [...t.matchAll(/\b(\d{1,4})\s*(?:GB|جيجا)/gi)].map(mm => parseInt(mm[1], 10));
+  if (!ram) {
+    // "12GB+256GB" convention, or two GB figures where the small first one is RAM ("8GB 256GB")
+    const pair = t.match(/\b(\d{1,2})\s*(?:GB|جيجا)\s*\+\s*\d{2,4}\s*(?:GB|جيجا)/i);
+    if (pair) ram = parseInt(pair[1], 10);
+    else if (gbNums.length >= 2 && gbNums[0] <= 32 && gbNums[0] < gbNums[1]) ram = gbNums[0];
+  }
+  let storage = 0;
+  { const m = t.match(/(?:التخزين|المساحة الداخلية|ROM|Storage)\s*:?\s*(\d{2,4})\s*(TB|تيرا|GB|جيجا)?/i);
+    if (m) storage = parseInt(m[1], 10) * ((m[2] && /TB|تيرا/.test(m[2])) ? 1024 : 1);
+    if (!storage) {
+      const gbs = gbNums.filter(n => n >= 32 && n !== ram);
+      if (gbs.length) storage = Math.max(...gbs);
+      const tb = t.match(/\b(\d)\s*(?:TB|تيرا)/i);
+      if (tb) storage = Math.max(storage, parseInt(tb[1], 10) * 1024);
+    } }
+  let camera = 0;
+  { const m = t.match(/(?:الكاميرا الرئيسية|الكاميرا الخلفية|Main Camera)\s*:?\s*(\d{2,3})\s*(?:MP|ميجا)/i) || t.match(/\b(\d{2,3})\s*(?:MP|ميجابكسل)/i); if (m) camera = parseInt(m[1], 10); }
+  let battery = 0;
+  { const m = t.match(/([\d,]{4,7})\s*(?:mAh|مللي أمبير|ملي أمبير)/i); if (m) battery = parseInt(m[1].replace(/,/g, ''), 10); }
+  const fiveG = /\b5G\b|الجيل الخامس/.test(t);
+  return { ram, storage, camera, battery, fiveG };
+}
+
 // ===================== 1. LIVE MARKET ADVISOR ("ساعدني أختار") =====================
 export function KaramboLiveAdvisorView({
   cfg,
@@ -29,6 +65,17 @@ export function KaramboLiveAdvisorView({
   const [liveItems, setLiveItems] = useState([]);
   const [loading, setLoading] = useState(mCfg.enableLiveAdvisor !== false);
   const [searchQ, setSearchQ] = useState('');
+  const [specF, setSpecF] = useState({ storage: 0, ram: 0, camera: 0, battery: 0, fiveG: false });
+  const specActive = specF.storage > 0 || specF.ram > 0 || specF.camera > 0 || specF.battery > 0 || specF.fiveG;
+  const passesSpecs = (x) => {
+    if (!specActive) return true;
+    const s = extractPhoneSpecs(x);
+    return (specF.storage === 0 || s.storage >= specF.storage)
+      && (specF.ram === 0 || s.ram >= specF.ram)
+      && (specF.camera === 0 || s.camera >= specF.camera)
+      && (specF.battery === 0 || s.battery >= specF.battery)
+      && (!specF.fiveG || s.fiveG);
+  };
 
   const loadMarket = async () => {
     if (mCfg.enableLiveAdvisor === false) { setLoading(false); return; }
@@ -56,11 +103,12 @@ export function KaramboLiveAdvisorView({
     if (p.price > budget) return false;
     if (brand !== 'ALL' && !`${p.name} ${p.brand} ${p.brandSlug}`.toLowerCase().includes(brand.toLowerCase())) return false;
     if (searchQ.trim() && !`${p.name} ${p.brand}`.toLowerCase().includes(searchQ.trim().toLowerCase())) return false;
+    if (!passesSpecs(p)) return false;
     return true;
   });
 
   const sortedLive = [...liveItems]
-    .filter(it => it.price > 0 && it.price <= budget)
+    .filter(it => it.price > 0 && it.price <= budget && passesSpecs(it))
     .sort((a, b) =>
       prio === 'priceLow' ? a.price - b.price
         : prio === 'drops' ? ((b.trend === 'down' ? 1 : 0) - (a.trend === 'down' ? 1 : 0)) || (b.pct - a.pct)
@@ -108,6 +156,31 @@ export function KaramboLiveAdvisorView({
             </button>
           ))}
         </div>
+
+        <div className="space-y-2 pt-3 border-t border-line/60">
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-black text-muted">فلترة بالمواصفات</div>
+            {specActive && <button type="button" onClick={() => setSpecF({ storage: 0, ram: 0, camera: 0, battery: 0, fiveG: false })} className="text-[11px] font-black text-rose-500">مسح الفلاتر</button>}
+          </div>
+          {[
+            ['storage', 'المساحة', [[0, 'الكل'], [128, '128GB+'], [256, '256GB+'], [512, '512GB+']]],
+            ['ram', 'الرام', [[0, 'الكل'], [6, '6GB+'], [8, '8GB+'], [12, '12GB+']]],
+            ['camera', 'الكاميرا', [[0, 'الكل'], [50, '50MP+'], [108, '108MP+'], [200, '200MP']]],
+            ['battery', 'البطارية', [[0, 'الكل'], [4500, '4500+'], [5000, '5000+'], [6000, '6000+']]]
+          ].map(([key, label, opts]) => (
+            <div key={key} className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-black text-fg w-14 shrink-0">{label}</span>
+              {opts.map(([v, l]) => (
+                <button key={v} type="button" onClick={() => setSpecF(f => ({ ...f, [key]: v }))} className={`px-2.5 py-1 rounded-full text-[11px] font-black border transition ${specF[key] === v ? 'bg-[#0071E3] text-white border-[#0071E3]' : 'bg-surface2 text-fg border-line'}`}>{l}</button>
+              ))}
+            </div>
+          ))}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-black text-fg w-14 shrink-0">الشبكة</span>
+            <button type="button" onClick={() => setSpecF(f => ({ ...f, fiveG: !f.fiveG }))} className={`px-2.5 py-1 rounded-full text-[11px] font-black border transition ${specF.fiveG ? 'bg-[#0071E3] text-white border-[#0071E3]' : 'bg-surface2 text-fg border-line'}`}>5G فقط</button>
+          </div>
+          {specActive && <div className="text-[10px] font-bold text-muted">الفلاتر بتتطبق على المواصفات المتاحة في بيانات كل جهاز — الجهاز اللي مواصفته مش معروفة بيتم استبعاده.</div>}
+        </div>
       </div>
 
       {/* Live Market Results */}
@@ -138,6 +211,7 @@ export function KaramboLiveAdvisorView({
                   {it.image ? <img src={it.image} alt={it.name} loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} className="max-h-full max-w-full object-contain" /> : <Smartphone className="w-10 h-10 text-muted" />}
                 </div>
                 <div className="text-xs font-black text-fg line-clamp-2 leading-snug">{it.name}</div>
+                {(() => { const s = extractPhoneSpecs(it); const bits = [s.ram ? `${s.ram}GB رام` : '', s.storage ? (s.storage >= 1024 ? `${s.storage / 1024}TB` : `${s.storage}GB`) : '', s.camera ? `${s.camera}MP` : '', s.fiveG ? '5G' : ''].filter(Boolean); return bits.length ? <div className="text-[10px] font-bold text-muted">{bits.join(' • ')}</div> : null; })()}
                 <div className="mt-auto space-y-1.5 pt-1 border-t border-line/60">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-base font-black text-[#0066CC] dark:text-[#2997FF]">{formatMoney(it.price)}</span>

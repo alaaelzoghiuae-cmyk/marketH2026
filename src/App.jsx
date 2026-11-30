@@ -2208,6 +2208,12 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
       try {
         let currentQuery = qStr;
         let fetchTable = (realTable === 'site_settings' && !isAdminCtx) ? 'site_settings_public' : realTable;
+        // Egress + privacy (2026-11-30): the public settings view also carries the
+        // ADMIN notification feed (~12 KB incl. customer names/phones in every
+        // storefront boot). Visitors never render it — never download it.
+        // sql/20_site_settings_public_privacy.sql removes the column from the view
+        // itself; this strip protects the app even before that SQL runs.
+        if (fetchTable === 'site_settings_public') colsList = colsList.filter(c => c !== 'notifications');
 
         for (let attempt = 0; attempt < 3; attempt++) {
           const currentCols = colsList.join(',');
