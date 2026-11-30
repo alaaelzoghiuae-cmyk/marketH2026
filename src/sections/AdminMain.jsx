@@ -8,7 +8,7 @@ import { AdminVersionHistoryPanel, AdminAdvancedRolesStudio } from '../component
 import AdminSiteControl from '../components/AdminSiteControl.jsx';
 import AdminDashboardCustomizer from '../components/AdminDashboardCustomizer.jsx';
 import { GLOBAL_CONTROL_SEARCH_INDEX, readVersionHistory } from '../lib/adminControlCenter.js';
-import { User, Lock, Shield, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal } from 'lucide-react';
+import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal } from 'lucide-react';
 import { BusinessIntelligenceView, OrderWorkflowBoard, AdminCommandPalette, SmartNotificationsPopover } from '../components/OrderWorkflowAndBI';
 import ExcelProductManager from '../components/ExcelProductManager';
 import SmartPricingEngine from '../components/SmartPricingEngine';
@@ -66,7 +66,7 @@ export function renderAdminSubTabBar(ctx, tabs, activeId, onSelect) {
 }
 
 export function renderAdminDashboard(ctx) {
-  const { accountRequests, adminAuthenticated, adminCredentials, adminLoginPass, adminLoginUser, adminMenuOpen, adminNotifPanelOpen, adminSidebarMode, adminSidebarSearch, adminTab, aiCommandOpen, brands, clients, cloudSyncStatus, cmdPaletteOpen, complaints, floatingBottomMenuOpen, groups, handleAdminLoginSubmit, handleToggleSoundAndRequestPermission, handleUpdateOrderStatus, i18nActive, markLocalUpsert, models, notifications, openSidebarGroups, orders, parts, promoCodes, pullFromSupabaseCloud, pushToSupabaseCloud, renderAdminCatalog, renderAdminClients, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminReturnsAndComplaints, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, returnsList, saveSiteSettingsImmediate, sbUpsert, setAdminAuthenticated, setAdminCmsSubTab, setAdminFlagsSubTab, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSettingsSubTab, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminTab, setAiCommandOpen, setBulkPriceToolOpen, setCmdPaletteOpen, setFloatingBottomMenuOpen, setNotifications, setOpenAdminCards, setOpenSidebarGroups, setParts, setSmartNotifsOpen, showToast, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingRequests, storeAds, switchPortal, toggleUiTheme, uiTheme } = ctx;
+  const { accountRequests, adminAuthenticated, adminCredentials, adminLoginPass, adminLoginUser, adminMenuOpen, adminNotifPanelOpen, adminSidebarMode, adminSidebarSearch, adminTab, aiCommandOpen, brands, clients, cloudSyncStatus, cmdPaletteOpen, complaints, floatingBottomMenuOpen, groups, handleAdminLoginSubmit, handleToggleSoundAndRequestPermission, handleUpdateOrderStatus, i18nActive, markLocalUpsert, models, notifications, openSidebarGroups, orders, parts, promoCodes, pullFromSupabaseCloud, pushToSupabaseCloud, renderAdminCatalog, renderAdminClients, renderAdminKromboPlatform, renderAdminLostPhones, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminReturnsAndComplaints, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, returnsList, saveSiteSettingsImmediate, sbUpsert, setAdminAuthenticated, setAdminCmsSubTab, setAdminFlagsSubTab, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSettingsSubTab, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminTab, setAiCommandOpen, setBulkPriceToolOpen, setCmdPaletteOpen, setFloatingBottomMenuOpen, setNotifications, setOpenAdminCards, setOpenSidebarGroups, setParts, setSmartNotifsOpen, showToast, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingRequests, storeAds, switchPortal, toggleUiTheme, uiTheme } = ctx;
   const { adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession } = ctx;
     const pendingReqCount = accountRequests.filter(r => r.status === 'pending').length;
     const pendingRetCount = returnsList.filter(r => r.status === 'قيد المراجعة' && !r.closed).length;
@@ -363,6 +363,24 @@ export function renderAdminDashboard(ctx) {
             desc: 'دليل الموبايلات، أدوات كرومبو، المزامنة والتنبيهات',
             keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط',
             icon: Search,
+            badge: 'جديد',
+            urgent: false
+          },
+          {
+            id: 'krombo_platform',
+            label: 'منصة كرومبو: الصحة والإطلاق',
+            desc: 'صحة الخدمات، السجلات، المصادر، الاختبارات، حداثة البيانات، والإطلاق التدريجي وKill Switch',
+            keywords: 'كرومبو صحة خدمات سجلات مصادر اختبارات حداثة اطلاق تدريجي rollout health logs',
+            icon: Activity,
+            badge: 'جديد',
+            urgent: false
+          },
+          {
+            id: 'lost_phones_admin',
+            label: 'الموبايلات المفقودة والمسروقة',
+            desc: 'مراجعة البلاغات والتحقق من الملكية وطلبات الاستعادة والمحلات والتدقيق',
+            keywords: 'مفقود مسروق بلاغات imei استعادة محلات lost phones',
+            icon: Shield,
             badge: 'جديد',
             urgent: false
           },
@@ -1122,6 +1140,8 @@ export function renderAdminDashboard(ctx) {
             <div className="w-full max-w-[1480px] mx-auto p-3 sm:p-5 pb-24 min-w-0">
             {adminTab === 'team' && isAdminOwner && renderAdminTeam()}
             {adminTab === 'karambo' && canAdmin('karambo') && renderAdminKarambo()}
+            {adminTab === 'krombo_platform' && canAdmin('krombo_platform') && renderAdminKromboPlatform()}
+            {adminTab === 'lost_phones_admin' && canAdmin('lost_phones_admin') && renderAdminLostPhones()}
             {adminTab === 'marketplace' && canAdmin('marketplace') && (() => { const sc = ctx.getSupabaseConfig(); return <AdminMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={ctx.showToast} adminCredentials={adminCredentials} adminSession={adminSession} />; })()}
             {adminTab === 'visual_editor' && canAdmin('visual_editor') && (
               <AdminVisualEditor

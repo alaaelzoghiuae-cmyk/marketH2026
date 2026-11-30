@@ -13,7 +13,8 @@ export const KARAMBO_SERVICES = [
   { id: 'tradein', title: 'قيّم موبايلك القديم', desc: 'سعر بيع موبايلك العادل وفرق الاستبدال تلقائياً', icon: 'RotateCcw', color: 'bg-slate-700', badge: '' },
   { id: 'compatibility', title: 'فاحص التوافق', desc: 'إكسسوارات وشواحن متجرنا المتوافقة مع جهازك', icon: 'Cpu', color: 'bg-slate-700', badge: '' },
   { id: 'budget', title: 'على قد ميزانيتك', desc: 'منتجات وباكدجات المتجر جوه حدود سعرك', icon: 'Wallet', color: 'bg-slate-700', badge: '' },
-  { id: 'installment', title: 'حاسبة التقسيط', desc: 'مقدم وخطط تقسيط وجدول شهور فوري', icon: 'Calculator', color: 'bg-slate-700', badge: '' }
+  { id: 'installment', title: 'حاسبة التقسيط', desc: 'مقدم وخطط تقسيط وجدول شهور فوري', icon: 'Calculator', color: 'bg-slate-700', badge: '' },
+  { id: 'lostphones', title: 'الموبايلات المفقودة والمسروقة', desc: 'بلّغ عن موبايل مفقود أو مسروق، واتحقق من أي موبايل قبل ما تشتريه', icon: 'Shield', color: 'bg-slate-700', badge: 'جديد' }
 ];
 
 export const KARAMBO_THEMES = {

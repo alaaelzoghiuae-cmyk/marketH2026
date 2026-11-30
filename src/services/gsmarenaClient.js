@@ -32,6 +32,23 @@ function writeCache(key, val, ttlMs = 30 * 60 * 1000) {
 
 const AR_NUMS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
 
+import { logExecution, classifyError } from '../lib/kromboPlatform.js';
+
+// Krombo Platform: fetch wrapper that records every real GSMArena execution
+// (failures here; successes are logged by callers once data.ok is known).
+async function gsmFetch(url, serviceId) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url);
+    res.__t0 = t0;
+    if (!res.ok) logExecution({ serviceId, sourceId: 'gsmarena_api', ok: false, durationMs: Date.now() - t0, errorType: classifyError(new Error('HTTP ' + res.status), res.status), detail: 'HTTP ' + res.status });
+    return res;
+  } catch (e) {
+    logExecution({ serviceId, sourceId: 'gsmarena_api', ok: false, durationMs: Date.now() - t0, errorType: classifyError(e), detail: String(e.message || e).slice(0, 200) });
+    throw e;
+  }
+}
+
 export function normalizePhoneText(str) {
   return String(str || '')
     .toLowerCase()
@@ -112,7 +129,7 @@ export async function searchGsmarenaPhones(query, localPhones = []) {
   }
 
   try {
-    const res = await fetch(`/api/gsmarena?action=search&q=${encodeURIComponent(q)}`);
+    const res = await gsmFetch(`/api/gsmarena?action=search&q=${encodeURIComponent(q)}`, 'guide');
     const ct = String(res.headers.get('content-type') || '');
     if (!res.ok || !ct.includes('application/json')) {
       return {
@@ -126,6 +143,7 @@ export async function searchGsmarenaPhones(query, localPhones = []) {
     }
     const data = await res.json();
     if (!data || !data.ok) {
+      logExecution({ serviceId: 'guide', sourceId: 'gsmarena_api', ok: false, usedFallback: true, durationMs: Date.now() - (res.__t0 || Date.now()), errorType: data?.rateLimited ? 'Rate Limit' : 'Source Unavailable', detail: String(data?.error || 'api ok:false').slice(0, 200) });
       return {
         ok: true,
         live: false,
@@ -137,6 +155,7 @@ export async function searchGsmarenaPhones(query, localPhones = []) {
       };
     }
     const gsmResults = Array.isArray(data.results) ? data.results : [];
+    logExecution({ serviceId: 'guide', sourceId: 'gsmarena_api', ok: true, durationMs: Date.now() - (res.__t0 || Date.now()), extracted: gsmResults.length });
     if (gsmResults.length > 0) writeCache(cacheKey, gsmResults, 30 * 60 * 1000);
     return mergeSearchResults(gsmResults, localMatches, true, data.translatedQuery);
   } catch {
@@ -184,13 +203,14 @@ export async function fetchGsmarenaDevice(slug) {
   if (cached) return { ok: true, device: cached, cached: true };
 
   try {
-    const res = await fetch(`/api/gsmarena?action=device&slug=${encodeURIComponent(clean)}`);
+    const res = await gsmFetch(`/api/gsmarena?action=device&slug=${encodeURIComponent(clean)}`, 'guide');
     const ct = String(res.headers.get('content-type') || '');
     if (!res.ok || !ct.includes('application/json')) {
       return { ok: false, error: 'خدمة المواصفات الحية غير متاحة مؤقتاً — جرّب بعد لحظات.' };
     }
     const data = await res.json();
     if (data && data.ok && data.device) {
+      logExecution({ serviceId: 'guide', sourceId: 'gsmarena_api', ok: true, durationMs: Date.now() - (res.__t0 || Date.now()), extracted: 1 });
       writeCache(cacheKey, data.device, 60 * 60 * 1000);
       return { ok: true, device: data.device };
     }
@@ -205,11 +225,12 @@ export async function fetchGsmarenaPopular() {
   const cached = readCache(cacheKey);
   if (cached) return { ok: true, results: cached };
   try {
-    const res = await fetch('/api/gsmarena?action=popular');
+    const res = await gsmFetch('/api/gsmarena?action=popular', 'guide');
     const ct = String(res.headers.get('content-type') || '');
     if (!res.ok || !ct.includes('application/json')) return { ok: false, results: [] };
     const data = await res.json();
     if (data && data.ok && Array.isArray(data.results)) {
+      logExecution({ serviceId: 'guide', sourceId: 'gsmarena_api', ok: true, durationMs: Date.now() - (res.__t0 || Date.now()), extracted: data.results.length });
       writeCache(cacheKey, data.results, 30 * 60 * 1000);
       return { ok: true, results: data.results };
     }

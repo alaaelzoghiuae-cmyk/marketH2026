@@ -24,6 +24,8 @@ import KaramboWearablesView from '../components/KaramboWearablesView.jsx';
 import KaramboPhoneHydrator from '../components/KaramboPhoneHydrator.jsx';
 import KaramboStoreReviewsView from '../components/KaramboStoreReviewsView.jsx';
 import TrustCheckerPanel from '../components/TrustCheckerPanel.jsx';
+import KaramboLostPhonesView from '../components/KaramboLostPhonesView.jsx';
+import { getServiceAccess } from '../lib/kromboPlatform.js';
 import { KaramboLiveAdvisorView, KaramboLiveRadarView, KaramboGulfView, KaramboTradeInView } from '../components/KaramboLiveMarketViews.jsx';
 import { renderAdminKarambo } from './KaramboAdmin.jsx';
 
@@ -364,7 +366,7 @@ export function renderKaramboStrip(ctx) {
       {cfg.disclaimer && (
         <p className="flex items-center gap-2 text-[12px] text-muted"><Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span>{cfg.disclaimer}</span></p>
       )}
-      <QuickServicesBar ctx={ctx} cfg={cfg} services={getOrderedKaramboServices(cfg).filter(s => s.enabled)} icons={ICONS} renderEmbedded={(id, ui, setUi) => renderKaramboPage({ ...ctx, karamboUi: ui, setKaramboUi: setUi, __embedded: true })} />
+      <QuickServicesBar ctx={ctx} cfg={cfg} services={getOrderedKaramboServices(cfg).filter(s => s.enabled && s.id !== 'lostphones')} icons={ICONS} renderEmbedded={(id, ui, setUi) => renderKaramboPage({ ...ctx, karamboUi: ui, setKaramboUi: setUi, __embedded: true })} />
     </section>
   );
 }
@@ -400,7 +402,11 @@ export function renderKaramboPage(ctx) {
     }, 60);
   };
 
-  const enabledServices = orderedServices.filter(s => s.enabled);
+  // Krombo Platform: gradual-rollout gate for Lost Phones — hidden silently while
+  // internal/beta/rollout-restricted; visible with a status message when stopped.
+  const lpAccess = getServiceAccess('lostphones', { id: ctx.currentClient?.id || null, isAdmin: !!ctx.adminAuthenticated, groups: [] });
+  const enabledServices = orderedServices.filter(s => s.enabled)
+    .filter(s => s.id !== 'lostphones' || lpAccess.allowed || ['maintenance', 'suspended', 'disabled', 'kill_switch'].includes(lpAccess.reason));
   const svc = orderedServices.find(s => s.id === page);
   const title = page === 'hub' ? `كل خدمات ${cfg.title}` : page === 'phone' ? 'تفاصيل الموبايل' : (svc ? svc.title : cfg.title);
   const barStyle = resolveKaramboBarStyle(cfg);
@@ -632,6 +638,23 @@ export function renderKaramboPage(ctx) {
             <button type="button" onClick={() => go('reviews')} className="text-[11px] font-black text-amber-600">شوف تقييمات وتجارب الناس معاه ←</button>
           </div>
         )}
+      />
+    );
+  }
+
+  // ---------- 0d. LOST PHONES (الموبايلات المفقودة والمسروقة) ----------
+  if (page === 'lostphones') {
+    return wrapKoromboPortal(
+      <KaramboLostPhonesView
+        currentClient={ctx.currentClient}
+        isAdmin={!!ctx.adminAuthenticated}
+        sbConfig={ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : null}
+        sbHeaders={ctx.sbHeaders}
+        showToast={ctx.showToast}
+        onRequireAuth={(tab = 'login') => {
+          if (ctx.setAuthModalTab) ctx.setAuthModalTab(tab);
+          if (ctx.setLoginModalOpen) ctx.setLoginModalOpen(true);
+        }}
       />
     );
   }

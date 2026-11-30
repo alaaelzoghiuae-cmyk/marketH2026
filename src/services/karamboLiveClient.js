@@ -9,6 +9,8 @@
  *  - Live Stock-Style Price Radar (/api/karambo-live?action=radar)
  */
 
+import { fetchResilient } from '../lib/kromboPlatform.js';
+
 const PREFIX = 'elz_klive_v1_';
 const mem = new Map();
 
@@ -28,12 +30,24 @@ function setCache(k, val, ttlMs = 30 * 60 * 1000) {
   try { window.sessionStorage.setItem(PREFIX + k, JSON.stringify({ val, exp: Date.now() + ttlMs })); } catch {}
 }
 
+// Krombo Platform: every live-source call goes through the resilient fetcher
+// (timeout + bounded retry + classified execution logging for the Health Center).
+function serviceIdForUrl(url) {
+  if (url.includes('/api/gsmarena')) return 'guide';
+  if (url.includes('action=news')) return 'news';
+  if (url.includes('action=radar')) return 'radar';
+  if (url.includes('action=market-phones')) return 'choose';
+  if (url.includes('egypt-price') || url.includes('gulf-prices') || url.includes('prices-batch')) return 'gulf';
+  return 'choose';
+}
 async function fetchJsonSafe(url) {
   try {
-    const r = await fetch(url);
-    const ct = String(r.headers.get('content-type') || '');
-    if (!r.ok || !ct.includes('application/json')) return null;
-    return await r.json();
+    return await fetchResilient(url, {
+      serviceId: serviceIdForUrl(url),
+      sourceId: url.includes('/api/gsmarena') ? 'gsmarena_api' : 'karambo_live',
+      timeoutMs: 12000, retries: 1,
+      validate: (d) => !!d && typeof d === 'object',
+    });
   } catch {
     return null;
   }
