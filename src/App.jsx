@@ -2512,6 +2512,26 @@ const sbUpsert = async (tableName, recordOrArray) => {
       return false;
     }
   };
+// Calls a SECURITY DEFINER RPC and returns its JSON result (or null on
+// any failure). Used for public flows that must write into locked
+// tables (registration -> clients/account_requests) without opening
+// the tables themselves to anon.
+const sbCallRpcJson = async (fnName, args) => {
+    const { sbUrl, sbKey, isValid } = getSupabaseConfig();
+    if (!isValid || !fnName) return null;
+    try {
+      const res = await fetch(`${sbUrl}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: sbHeaders(sbKey, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(args || {})
+      });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch (e) {
+      return null;
+    }
+};
+
 const sbUpdate = async (tableName, id, patchObj) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !id || !patchObj) return false;
@@ -9548,18 +9568,25 @@ const submitRegistrationRequestInner = async () => {
       };
 
       submittingCustomerActionRef.current = true;
-      let regSavedOk = false;
+      let regResult = null;
       try {
-        const [cliOk, reqOk] = await Promise.all([
-          sbUpsert('clients', newClientObj),
-          sbUpsert('account_requests', approvedReq)
-        ]);
-        regSavedOk = Boolean(cliOk && reqOk);
+        // clients is fully locked for anon since the sql/14 hardening, so
+        // the direct upserts can never succeed for a visitor. The
+        // register_client_account RPC (sql/23) validates and inserts
+        // server-side instead; the tables stay locked.
+        regResult = await sbCallRpcJson('register_client_account', {
+          p_client: toSnakeCaseRow(newClientObj, 'clients'),
+          p_request: toSnakeCaseRow(approvedReq, 'account_requests')
+        });
       } finally {
         submittingCustomerActionRef.current = false;
       }
-      if (!regSavedOk) {
-        showToast('معلش، مقدرناش نسجّل حسابك على السيرفر. اتأكد من النت وجرّب تاني.', 'error');
+      if (!regResult || !regResult.ok) {
+        if (regResult && regResult.reason === 'phone_exists') {
+          showToast('رقم الموبايل ده مسجّل عندنا بالفعل. جرّب تسجيل الدخول، أو استعادة كلمة المرور لو ناسيها.', 'error');
+        } else {
+          showToast('معلش، مقدرناش نسجّل حسابك على السيرفر. اتأكد من النت وجرّب تاني.', 'error');
+        }
         return;
       }
       isCustomerMutatingCloudRef.current = true;
@@ -9595,14 +9622,23 @@ const submitRegistrationRequestInner = async () => {
     };
 
     submittingCustomerActionRef.current = true;
-    let reqSavedOk = false;
+    let reqResult = null;
     try {
-      reqSavedOk = await sbUpsert('account_requests', newReq);
+      // Same lock as above: sbUpsert's ON CONFLICT needs SELECT, which
+      // anon no longer has on account_requests. The submit_account_request
+      // RPC (sql/23) inserts the pending request server-side.
+      reqResult = await sbCallRpcJson('submit_account_request', {
+        p_request: toSnakeCaseRow(newReq, 'account_requests')
+      });
     } finally {
       submittingCustomerActionRef.current = false;
     }
-    if (!reqSavedOk) {
-      showToast('معلش، طلب فتح الحساب ماوصلش للسيرفر. اتأكد من النت وجرّب تاني.', 'error');
+    if (!reqResult || !reqResult.ok) {
+      if (reqResult && reqResult.reason === 'request_exists') {
+        showToast('عندنا طلب مفتوح بنفس رقم الموبايل ده وبانتظار المراجعة. هنكلمك أول ما يتوافق عليه.', 'error');
+      } else {
+        showToast('معلش، طلب فتح الحساب ماوصلش للسيرفر. اتأكد من النت وجرّب تاني.', 'error');
+      }
       return;
     }
     isCustomerMutatingCloudRef.current = true;
