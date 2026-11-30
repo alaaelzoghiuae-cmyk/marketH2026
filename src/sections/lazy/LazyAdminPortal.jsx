@@ -1,4 +1,5 @@
 import React from 'react';
+import { readAdminSession } from '@/lib/sbAuth.js';
 import { AdminThemeGuard } from '@/components/AdminThemeGuard.jsx';
 import { AdminCommandPalette } from '@/components/AdminCommandPalette.jsx';
 import {
@@ -76,10 +77,21 @@ export default function LazyAdminPortal({ ctx }) {
   adminCtx.renderGmReportPrintModal = (...a) => renderGmReportPrintModalImpl(adminCtx, ...a);
   adminCtx.renderAdminDatabaseSchema = (...a) => renderAdminDatabaseSchemaImpl(adminCtx, ...a);
 
+  // The legacy username login carries NO Supabase Auth session, so every
+  // write it makes to the locked tables is silently rejected by RLS and
+  // vanishes on refresh. Say so loudly instead of letting approvals and
+  // edits appear to save when they never reach the server.
+  const sbSessionMissing = !!adminCtx.adminAuthenticated && !readAdminSession();
+
   return (
     <>
       <main className="flex-1 flex flex-col">
         <AdminThemeGuard />
+        {sbSessionMissing && (
+          <div dir="rtl" className="bg-rose-600 text-white px-4 py-3 text-center text-[13px] font-black leading-relaxed">
+            ⚠️ تنبيه مهم: إنت داخل بلوحة التحكم من غير جلسة بريد إلكتروني مؤكدة — أي موافقة أو تعديل أو حذف هنا مش هيتحفظ على السيرفر وهيختفي أول ما تعمل تحديث للصفحة. سجّل خروج وادخل بالإيميل وكلمة المرور عشان شغلك يتحفظ فعلاً.
+          </div>
+        )}
         {renderAdminDashboardImpl(adminCtx)}
       </main>
       {adminCtx.renderGmReportPrintModal()}

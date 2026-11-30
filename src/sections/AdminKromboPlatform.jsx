@@ -8,7 +8,7 @@ import {
   LOST_PHONES_FEATURE_FLAGS, loadFlags, saveFlag, loadExecLogs, clearExecLogs, logExecution,
   computeServiceHealth, freshnessState, classifyError,
 } from '../lib/kromboPlatform.js';
-import { getAdminJwt } from '../lib/sbAuth.js';
+import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
 
 /**
  * Krombo Service Health Center + Logs + Source Manager + Automated Testing +
@@ -77,7 +77,9 @@ export default function AdminKromboPlatform({ ctx }) {
 
   const sbCfg = ctx?.getSupabaseConfig ? ctx.getSupabaseConfig() : null;
   const sbAdminHeaders = async () => {
-    const jwt = await getAdminJwt().catch(() => '');
+    // ensureFreshAdminJwt is async and refresh-aware; the old code called
+    // .catch() on getAdminJwt()'s synchronous string, which throws.
+    const jwt = sbCfg?.sbUrl ? await ensureFreshAdminJwt(sbCfg.sbUrl, sbCfg.sbKey).catch(() => '') : '';
     return { apikey: sbCfg.sbKey, Authorization: `Bearer ${jwt || sbCfg.sbKey}`, 'Content-Type': 'application/json' };
   };
   const sbReady = !!(sbCfg && sbCfg.isValid);

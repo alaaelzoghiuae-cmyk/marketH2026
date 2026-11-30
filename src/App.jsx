@@ -11,7 +11,7 @@ import { resolveCategoryIconKey } from './lib/categoryIcons.jsx';
 import { OR_BRAND_IMAGES } from './orCatalogData';
 import { X, Check, Phone } from 'lucide-react';
 import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY_REG_FORM, INITIAL_ACCOUNT_REQUESTS, INITIAL_AUTO_TEMPLATES, INITIAL_BRANDS, INITIAL_CLIENTS, INITIAL_COMPLAINTS, INITIAL_CURRENCIES, INITIAL_GROUPS, INITIAL_MODELS, INITIAL_ORDERS, INITIAL_PARTS, INITIAL_PROMO_CODES, INITIAL_RETURNS, INITIAL_SHOWCASE_BARS, INITIAL_SITE_SETTINGS, INITIAL_STORE_ADS, PART_IMAGES, SHORTCUT_ICON_PRESETS, SRC_DEPOSIT_LABEL } from './data/constants.jsx';
-import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt } from './lib/sbAuth.js';
+import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession } from './lib/sbAuth.js';
 import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
 import { ensureCacheVersions } from './lib/cacheVersions.js';
 import { MarketplaceHost } from './sections/Marketplace.jsx';
@@ -1377,6 +1377,21 @@ const sbHeaders = (sbKey, extra = {}) => ({
     'Content-Type': 'application/json',
     ...extra
   });
+// sbHeaders() reads the admin JWT synchronously and can never refresh it.
+// Access tokens live ~1 hour; without a refresh the dashboard silently
+// degrades to anon — locked tables read as empty and writes appear to
+// save locally, then vanish on refresh ("approved it and it came back").
+// Every async data primitive pre-flights this: it renews the stored
+// session when it is near expiry, before any header is built. It only
+// touches the network when a session exists AND is near expiry.
+const ensureAdminJwtFresh = async () => {
+    try {
+      if (readAdminSession()) {
+        const { sbUrl, sbKey } = getSupabaseConfig();
+        await ensureFreshAdminJwt(sbUrl, sbKey);
+      }
+    } catch (e) {}
+  };
 const CAMEL_TO_SNAKE_MAP = {
     modelId: 'model_id',
     qualityGrade: 'quality_grade',
@@ -2211,6 +2226,7 @@ useEffect(() => {
 const sbFetchTableBase = async (tableName, select = null, query = null, forceNetwork = false) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid) return null;
+    await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
     const isAdminCtx = (appPortal === 'admin' || adminAuthenticated);
     await ensureCacheVersions(sbUrl, sbKey);
@@ -2457,6 +2473,7 @@ const fetchSingleSourcingDetailsOnDemand = async (srcId) => {
 const sbUpsert = async (tableName, recordOrArray) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !recordOrArray) return false;
+    await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
     invalidateSessionTableCache(realTable);
     if (!unsupportedColumnsRef.current[realTable]) {
@@ -2535,6 +2552,7 @@ const sbCallRpcJson = async (fnName, args) => {
 const sbUpdate = async (tableName, id, patchObj) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !id || !patchObj) return false;
+    await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
     invalidateSessionTableCache(realTable);
     if (!unsupportedColumnsRef.current[realTable]) {
@@ -2551,10 +2569,17 @@ const sbUpdate = async (tableName, id, patchObj) => {
         }
         const res = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
           method: 'PATCH',
-          headers: sbHeaders(sbKey, { Prefer: 'return=minimal' }),
+          headers: sbHeaders(sbKey, { Prefer: 'return=representation' }),
           body: JSON.stringify(payload)
         });
-        if (res.ok) return true;
+        if (res.ok) {
+          // Verify the update REALLY landed. An RLS-filtered PATCH answers
+          // 2xx while updating ZERO rows — the old return=minimal code read
+          // that as success, so approvals/edits made from a session without
+          // a valid admin JWT "saved" locally and reverted on refresh.
+          // No row back = the write did not happen.
+          try { const rows = await res.json(); return Array.isArray(rows) && rows.length > 0; } catch (e) { return false; }
+        }
         const errText = await res.text();
         const colMatch =
           errText.match(/Could not find the '([^']+)' column/i) ||
@@ -2571,6 +2596,7 @@ const sbUpdate = async (tableName, id, patchObj) => {
 const sbDelete = async (tableName, id) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !id) return false;
+    await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
     invalidateSessionTableCache(realTable);
     const pkCol = realTable === 'brands' ? 'name' : 'id';

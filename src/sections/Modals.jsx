@@ -489,11 +489,16 @@ export function renderWarrantyLookupModal(ctx) {
   const { clients, currentClient, handleRequestWarrantyReplacement, orders, parts, returnsList, setWarrantyClaimNotes, setWarrantyModalOpen, setWarrantyPhoneQuery, siteSettings, warrantyClaimNotes, warrantyModalOpen, warrantyPhoneQuery } = ctx;
     if (!warrantyModalOpen) return null;
     const cleanQ = normalizeDigits(warrantyPhoneQuery || currentClient?.phone || '').trim();
+    // EXACT match only. The old substring matching meant a partial number
+    // like "12345" matched every invoice whose phone merely contained it
+    // (e.g. 01234512345), exposing other customers' invoices to any visitor.
+    const rawQ = String(warrantyPhoneQuery || currentClient?.phone || '').trim().toLowerCase();
     const matchedOrders = cleanQ.length >= 4
       ? orders.filter(o => {
           const cli = clients.find(c => String(c.id) === String(o.clientId));
-          const phoneMatch = normalizeDigits(String(o.clientPhone || cli?.phone || '')).includes(cleanQ);
-          const idMatch = String(o.id || '').toLowerCase().includes(cleanQ.toLowerCase());
+          const phoneMatch = normalizeDigits(String(o.clientPhone || cli?.phone || '')).trim() === cleanQ;
+          const idMatch = String(o.id || '').trim().toLowerCase() === rawQ
+            || normalizeDigits(String(o.id || '')) === cleanQ;
           return phoneMatch || idMatch;
         })
       : [];

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Shield, RefreshCw, FileWarning, ClipboardList, MessagesSquare, Store, ScrollText, CheckCircle2, XCircle, Eye, EyeOff, Flag, Archive, Wrench } from 'lucide-react';
-import { getAdminJwt } from '../lib/sbAuth.js';
+import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
 
 /**
  * Lost Phones Admin — إدارة بلاغات وطلبات الموبايلات المفقودة والمسروقة.
@@ -31,31 +31,42 @@ export default function AdminLostPhones({ ctx }) {
   const [fStatus, setFStatus] = useState('');
 
   const headers = async (extra = {}) => {
-    const jwt = await getAdminJwt().catch(() => '');
+    // getAdminJwt() is synchronous and never refreshes; ensureFreshAdminJwt
+    // renews an expiring token first. (Calling .catch() on the old sync
+    // string return threw a TypeError that this section misread as
+    // "tables missing" — the sql/19 warning was a false alarm.)
+    const jwt = sbCfg?.sbUrl ? await ensureFreshAdminJwt(sbCfg.sbUrl, sbCfg.sbKey).catch(() => '') : '';
     return { apikey: sbCfg.sbKey, Authorization: `Bearer ${jwt || sbCfg.sbKey}`, 'Content-Type': 'application/json', ...extra };
   };
   const api = async (path, init = {}) => {
     const r = await fetch(`${sbCfg.sbUrl}/rest/v1/${path}`, { ...init, headers: await headers(init.headers || {}) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok) { const err = new Error('HTTP ' + r.status); err.status = r.status; throw err; }
     return r.status === 204 ? null : r.json().catch(() => null);
   };
 
   const load = async () => {
     if (!sbCfg || !sbCfg.isValid) { setState('nosql'); return; }
     setState('loading');
-    try {
-      const [rp, cl, ct, sh, au] = await Promise.all([
-        api('lost_phone_reports?select=id,report_code,owner_client_id,brand,model,variant,color,description,distinctive_marks,incident_type,incident_date,area_general,evidence_note,status,verification_status,is_public,contact_opt_in,admin_note,created_at,updated_at&order=created_at.desc&limit=300'),
-        api('lost_phone_claims?select=id,report_id,claimant_client_id,evidence_note,status,admin_note,created_at,updated_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
-        api('lost_phone_contact_requests?select=id,report_id,from_client_id,message,status,created_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
-        api('lost_phone_shops?select=*&order=created_at.desc&limit=200'),
-        api('lost_phone_audit?select=*&order=created_at.desc&limit=200'),
-      ]);
-      setReports(rp || []); setClaims(cl || []); setContacts(ct || []); setShops(sh || []); setAudit(au || []);
-      setState('ready');
-    } catch (e) {
-      setState('nosql');
-    }
+    // Load each table independently: one failing query must not blank the
+    // whole section, and only a genuine 404 means "sql/19 not run yet".
+    const settled = await Promise.allSettled([
+      api('lost_phone_reports?select=id,report_code,owner_client_id,brand,model,variant,color,description,distinctive_marks,incident_type,incident_date,area_general,evidence_note,status,verification_status,is_public,contact_opt_in,admin_note,created_at,updated_at&order=created_at.desc&limit=300'),
+      api('lost_phone_claims?select=id,report_id,claimant_client_id,evidence_note,status,admin_note,created_at,updated_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
+      api('lost_phone_contact_requests?select=id,report_id,from_client_id,message,status,created_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
+      api('lost_phone_shops?select=*&order=created_at.desc&limit=200'),
+      api('lost_phone_audit?select=*&order=created_at.desc&limit=200'),
+    ]);
+    const vals = settled.map(s => (s.status === 'fulfilled' ? (s.value || []) : null));
+    const errs = settled.filter(s => s.status === 'rejected').map(s => s.reason);
+    if (vals[0]) setReports(vals[0]);
+    if (vals[1]) setClaims(vals[1]);
+    if (vals[2]) setContacts(vals[2]);
+    if (vals[3]) setShops(vals[3]);
+    if (vals[4]) setAudit(vals[4]);
+    if (errs.length === 0) { setState('ready'); return; }
+    if (errs.every(e => e && e.status === 404)) { setState('nosql'); return; }
+    if (errs.some(e => e && (e.status === 401 || e.status === 403))) { setState('auth'); return; }
+    setState(vals.some(v => v) ? 'ready' : 'error');
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
@@ -132,6 +143,18 @@ export default function AdminLostPhones({ ctx }) {
       </div>
 
       {state === 'loading' && <div className="text-sm font-bold text-muted py-8 text-center">بنحمّل بيانات البلاغات…</div>}
+      {state === 'auth' && (
+        <div className="bg-surface border border-rose-300 rounded-3xl p-6 space-y-2">
+          <div className="text-sm font-black text-fg flex items-center gap-2"><Wrench className="w-5 h-5 text-rose-600" /> مقدرناش نقرأ بيانات الخدمة بجلسة الدخول الحالية</div>
+          <p className="text-xs font-bold text-muted leading-relaxed">الجداول موجودة على السيرفر، لكن جلسة الداشبورد الحالية انتهت أو مش مربوطة بدخول البريد الإلكتروني. سجّل خروج وادخل بالإيميل وكلمة المرور، وبعدين اضغط «تحديث».</p>
+        </div>
+      )}
+      {state === 'error' && (
+        <div className="bg-surface border border-line rounded-3xl p-6 space-y-2">
+          <div className="text-sm font-black text-fg flex items-center gap-2"><Wrench className="w-5 h-5 text-muted" /> حصلت مشكلة في الاتصال بالسيرفر</div>
+          <p className="text-xs font-bold text-muted leading-relaxed">مقدرناش نوصل لبيانات الخدمة دلوقتي. اتأكد من الاتصال واضغط «تحديث» وحاول تاني.</p>
+        </div>
+      )}
       {state === 'nosql' && (
         <div className="bg-surface border border-amber-300 rounded-3xl p-6 space-y-2">
           <div className="text-sm font-black text-fg flex items-center gap-2"><Wrench className="w-5 h-5 text-amber-600" /> جداول الخدمة لسه مش موجودة على السيرفر</div>
