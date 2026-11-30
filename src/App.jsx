@@ -1892,6 +1892,32 @@ const loadSessionMap = (storageKey) => {
   };
 const localModifiedMapRef = useRef(loadSessionMap('hm_local_mod_v8'));
 const deletedIdsMapRef = useRef(loadSessionMap('hm_deleted_ids_v8'));
+// Server-side catalog tombstones (sql/21): ids the admin deleted, recorded IN the
+// database so the deletion is final on EVERY device — a stale browser can no
+// longer resurrect an item from its local cache (the recurring كسر زيرو bug).
+const serverDeletedIdsRef = useRef(new Set());
+const CATALOG_SLICES = new Set(['parts', 'models', 'brands']);
+const loadServerDeletedIds = async () => {
+    try {
+      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
+      if (!isValid) return;
+      const res = await fetch(`${sbUrl}/rest/v1/deleted_catalog_ids?select=id&limit=10000`, { headers: sbHeaders(sbKey) });
+      if (!res.ok) return; // table not installed yet (sql/21) — degrade gracefully
+      const rows = await res.json();
+      if (Array.isArray(rows)) serverDeletedIdsRef.current = new Set(rows.map(r => String(r.id)));
+    } catch (e) {}
+  };
+const recordServerTombstone = async (id) => {
+    try {
+      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
+      if (!isValid || !id) return;
+      await fetch(`${sbUrl}/rest/v1/deleted_catalog_ids`, {
+        method: 'POST',
+        headers: sbHeaders(sbKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify({ id: String(id) })
+      });
+    } catch (e) {}
+  };
 const prevSlicesRef = useRef(null);
 const incomingSyncUntilRef = useRef(0);
 const pendingDiffUpsertsRef = useRef({});
@@ -1909,6 +1935,8 @@ const markLocalUpsert = (sliceKey, item) => {
     if (!item) return;
     const id = String(typeof item === 'string' ? item : (item.id || item.code || item.name || ''));
     if (!id) return;
+    // A server-tombstoned catalog id must never be re-uploaded by any device.
+    if (CATALOG_SLICES.has(sliceKey) && serverDeletedIdsRef.current.has(id)) return;
     if (!localModifiedMapRef.current[sliceKey]) localModifiedMapRef.current[sliceKey] = {};
     localModifiedMapRef.current[sliceKey][id] = { item, ts: Date.now() };
     if (deletedIdsMapRef.current[sliceKey]) {
@@ -1923,6 +1951,7 @@ const markLocalDelete = (sliceKey, rawId) => {
     if (!id) return;
     if (!deletedIdsMapRef.current[sliceKey]) deletedIdsMapRef.current[sliceKey] = {};
     deletedIdsMapRef.current[sliceKey][id] = Date.now();
+    if (CATALOG_SLICES.has(sliceKey)) serverDeletedIdsRef.current.add(id);
     if (localModifiedMapRef.current[sliceKey]) {
       delete localModifiedMapRef.current[sliceKey][id];
     }
@@ -1935,6 +1964,8 @@ const markLocalDelete = (sliceKey, rawId) => {
   };
 const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows) => {
     const delMap = deletedIdsMapRef.current[sliceKey] || {};
+    const srvDel = CATALOG_SLICES.has(sliceKey) ? serverDeletedIdsRef.current : null;
+    const isDeletedId = (id) => !!delMap[id] || !!(srvDel && srvDel.has(id));
     const modMap = localModifiedMapRef.current[sliceKey] || {};
     const now = Date.now();
     const TTL_MS = 15 * 60 * 1000; // Keep local edits protected for 15 minutes against stale cache/tables
@@ -1942,7 +1973,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows) => {
     if (!Array.isArray(serverRows) || serverRows.length === 0) {
       return (Array.isArray(currentLocalArray) ? currentLocalArray : []).filter(item => {
         const id = String(typeof item === 'string' ? item : (item?.id || item?.code || item?.name || ''));
-        return id && !delMap[id];
+        return id && !isDeletedId(id);
       });
     }
 
@@ -1951,7 +1982,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows) => {
     const mergedServer = [];
     for (const sRow of serverRows) {
       const id = String(typeof sRow === 'string' ? sRow : (sRow?.id || sRow?.code || sRow?.name || ''));
-      if (!id || delMap[id]) continue;
+      if (!id || isDeletedId(id)) continue;
       seenIds.add(id);
       const localMod = modMap[id];
       if (localMod && localMod.item && (now - (localMod.ts || 0) < TTL_MS)) {
@@ -1977,7 +2008,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows) => {
     // 2. Prepend any locally added items that are not in serverRows yet
     const newLocalItems = [];
     for (const [id, entry] of Object.entries(modMap)) {
-      if (!seenIds.has(id) && !delMap[id] && entry && entry.item && (now - (entry.ts || 0) < TTL_MS)) {
+      if (!seenIds.has(id) && !isDeletedId(id) && entry && entry.item && (now - (entry.ts || 0) < TTL_MS)) {
         newLocalItems.push(entry.item);
         seenIds.add(id);
       }
@@ -1989,7 +2020,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows) => {
     if (sliceKey === 'parts' && Array.isArray(currentLocalArray)) {
       for (const localItem of currentLocalArray) {
         const id = String(localItem?.id || '');
-        if (!id || seenIds.has(id) || delMap[id]) continue;
+        if (!id || seenIds.has(id) || isDeletedId(id)) continue;
         if (DEMO_INITIAL_PART_IDS.has(id) && !localItem._isCustomUploaded) continue;
         // Skip old auto-generated template placeholders from local memory if not in server response
         if (String(localItem?.createdAt || '') === '2026-11-01 08:25' && !localItem._isCustomUploaded) continue;
@@ -2524,11 +2555,17 @@ const sbDelete = async (tableName, id) => {
     invalidateSessionTableCache(realTable);
     const pkCol = realTable === 'brands' ? 'name' : 'id';
     try {
+      // Verify the delete REALLY happened. RLS can hide rows from a DELETE and
+      // PostgREST still answers 204 with ZERO rows affected — the old code read
+      // that as success, so items "deleted" from a session without the admin
+      // JWT stayed in the database forever (the recurring كسر زيرو bug).
+      // return=representation makes the truth checkable: no row back = no delete.
       const res = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: sbHeaders(sbKey)
+        headers: sbHeaders(sbKey, { Prefer: 'return=representation' })
       });
-      return res.ok;
+      if (!res.ok) return false;
+      try { const rows = await res.json(); return Array.isArray(rows) && rows.length > 0; } catch (e) { return false; }
     } catch (err) {}
     return false;
   };
@@ -2598,12 +2635,19 @@ const flushPendingDiffsToSupabase = async (showSuccessToast = false) => {
       }
 
       let anyFailed = false;
+      let anyDeleteFailed = false;
       if (taskEntries.length > 0) {
         const results = await Promise.all(taskEntries.map(t => t.promise));
         results.forEach((ok, idx) => {
-          if (ok === true) return;
-          anyFailed = true;
           const entry = taskEntries[idx];
+          if (ok === true) {
+            // A verified catalog delete earns a server-side tombstone so no
+            // stale browser can ever resurrect the item (sql/21).
+            if (entry.kind === 'delete' && CATALOG_SLICES.has(entry.sliceKey)) recordServerTombstone(entry.id);
+            return;
+          }
+          anyFailed = true;
+          if (entry.kind === 'delete') anyDeleteFailed = true;
           // Re-queue failed mutations so they are never silently lost
           if (entry.kind === 'delete') {
             if (!pendingDiffDeletesRef.current[entry.sliceKey]) pendingDiffDeletesRef.current[entry.sliceKey] = {};
@@ -2626,7 +2670,9 @@ const flushPendingDiffsToSupabase = async (showSuccessToast = false) => {
 
       if (anyFailed) {
         setCloudSyncStatus('local_ready');
-        if (showSuccessToast) {
+        if (anyDeleteFailed) {
+          showToast('تنبيه: فيه عناصر محذوفة لم تُحذف من السيرفر فعلياً — غالباً لأن جلسة الداشبورد مش مسجلة بالبريد الإلكتروني. سجّل دخول بالبريد وحاول تاني.', 'error');
+        } else if (showSuccessToast) {
           showToast('تعذر حفظ بعض التعديلات في السيرفر — هتتعاد المحاولة تلقائياً مع الاتصال.', 'error');
         }
         return false;
@@ -3218,6 +3264,7 @@ const pullFromSupabaseCloud = async (silent = false) => {
       if (isAdmin) hasAdminTablesPulledRef.current = true;
 
       setCloudSyncStatus('syncing');
+      await loadServerDeletedIds(); // server tombstones first, so merges below honour them
       const forceRefresh = !silent; // Respect 6h localStorage cache on normal boot/F5; force only on explicit manual sync
 
       // Helper to apply incoming state safely without triggering false local mutation diffs
