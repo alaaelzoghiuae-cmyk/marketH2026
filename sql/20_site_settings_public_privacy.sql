@@ -12,13 +12,18 @@
 --   view change removes it at the source so direct REST reads get
 --   nothing either.
 --
--- Safe: idempotent (CREATE OR REPLACE), touches no data, the admin
--- dashboard reads public.site_settings directly (unaffected), and the
--- storefront only needs id/settings/currencies/updated_at.
+-- Safe: touches no data; the admin dashboard reads public.site_settings
+-- directly (unaffected), and the storefront only needs
+-- id/settings/currencies/updated_at.
+-- NOTE: PostgreSQL cannot REMOVE a column via CREATE OR REPLACE VIEW
+-- (error 42P16 "cannot drop columns from view"), so the view is dropped
+-- and recreated. It is a leaf view (nothing depends on it) — safe.
 -- Run in Supabase SQL Editor. Rollback at the bottom.
 -- =====================================================================
 
-create or replace view public.site_settings_public as
+drop view if exists public.site_settings_public;
+
+create view public.site_settings_public as
   select id, settings, currencies, updated_at
   from public.site_settings;
 
@@ -37,7 +42,8 @@ grant select on public.site_settings_public to anon, authenticated;
 --    from public.site_settings;
 --
 -- ---------- Rollback (NOT recommended — reopens the leak) ----------
--- create or replace view public.site_settings_public as
+-- drop view if exists public.site_settings_public;
+-- create view public.site_settings_public as
 --   select id, settings, currencies, notifications, updated_at
 --   from public.site_settings;
 -- grant select on public.site_settings_public to anon, authenticated;
