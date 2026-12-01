@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Check, X, EyeOff, Eye, Star, Trash2, Save, Clock, Flag, ShieldCheck } from 'lucide-react';
 import { PhoneStage, StatusBadge, STATUS_META, COND, SCREEN, BODY } from './Marketplace.jsx';
+import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
 
 const money = (n) => `${Number(n || 0).toLocaleString('ar-EG')} ج.م`;
 const when = (d) => { try { return new Date(d).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
@@ -29,9 +30,47 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
   }), [adminCredentials, adminSession]);
 
   const callRpc = useCallback(async (fnName, args = {}) => {
+    const jwt = sbUrl && sbKey ? await ensureFreshAdminJwt(sbUrl, sbKey).catch(() => '') : '';
+    // 1. Try server-side /api/marketplace endpoint (supports both Supabase Auth JWT and Owner/Staff RBAC)
+    const apiActionMap = {
+      mp_dashboard_list: 'admin_list',
+      mp_dashboard_history: 'admin_history',
+      mp_dashboard_review: 'admin_review',
+      mp_dashboard_handle_report: 'admin_handle_report'
+    };
+    const mappedAction = apiActionMap[fnName];
+    if (mappedAction) {
+      try {
+        const apiBody = {
+          action: mappedAction,
+          adminAuth: creds.u && creds.p ? { username: creds.u, password: creds.p } : undefined,
+          listingId: args.p_listing_id,
+          op: args.p_action,
+          reason: args.p_reason,
+          patch: args.p_patch,
+          reportId: args.p_report_id,
+          status: args.p_status,
+          hideListing: args.p_hide_listing
+        };
+        const apiRes = await fetch('/api/marketplace', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(jwt ? { Authorization: `Bearer ${jwt}` } : {})
+          },
+          body: JSON.stringify(apiBody)
+        });
+        const apiJson = await apiRes.json().catch(() => null);
+        if (apiRes.ok && apiJson && apiJson.ok) {
+          return { ok: true, status: apiRes.status, data: apiJson };
+        }
+      } catch (e) { /* fallback to direct PostgREST RPC below */ }
+    }
+
+    // 2. Direct PostgREST RPC fallback with Admin JWT (or anon key for legacy credentials)
     const r = await fetch(`${sbUrl}/rest/v1/rpc/${fnName}`, {
       method: 'POST',
-      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}`, 'Content-Type': 'application/json' },
+      headers: { apikey: sbKey, Authorization: `Bearer ${jwt || sbKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_username: creds.u, p_password: creds.p, ...args })
     });
     const j = await r.json().catch(() => null);
@@ -49,7 +88,7 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
       } else if (res.status === 404) {
         setBannerError('شغّل ملف sql/08_marketplace_bootstrap.sql مرة واحدة في Supabase SQL Editor لتفعيل استلام الإعلانات مباشرة في لوحة التحكم.');
       } else if (res.data && res.data.error === 'unauthorized') {
-        setBannerError('تأكد من دخولك بحساب المدير أو موظف لديه صلاحية «إعلانات بيع الموبايلات».');
+        setBannerError('تأكد من دخولك بالبريد الإلكتروني لحساب المدير (Supabase Auth) أو موظف لديه صلاحية «إعلانات بيع الموبايلات».');
       } else {
         setBannerError('تعذر جلب الإعلانات حالياً — تأكد من الاتصال بالإنترنت واضغط تحديث.');
       }
@@ -61,7 +100,9 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
 
   useEffect(() => {
     load();
-    const i = setInterval(load, 90_000);
+    const i = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) load();
+    }, 180_000);
     return () => clearInterval(i);
   }, [load]);
 

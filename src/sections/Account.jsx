@@ -568,7 +568,19 @@ export function renderClientComplaintsView(ctx) {
           status: 'مفتوح',
           replies: [...(target.replies || []), replyObj]
         };
-        const savedOk = await sbUpsert('complaints', updatedTck);
+        let savedOk = false;
+        if (ctx.sbCallRpcJson) {
+          const rpcRes = await ctx.sbCallRpcJson('client_append_complaint_reply', {
+            p_ticket_id: String(ticketId),
+            p_client_id: String(currentClient.id),
+            p_client_password: String(currentClient.password || ''),
+            p_reply: replyObj
+          });
+          if (rpcRes && rpcRes.ok) savedOk = true;
+        }
+        if (!savedOk) {
+          savedOk = await sbUpsert('complaints', updatedTck);
+        }
         if (!savedOk) {
           showToast('معلش، ردّك ماوصلش للسيرفر. اتأكد من النت وجرّب تاني.', 'error');
           return;

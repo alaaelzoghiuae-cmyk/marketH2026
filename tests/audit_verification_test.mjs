@@ -130,4 +130,51 @@ await test('Catalog & Tombstone Utilities: strips OR prefix and respects deleted
   assert.ok(normalizePartCategory('شاشات', 'شاشة iPhone 14'));
 });
 
+await test('Dashboard Auth Race, CRUD Persistence & Egress Guards (SQL 26 + Frontend)', async () => {
+  const sbAuthSrc = fs.readFileSync(path.join(rootDir, 'src/lib/sbAuth.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(rootDir, 'src/App.jsx'), 'utf8');
+  const adminMainSrc = fs.readFileSync(path.join(rootDir, 'src/sections/AdminMain.jsx'), 'utf8');
+  // Review note (2026-12-02): only the SAFE subset of the audit package's sql/26
+  // is shipped (storage cache backfill + complaint-reply RPC). Its sections 2
+  // (place_customer_order) and 4 (get_cache_versions) were rejected in review:
+  // §2 downgraded checkout security, §4 breaks on the live schema.
+  const sql26 = fs.readFileSync(path.join(rootDir, 'sql/26_safe_storage_cache_and_complaint_reply.sql'), 'utf8');
+
+  assert.equal(sbAuthSrc.includes('_inflightRefresh'), true, 'sbAuth must deduplicate concurrent refreshAdminSession calls');
+  assert.equal(sbAuthSrc.includes('onAdminAuthStateChange'), true, 'sbAuth must expose auth state change listener');
+  assert.equal(adminMainSrc.includes('adminAuthChecking'), true, 'AdminMain must guard dashboard render until auth verification completes');
+  assert.equal(appSrc.includes("'cache-control': '31536000'"), true, 'Storage uploads must send numeric cache-control seconds');
+  const saveSettingsIdx = appSrc.indexOf('const saveSiteSettingsImmediate =');
+  const saveSettingsSlice = appSrc.slice(saveSettingsIdx, saveSettingsIdx + 1800);
+  assert.equal(saveSettingsSlice.includes("invalidateSessionTableCache('site_settings')"), true, 'saveSiteSettingsImmediate must only invalidate site_settings');
+  assert.equal(saveSettingsSlice.includes('elzoghbi_cache_bust_ts'), false, 'saveSiteSettingsImmediate must not wipe 24h catalog caches');
+  assert.equal(appSrc.includes('normalized.password = rawSnake.password;'), true, 'toSnakeCaseRow must preserve non-empty client password on create/approve/reset');
+  assert.equal(appSrc.includes("mergeServerWithLocal('orders', prev, ordersRows, true)"), true, 'pullFromSupabaseCloud must honor legitimately empty admin tables');
+
+  // Verify zero select=* queries remain in src/ and api/
+  const checkDirs = ['src', 'api'];
+  for (const dir of checkDirs) {
+    const walk = (p) => {
+      for (const entry of fs.readdirSync(p, { withFileTypes: true })) {
+        const full = path.join(p, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(js|jsx)$/.test(entry.name)) {
+          const content = fs.readFileSync(full, 'utf8');
+          assert.equal(/select=\*(?![a-zA-Z0-9_])/.test(content), false, `Found unbounded select=* in ${full}`);
+          assert.equal(content.includes("sbFetchTable('guide_phones', '*'"), false, `Found wildcard guide_phones fetch in ${full}`);
+        }
+      }
+    };
+    walk(path.join(rootDir, dir));
+  }
+
+  for (const token of ['cacheControl', 'client_append_complaint_reply']) {
+    assert.equal(sql26.includes(token), true, `Missing expected safe SQL 26 token: ${token}`);
+  }
+  // Regression guard for the review decision: the shipped SQL must NOT redefine
+  // the hardened live checkout / cache-version functions from sql/24.
+  assert.equal(sql26.includes('create or replace function public.place_customer_order'), false, 'Safe SQL 26 must not replace place_customer_order (rejected §2)');
+  assert.equal(sql26.includes('create or replace function public.get_cache_versions'), false, 'Safe SQL 26 must not replace get_cache_versions (rejected §4)');
+});
+
 console.log(`\nALL ${passed} AUDIT VERIFICATION TESTS PASSED ✓`);

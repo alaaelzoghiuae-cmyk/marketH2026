@@ -55,12 +55,14 @@ export default function KaramboLostPhonesView({ currentClient = null, isAdmin = 
     return r.json();
   };
 
-  const loadListings = async () => {
+  const LOST_PUBLIC_COLS = 'id,report_code,brand,model,variant,color,incident_type,incident_date,area_general,description,distinctive_marks,verification_status,status,contact_opt_in,created_at';
+  const loadListings = async (force = false) => {
     if (!sbReady || !feat('lost_phones_public_listing')) { setListState('idle'); return; }
+    if (!force && listings.length > 0 && listState === 'ready') return;
     setListState('loading');
     const t0 = Date.now();
     try {
-      const rows = await restGet('lost_phone_public_listings?select=*&order=created_at.desc&limit=200');
+      const rows = await restGet(`lost_phone_public_listings?select=${LOST_PUBLIC_COLS}&order=created_at.desc&limit=60`);
       setListings(Array.isArray(rows) ? rows : []);
       setListState('ready');
       logExecution({ serviceId: 'lostphones', sourceId: 'supabase_lost_phones', ok: true, durationMs: Date.now() - t0, extracted: Array.isArray(rows) ? rows.length : 0 });

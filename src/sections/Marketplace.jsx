@@ -44,11 +44,12 @@ export async function mpLogin(phone, password) {
 }
 export const openSellPhone = (detail = {}) => window.dispatchEvent(new CustomEvent('elz:sell-open', { detail }));
 
+const MP_PUBLIC_COLUMNS = 'id,public_id,title,brand,model,storage,condition,screen_condition,body_condition,battery_health,has_repairs,defects,description,price,city,area,image_url,is_featured,show_contact,published_at,created_at';
 let _listCache = { ts: 0, rows: null };
 async function fetchPublicListings(sbUrl, sbKey, force) {
-  if (!force && _listCache.rows && Date.now() - _listCache.ts < 60_000) return { rows: _listCache.rows };
+  if (!force && _listCache.rows && Date.now() - _listCache.ts < 300_000) return { rows: _listCache.rows };
   try {
-    const r = await fetch(`${sbUrl}/rest/v1/marketplace_public_listings?select=*&order=published_at.desc&limit=300`, { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` } });
+    const r = await fetch(`${sbUrl}/rest/v1/marketplace_public_listings?select=${MP_PUBLIC_COLUMNS}&order=published_at.desc&limit=60`, { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` } });
     if (r.status === 404) return { rows: [], notReady: true };
     if (!r.ok) return { rows: [], error: true };
     const rows = await r.json();
@@ -77,15 +78,12 @@ export function StatusBadge({ status }) {
   return <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-black ${m.cls}`}>{m.label}</span>;
 }
 
-// Professional image stage: never square-crops the phone — contained, with a soft blurred backdrop (works in dark mode).
+// Professional image stage: never square-crops the phone — contained, with a soft ambient backdrop (zero duplicate image download).
 export function PhoneStage({ src, alt, ratio = 'aspect-[4/3]', className = '' }) {
   return (
     <div className={`relative ${ratio} w-full overflow-hidden rounded-[22px] bg-gradient-to-b from-[#f5f5f7] to-[#e4e4ea] dark:from-[#2c2c2f] dark:to-[#1c1c1e] ring-1 ring-black/5 dark:ring-white/10 ${className}`}>
       {src ? (
-        <>
-          <img src={src} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-40 dark:opacity-30" />
-          <img src={src} alt={alt || ''} loading="lazy" decoding="async" className="relative z-10 w-full h-full object-contain p-2" />
-        </>
+        <img src={src} alt={alt || ''} loading="lazy" decoding="async" className="relative z-10 w-full h-full object-contain p-2" />
       ) : <div className="absolute inset-0 flex items-center justify-center text-muted"><Smartphone className="w-12 h-12" strokeWidth={1.25} /></div>}
     </div>
   );

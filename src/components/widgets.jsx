@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { EyeOff, Eye, X, Minus, Plus, ChevronLeft } from 'lucide-react';
-import { getAdTheme } from '../lib/utils.jsx';
+import { getAdTheme, optimizeImageSrc } from '../lib/utils.jsx';
 import { PART_IMAGES, SHORTCUT_ICON_PRESETS } from '../data/constants.jsx';
 import { Bidi } from '../i18n.jsx';
 
@@ -343,20 +343,21 @@ export function AdContent({ ad = {}, compact = false, rtl = true, isPromoCard = 
 
   // 1. FULL-BLEED READY-MADE POSTER (`full_clean` — 100% edge-to-edge, zero cropping or ambient-filled)
   if (layout === 'full_clean' && hasImage) {
+    const adImgSrc = optimizeImageSrc(ad.image, 1080);
     return (
-      <div className={`relative w-full ${heightCls} flex items-end overflow-hidden select-none`}>
+      <div className={`relative w-full ${heightCls} flex items-end overflow-hidden select-none bg-slate-950`}>
         {!isCover && (
-          <img
-            src={ad.image}
-            alt=""
+          <div
             aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-55"
+            className="pointer-events-none absolute inset-0 opacity-45"
+            style={{ background: `radial-gradient(circle at center, ${th.accentColor || '#2F6BB3'}55 0%, transparent 75%)` }}
           />
         )}
         <img
-          src={ad.image}
+          src={adImgSrc}
           alt={ad.title || ''}
+          loading={heroFixed ? 'eager' : 'lazy'}
+          decoding="async"
           draggable={false}
           referrerPolicy="no-referrer"
           style={imgTransformStyle}
@@ -561,17 +562,17 @@ export function AdContent({ ad = {}, compact = false, rtl = true, isPromoCard = 
               className={`relative flex items-center justify-center overflow-hidden transition-all duration-300 ${stageHeightCls}${heroFixed && !compact && !isPromoCard ? ' max-lg:h-full max-lg:max-h-[190px]' : ''} ${radiusCls} ${frameContainerCls}`}
             >
               {frameStyle === 'ambient_fill' && !isCover && (
-                <img
-                  src={ad.image}
-                  alt=""
+                <div
                   aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-65"
+                  className="pointer-events-none absolute inset-0 opacity-55"
+                  style={{ background: `radial-gradient(circle at center, ${th.accentColor || '#2F6BB3'}66 0%, transparent 78%)` }}
                 />
               )}
               <img
-                src={ad.image}
+                src={optimizeImageSrc(ad.image, compact ? 320 : isPromoCard ? 540 : 960)}
                 alt={ad.title || ''}
+                loading={heroFixed ? 'eager' : 'lazy'}
+                decoding="async"
                 draggable={false}
                 referrerPolicy="no-referrer"
                 style={imgTransformStyle}
@@ -609,7 +610,7 @@ export function AdContent({ ad = {}, compact = false, rtl = true, isPromoCard = 
   );
 }
 
-export function BlurFitImage({ src, alt, fit = 'contain', className = '', imgClassName = '', draggable }) {
+export function BlurFitImage({ src, alt, fit = 'contain', widthHint = 480, className = '', imgClassName = '', draggable }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -617,7 +618,7 @@ export function BlurFitImage({ src, alt, fit = 'contain', className = '', imgCla
     setFailed(false);
   }, [src]);
 
-  const effectiveSrc = (!src || failed) ? PART_IMAGES.screen : src;
+  const effectiveSrc = (!src || failed) ? PART_IMAGES.screen : optimizeImageSrc(src, widthHint);
   const normalizedFit = String(fit || 'contain').trim().toLowerCase();
   const isCover = normalizedFit === 'cover' || normalizedFit === 'fill';
   const fitClass = isCover ? 'object-cover object-center' : 'object-contain object-center';

@@ -197,11 +197,17 @@ export default async function handler(req, res) {
       const admin = await verifyAdminRequest(req, body);
       if (!admin.ok) return send(401, { ok: false, error: 'غير مصرح — تحقق من تسجيل دخول الإدارة', needAdminAuth: true });
 
+      const adminRestOpts = SERVICE
+        ? { key: SERVICE }
+        : { key: ANON, authToken: admin.jwt || null };
+
       if (action === 'admin_list') {
-        await rpc('mp_expire_stale', {});
+        if (SERVICE) await rpc('mp_expire_stale', {});
+        const MP_ADMIN_COLS = 'id,public_id,seller_client_id,title,brand,model,storage,condition,screen_condition,body_condition,battery_health,has_repairs,defects,description,price,city,area,image_url,contact_phone,show_contact,status,is_featured,reject_reason,admin_note,terms_version,reviewed_at,published_at,created_at';
+        const MP_REPORT_COLS = 'id,listing_id,kind,reason,details,status,created_at,marketplace_listings(title,public_id,status)';
         const [a, b] = await Promise.all([
-          rest('/rest/v1/marketplace_listings?select=*&deleted_at=is.null&order=created_at.desc&limit=500'),
-          rest('/rest/v1/marketplace_reports?select=*,marketplace_listings(title,public_id,status)&order=created_at.desc&limit=200')
+          rest(`/rest/v1/marketplace_listings?select=${MP_ADMIN_COLS}&deleted_at=is.null&order=created_at.desc&limit=150`, adminRestOpts),
+          rest(`/rest/v1/marketplace_reports?select=${MP_REPORT_COLS}&order=created_at.desc&limit=100`, adminRestOpts)
         ]);
         if (!a.ok) return send(a.status === 404 ? 404 : 500, { ok: false, error: a.status === 404 ? 'جداول بيع عندنا غير موجودة — شغّل sql/08_marketplace.sql' : 'تعذر جلب الإعلانات' });
         return send(200, { ok: true, listings: a.json || [], reports: b.ok ? (b.json || []) : [], actor: admin.actor });
@@ -210,7 +216,7 @@ export default async function handler(req, res) {
       if (action === 'admin_history') {
         const lid = String(body.listingId || '').trim();
         if (!lid) return send(400, { ok: false, error: 'معرّف الإعلان مطلوب' });
-        const h = await rest(`/rest/v1/marketplace_listing_status_history?listing_id=eq.${encodeURIComponent(lid)}&order=created_at.desc&limit=100`);
+        const h = await rest(`/rest/v1/marketplace_listing_status_history?select=id,listing_id,action,actor_type,reason,created_at&listing_id=eq.${encodeURIComponent(lid)}&order=created_at.desc&limit=80`, adminRestOpts);
         return send(200, { ok: true, history: h.ok ? (h.json || []) : [] });
       }
 

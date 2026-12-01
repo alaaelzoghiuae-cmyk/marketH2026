@@ -5,7 +5,8 @@ import { normalizeDigits } from '../lib/utils.jsx';
 
 export function renderAdminClients(ctx) {
  const { accountRequests, activeRole, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminEditClientForm, askConfirmDelete, clients, groups, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleSwitchRole, invalidateSessionTableCache, manualPayAmount, manualPayNote, orders, renderClientAvatar, sbUpsert, selectedAdminClient, selectedAdminClientId, setAccountRequests, setActiveRole, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCreateClientModalOpen, setAdminEditClientForm, setAdminTab, setApprovingRequestObj, setClients, setEditingOrder, setManualPayAmount, setManualPayNote, setSelectedAdminClientId, showToast, siteSettings } = ctx;
- const pendingRequests = accountRequests.filter(r => r.status === 'pending');
+ const pendingRequests = accountRequests.filter(r => r.status === 'pending' && r.accountCategory !== 'password_reset');
+ const pendingResetRequests = accountRequests.filter(r => r.status === 'pending' && r.accountCategory === 'password_reset');
  const passwordResetClients = clients.filter(c => c && c.passwordResetRequest);
 
  const handleApprovePasswordReset = async (clientObj) => {
@@ -164,18 +165,74 @@ export function renderAdminClients(ctx) {
  </div>
 
  {/* 1B. Password Reset Requests Banner (Shown when a client requests password recovery) */}
- {passwordResetClients.length > 0 && (
+ {(passwordResetClients.length > 0 || pendingResetRequests.length > 0) && (
  <div className="bg-surface2 border-2 border-accent rounded-2xl p-4 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
  <h3 className="text-sm font-extrabold text-fg flex items-center gap-2">
  <Lock className="w-4 h-4 text-accent-text" />
- <span>طلبات استعادة وتغيير كلمة المرور ({passwordResetClients.length})</span>
+ <span>طلبات استعادة وتغيير كلمة المرور ({passwordResetClients.length + pendingResetRequests.length})</span>
  </h3>
  <span className="text-[11px] font-bold text-accent-text">
  اعتمد كلمة السر الجديدة بضغطة واحدة أو أرسل كود OTP للعميل عبر واتساب
  </span>
  </div>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+ {pendingResetRequests.map(rr => {
+ const matchedCli = clients.find(c => normalizeDigits(String(c.phone || '')).trim() === normalizeDigits(String(rr.phone || '')).trim());
+ return (
+ <div key={rr.id} className="bg-surface rounded-xl p-3.5 border border-line shadow-xs flex flex-col justify-between gap-3 text-xs">
+ <div className="space-y-1">
+ <div className="flex items-center justify-between gap-2">
+ <span className="font-extrabold text-fg">{rr.shopName || matchedCli?.name || 'عميل'}</span>
+ <span className="px-2 py-0.5 rounded bg-accent/15 text-accent-text font-mono font-bold text-[10px]">{rr.createdAt || 'الآن'}</span>
+ </div>
+ <div className="text-muted font-bold">{rr.ownerName || matchedCli?.owner || ''} • <span className="font-mono text-fg font-extrabold">{rr.phone}</span></div>
+ {rr.requestedPassword && (
+ <div className="text-[11px] bg-surface2 px-2.5 py-1.5 rounded-lg border border-line">
+ كلمة السر الجديدة المطلوبة: <span className="font-mono font-black text-accent-text">{rr.requestedPassword}</span>
+ </div>
+ )}
+ </div>
+ <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
+ <button
+ type="button"
+ onClick={async () => {
+ const approvedReq = { ...rr, status: 'approved' };
+ if (matchedCli && rr.requestedPassword) {
+ const updatedCli = { ...matchedCli, password: rr.requestedPassword, passwordResetRequest: false, requestedNewPassword: '' };
+ setClients(prev => prev.map(c => (c.id === matchedCli.id ? updatedCli : c)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('clients', updatedCli);
+ await sbUpsert('clients', updatedCli);
+ }
+ setAccountRequests(prev => prev.map(r => (r.id === rr.id ? approvedReq : r)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', approvedReq);
+ await sbUpsert('account_requests', approvedReq);
+ invalidateSessionTableCache('clients');
+ invalidateSessionTableCache('account_requests');
+ showToast(`✓ تم اعتماد كلمة المرور الجديدة للعميل "${rr.shopName || rr.phone}" فوراً!`, 'success');
+ }}
+ className="flex-1 py-2 px-3 rounded-xl bg-go hover:brightness-110 text-go-ink font-extrabold flex items-center justify-center gap-1"
+ >
+ <Check className="w-3.5 h-3.5" />
+ <span>اعتماد كلمة السر الجديدة فوراً</span>
+ </button>
+ <button
+ type="button"
+ onClick={async () => {
+ const rejectedReq = { ...rr, status: 'rejected' };
+ setAccountRequests(prev => prev.map(r => (r.id === rr.id ? rejectedReq : r)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
+ await sbUpsert('account_requests', rejectedReq);
+ }}
+ className="py-2 px-2.5 rounded-xl bg-rose-500/15 text-rose-500 font-bold"
+ title="رفض الطلب"
+ >
+ ✕
+ </button>
+ </div>
+ </div>
+ );
+ })}
  {passwordResetClients.map(rc => (
  <div key={rc.id} className="bg-surface rounded-xl p-3.5 border border-line shadow-xs flex flex-col justify-between gap-3 text-xs">
  <div className="space-y-1">
@@ -288,7 +345,12 @@ export function renderAdminClients(ctx) {
  'رفض طلب فتح حساب',
  `هل أنت متأكد من رفض طلب فتح الحساب الخاص بـ "${req.shopName || req.name}"؟`,
  () => {
- setAccountRequests(prev => prev.map(r => (r.id === req.id ? { ...r, status: 'rejected' } : r)));
+ const rejectedReq = { ...req, status: 'rejected' };
+ setAccountRequests(prev => prev.map(r => (r.id === req.id ? rejectedReq : r)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
+ sbUpsert('account_requests', rejectedReq).then(ok => {
+ if (!ok) showToast('تنبيه: لم يتم حفظ رفض الطلب في السيرفر — تأكد من الدخول بالبريد الإلكتروني.', 'warning');
+ });
  showToast(`تم رفض طلب الحساب الخاص بـ "${req.shopName || req.name}".`, 'info');
  },
  'نعم، رفض الطلب'
@@ -1086,7 +1148,10 @@ export function renderAdminReturnsAndComplaints(ctx) {
  <button
  type="button"
  onClick={() => {
- setReturnsList(prev => prev.map(r => (r.id === ret.id ? { ...r, closed: !r.closed } : r)));
+ const updatedRet = { ...ret, closed: !ret.closed };
+ setReturnsList(prev => prev.map(r => (r.id === ret.id ? updatedRet : r)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('returnsList', updatedRet);
+ sbUpsert('returns_list', updatedRet);
  setOpenAdminCards(prev => ({ ...prev, [ret.id]: false }));
  }}
  className="px-3.5 py-2 rounded-xl bg-surface2 hover:bg-surface2 text-fg"
@@ -1159,9 +1224,12 @@ export function renderAdminReturnsAndComplaints(ctx) {
  value={tck.status}
  onChange={e => {
  const nextSt = e.target.value;
+ const updatedTck = { ...tck, status: nextSt };
  setComplaints(prev =>
- prev.map(c => (c.id === tck.id ? { ...c, status: nextSt } : c))
+ prev.map(c => (c.id === tck.id ? updatedTck : c))
  );
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('complaints', updatedTck);
+ sbUpsert('complaints', updatedTck);
  }}
  className="px-2.5 py-1 rounded-lg border border-line text-[11px] font-bold bg-surface2"
  >
@@ -1214,15 +1282,12 @@ export function renderAdminReturnsAndComplaints(ctx) {
  const replyText = (complaintReplies[tck.id] || '').trim();
  if (!replyText) return;
  const doSendComplaintReply = () => {
- setComplaints(prev =>
- prev.map(c =>
- c.id === tck.id
- ? {
- ...c,
+ const updatedTck = {
+ ...tck,
  status: 'تم الرد',
  adminReply: replyText,
  replies: [
- ...(c.replies || []),
+ ...(tck.replies || []),
  {
  id: `rep_${Date.now()}`,
  sender: 'admin',
@@ -1231,10 +1296,10 @@ export function renderAdminReturnsAndComplaints(ctx) {
  date: new Date().toISOString().slice(0, 16).replace('T', ' ')
  }
  ]
- }
- : c
- )
- );
+ };
+ setComplaints(prev => prev.map(c => (c.id === tck.id ? updatedTck : c)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('complaints', updatedTck);
+ sbUpsert('complaints', updatedTck);
  setComplaintReplies(prev => ({ ...prev, [tck.id]: '' }));
  showToast('تم إرسال الرد وإضافته لسجل المحادثة مع التاجر!', 'success');
  };
@@ -1261,7 +1326,10 @@ export function renderAdminReturnsAndComplaints(ctx) {
  <button
  type="button"
  onClick={() => {
- setComplaints(prev => prev.map(c => (c.id === tck.id ? { ...c, status: c.status === 'مغلق' ? 'مفتوح' : 'مغلق' } : c)));
+ const updatedTck = { ...tck, status: tck.status === 'مغلق' ? 'مفتوح' : 'مغلق' };
+ setComplaints(prev => prev.map(c => (c.id === tck.id ? updatedTck : c)));
+ if (ctx.markLocalUpsert) ctx.markLocalUpsert('complaints', updatedTck);
+ sbUpsert('complaints', updatedTck);
  setOpenAdminCards(prev => ({ ...prev, [tck.id]: false }));
  }}
  className="px-3.5 py-2 rounded-xl bg-surface2 hover:bg-surface2 text-fg"
@@ -1300,11 +1368,11 @@ export function renderAdminReturnsAndComplaints(ctx) {
 }
 
 export function renderAdminApproveRequestModal(ctx) {
- const { approvingRequestObj, clients, groups, setAccountRequests, setApprovingRequestObj, setClients, setSelectedAdminClientId, showToast } = ctx;
+ const { approvingRequestObj, clients, groups, markLocalUpsert, sbUpsert, setAccountRequests, setApprovingRequestObj, setClients, setSelectedAdminClientId, showToast } = ctx;
  if (!approvingRequestObj) return null;
  const { req } = approvingRequestObj;
 
- const handleConfirmApproval = (e) => {
+ const handleConfirmApproval = async (e) => {
  e.preventDefault();
  // Login is by phone — never create a second account with a phone
  // that already belongs to an existing client.
@@ -1319,7 +1387,7 @@ export function renderAdminApproveRequestModal(ctx) {
  id: newClientId,
  name: req.shopName,
  owner: req.ownerName,
- phone: req.phone,
+ phone: cleanReqPhone || req.phone,
  email: req.email || '',
  password: approvingRequestObj.password || '123',
  accountType: approvingRequestObj.accountCategory === 'individual' ? 'individual' : 'shop',
@@ -1328,7 +1396,7 @@ export function renderAdminApproveRequestModal(ctx) {
  groupId: approvingRequestObj.groupId,
  walletBalance: 0,
  creditLimit: Number(approvingRequestObj.creditLimit) || 15000,
- avatar: approvingRequestObj.avatar || req.shopName.slice(0, 2),
+ avatar: approvingRequestObj.avatar || (req.shopName || 'EL').slice(0, 2),
  avatarBg: approvingRequestObj.avatarBg || 'from-emerald-600 to-slate-700',
  avatarImage: '',
  status: 'active',
@@ -1345,15 +1413,27 @@ export function renderAdminApproveRequestModal(ctx) {
  }
  ]
  };
+ const approvedReq = { ...req, status: 'approved' };
 
+ const [cliOk, reqOk] = await Promise.all([
+   sbUpsert('clients', newClient),
+   sbUpsert('account_requests', approvedReq)
+ ]);
+ if (!cliOk || !reqOk) {
+   showToast('تعذر حفظ الحساب الجديد على السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني لحساب الإدارة (Supabase Auth) وحاول مرة أخرى.', 'error');
+   return;
+ }
+
+ if (markLocalUpsert) {
+   markLocalUpsert('clients', newClient);
+   markLocalUpsert('accountRequests', approvedReq);
+ }
  setClients(prev => [newClient, ...prev]);
- setAccountRequests(prev =>
- prev.map(r => (r.id === req.id ? { ...r, status: 'approved' } : r))
- );
+ setAccountRequests(prev => prev.map(r => (r.id === req.id ? approvedReq : r)));
  setSelectedAdminClientId(newClientId);
  setApprovingRequestObj(null);
  showToast(
- `تمت الموافقة وإنشاء حساب "${newClient.name}" بنجاح! يمكنك التعديل عليه أو الدخول به الآن.`,
+ `تمت الموافقة وإنشاء حساب "${newClient.name}" وحفظه في قاعدة البيانات بنجاح! ✓`,
  'success'
  );
  };
@@ -1464,10 +1544,10 @@ export function renderAdminApproveRequestModal(ctx) {
 }
 
 export function renderAdminCreateClientModal(ctx) {
- const { adminCreateClientModalOpen, clients, directClientForm, groups, handleDirectClientAvatarUpload, renderClientAvatar, setAdminCreateClientModalOpen, setClients, setDirectClientForm, setSelectedAdminClientId, showToast } = ctx;
+ const { adminCreateClientModalOpen, clients, directClientForm, groups, handleDirectClientAvatarUpload, markLocalUpsert, renderClientAvatar, sbUpsert, setAdminCreateClientModalOpen, setClients, setDirectClientForm, setSelectedAdminClientId, showToast } = ctx;
  if (!adminCreateClientModalOpen) return null;
 
- const handleCreateDirectClient = (e) => {
+ const handleCreateDirectClient = async (e) => {
  e.preventDefault();
  if (!directClientForm.name.trim() || !directClientForm.phone.trim()) return;
  const cleanNewPhone = normalizeDigits(directClientForm.phone).trim().replace(/\s+/g, '');
@@ -1482,7 +1562,7 @@ export function renderAdminCreateClientModal(ctx) {
  id: newId,
  name: directClientForm.name.trim(),
  owner: directClientForm.owner.trim() || directClientForm.name.trim(),
- phone: directClientForm.phone.trim(),
+ phone: cleanNewPhone,
  email: directClientForm.email.trim(),
  password: directClientForm.password || String(Math.floor(100000 + Math.random() * 900000)),
  address: directClientForm.address.trim() || 'القاهرة',
@@ -1509,6 +1589,12 @@ export function renderAdminCreateClientModal(ctx) {
  ]
  };
 
+ const savedOk = await sbUpsert('clients', created);
+ if (!savedOk) {
+ showToast('تعذر حفظ الحساب الجديد على السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني للإدارة (Supabase Auth) وحاول مرة أخرى.', 'error');
+ return;
+ }
+ if (markLocalUpsert) markLocalUpsert('clients', created);
  setClients(prev => [created, ...prev]);
  setSelectedAdminClientId(newId);
  setAdminCreateClientModalOpen(false);
@@ -1525,7 +1611,7 @@ export function renderAdminCreateClientModal(ctx) {
  avatarBg: 'from-blue-600 to-slate-700',
  avatarImage: ''
  });
- showToast(`تم إنشاء حساب "${created.name}" بنجاح وإدراجه في قائمة العملاء!`, 'success');
+ showToast(`تم إنشاء حساب "${created.name}" وحفظه في قاعدة البيانات بنجاح! ✓`, 'success');
  };
 
  return (

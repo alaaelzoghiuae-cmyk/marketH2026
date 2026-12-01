@@ -50,11 +50,11 @@ export default function AdminLostPhones({ ctx }) {
     // Load each table independently: one failing query must not blank the
     // whole section, and only a genuine 404 means "sql/19 not run yet".
     const settled = await Promise.allSettled([
-      api('lost_phone_reports?select=id,report_code,owner_client_id,brand,model,variant,color,description,distinctive_marks,incident_type,incident_date,area_general,evidence_note,status,verification_status,is_public,contact_opt_in,admin_note,created_at,updated_at&order=created_at.desc&limit=300'),
-      api('lost_phone_claims?select=id,report_id,claimant_client_id,evidence_note,status,admin_note,created_at,updated_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
-      api('lost_phone_contact_requests?select=id,report_id,from_client_id,message,status,created_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=300'),
-      api('lost_phone_shops?select=*&order=created_at.desc&limit=200'),
-      api('lost_phone_audit?select=*&order=created_at.desc&limit=200'),
+      api('lost_phone_reports?select=id,report_code,owner_client_id,brand,model,variant,color,description,distinctive_marks,incident_type,incident_date,area_general,evidence_note,status,verification_status,is_public,contact_opt_in,admin_note,created_at,updated_at&order=created_at.desc&limit=100'),
+      api('lost_phone_claims?select=id,report_id,claimant_client_id,evidence_note,status,admin_note,created_at,updated_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=100'),
+      api('lost_phone_contact_requests?select=id,report_id,from_client_id,message,status,created_at,report:lost_phone_reports(report_code,brand,model)&order=created_at.desc&limit=100'),
+      api('lost_phone_shops?select=id,client_id,shop_name,owner_name,phone,governorate,address,status,notes,created_at,updated_at&order=created_at.desc&limit=100'),
+      api('lost_phone_audit?select=id,actor,action,entity,entity_id,detail,created_at&order=created_at.desc&limit=100'),
     ]);
     const vals = settled.map(s => (s.status === 'fulfilled' ? (s.value || []) : null));
     const errs = settled.filter(s => s.status === 'rejected').map(s => s.reason);

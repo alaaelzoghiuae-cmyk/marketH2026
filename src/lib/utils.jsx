@@ -111,6 +111,38 @@ export const normalizeDigits = (str) =>
     .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
     .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 
+/**
+ * Optimizes external CDN image URLs (e.g. Shopify / Unsplash) to request bounded widths
+ * instead of 1500px-3000px raw originals, while keeping Supabase Storage / data: URLs intact
+ * so browser & Cloudflare immutable caches hit 100% of the time.
+ */
+export const optimizeImageSrc = (rawUrl, targetWidth = 480) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  try {
+    if (/cdn\.shopify\.com|\/cdn\/shop\/files\/|\/cdn\/shop\/products\//i.test(trimmed)) {
+      const u = new URL(trimmed);
+      if (!u.searchParams.has('width')) {
+        u.searchParams.set('width', String(targetWidth));
+      }
+      return u.toString();
+    }
+    if (/images\.unsplash\.com/i.test(trimmed)) {
+      const u = new URL(trimmed);
+      u.searchParams.set('w', String(targetWidth));
+      u.searchParams.set('q', '75');
+      u.searchParams.set('auto', 'format');
+      return u.toString();
+    }
+  } catch (e) {
+    return trimmed;
+  }
+  return trimmed;
+};
+
 export const generateAiProductDetails = (rawName, modelName = '', brandName = '', existingCategory = '') => {
   const n = String(rawName || '').trim();
   const low = `${n} ${existingCategory} ${brandName} ${modelName}`.toLowerCase();

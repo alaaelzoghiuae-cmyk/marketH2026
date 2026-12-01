@@ -1434,7 +1434,7 @@ export function renderBrandImageModal(ctx) {
 }
 
 export function renderAddPartToModelModal(ctx) {
-  const { addingPartToModel, clients, markLocalUpsert, processAndUploadImage, saveSiteSettingsImmediate, setAddingPartToModel, setNotifications, setParts, showToast, siteSettings } = ctx;
+  const { addingPartToModel, clients, markLocalUpsert, processAndUploadImage, saveSiteSettingsImmediate, sbUpsert, setAddingPartToModel, setNotifications, setParts, showToast, siteSettings } = ctx;
     if (!addingPartToModel) return null;
 
     const getFourSlots = (obj) => {
@@ -1547,6 +1547,11 @@ export function renderAddPartToModelModal(ctx) {
 
       setParts(prev => [newPart, ...prev]);
       markLocalUpsert('parts', newPart);
+      if (sbUpsert) {
+        sbUpsert('spare_parts', newPart).then(ok => {
+          if (!ok) showToast('تنبيه: لم يتم حفظ المنتج الجديد في السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني للإدارة.', 'warning');
+        });
+      }
       saveSiteSettingsImmediate(prev => ({
         ...prev,
         hiddenPartIds: isHiddenFlag
@@ -1903,7 +1908,7 @@ export function renderAddPartToModelModal(ctx) {
 }
 
 export function renderEditPartModal(ctx) {
-  const { editingPartObj, models, processAndUploadImage, saveSiteSettingsImmediate, setEditingPartObj, setParts, showToast, siteSettings } = ctx;
+  const { editingPartObj, markLocalUpsert, models, processAndUploadImage, saveSiteSettingsImmediate, sbUpsert, setEditingPartObj, setParts, showToast, siteSettings } = ctx;
     if (!editingPartObj) return null;
 
     const getEditFourSlots = (obj) => {
@@ -1964,10 +1969,11 @@ export function renderEditPartModal(ctx) {
       const isHiddenFlag = Boolean(editingPartObj.hidden);
       const targetPid = String(editingPartObj.id);
 
+      let savedPartObj = null;
       setParts(prev =>
-        prev.map(p =>
-          p.id === editingPartObj.id
-            ? {
+        prev.map(p => {
+          if (p.id !== editingPartObj.id) return p;
+          const updated = {
                 ...p,
                 name: editingPartObj.name,
                 sku: editingPartObj.sku,
@@ -2009,10 +2015,19 @@ export function renderEditPartModal(ctx) {
                 },
                 colors: colorsArr.length > 0 ? colorsArr : ['قياسي'],
                 compatibleModels: compatArr.length > 0 ? compatArr : p.compatibleModels
-              }
-            : p
-        )
+              };
+          savedPartObj = updated;
+          return updated;
+        })
       );
+      if (savedPartObj) {
+        if (markLocalUpsert) markLocalUpsert('parts', savedPartObj);
+        if (sbUpsert) {
+          sbUpsert('spare_parts', savedPartObj).then(ok => {
+            if (!ok) showToast('تنبيه: لم يتم حفظ تعديل المنتج في السيرفر — تأكد من الدخول بالبريد الإلكتروني للإدارة.', 'warning');
+          });
+        }
+      }
       saveSiteSettingsImmediate(prev => {
         const curHidden = Array.isArray(prev.hiddenPartIds) ? prev.hiddenPartIds : [];
         const nextHidden = isHiddenFlag
@@ -2424,7 +2439,7 @@ export function renderEditPartModal(ctx) {
 }
 
 export function renderEditModelModal(ctx) {
-  const { brands, editingModelObj, processAndUploadImage, setEditingModelObj, setModels, showToast } = ctx;
+  const { brands, editingModelObj, markLocalUpsert, processAndUploadImage, sbUpsert, setEditingModelObj, setModels, showToast } = ctx;
     if (!editingModelObj) return null;
 
     const handleEditModelImageUpload = async (e) => {
@@ -2439,9 +2454,16 @@ export function renderEditModelModal(ctx) {
 
     const handleSaveModel = (e) => {
       e.preventDefault();
+      const updatedModel = { ...editingModelObj };
       setModels(prev =>
-        prev.map(m => (m.id === editingModelObj.id ? { ...editingModelObj } : m))
+        prev.map(m => (m.id === updatedModel.id ? updatedModel : m))
       );
+      if (markLocalUpsert) markLocalUpsert('models', updatedModel);
+      if (sbUpsert) {
+        sbUpsert('mobile_models', updatedModel).then(ok => {
+          if (!ok) showToast('تنبيه: لم يتم حفظ تعديل الموديل في السيرفر — تأكد من الدخول بالبريد الإلكتروني للإدارة.', 'warning');
+        });
+      }
       setEditingModelObj(null);
       showToast('تم تحديث بيانات وصورة الموديل بنجاح!', 'success');
     };

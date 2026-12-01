@@ -67,12 +67,26 @@ export function renderAdminSubTabBar(ctx, tabs, activeId, onSelect) {
 
 export function renderAdminDashboard(ctx) {
   const { accountRequests, adminAuthenticated, adminCredentials, adminLoginPass, adminLoginUser, adminMenuOpen, adminNotifPanelOpen, adminSidebarMode, adminSidebarSearch, adminTab, aiCommandOpen, brands, clients, cloudSyncStatus, cmdPaletteOpen, complaints, floatingBottomMenuOpen, groups, handleAdminLoginSubmit, handleToggleSoundAndRequestPermission, handleUpdateOrderStatus, i18nActive, markLocalUpsert, models, notifications, openSidebarGroups, orders, parts, promoCodes, pullFromSupabaseCloud, pushToSupabaseCloud, renderAdminCatalog, renderAdminClients, renderAdminKromboPlatform, renderAdminLostPhones, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminReturnsAndComplaints, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, returnsList, saveSiteSettingsImmediate, sbUpsert, setAdminAuthenticated, setAdminCmsSubTab, setAdminFlagsSubTab, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSettingsSubTab, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminTab, setAiCommandOpen, setBulkPriceToolOpen, setCmdPaletteOpen, setFloatingBottomMenuOpen, setNotifications, setOpenAdminCards, setOpenSidebarGroups, setParts, setSmartNotifsOpen, showToast, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingRequests, storeAds, switchPortal, toggleUiTheme, uiTheme } = ctx;
-  const { adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession } = ctx;
+  const { adminAuthChecking, adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession } = ctx;
     const pendingReqCount = accountRequests.filter(r => r.status === 'pending').length;
     const pendingRetCount = returnsList.filter(r => r.status === 'قيد المراجعة' && !r.closed).length;
     const openComplaintsCount = complaints.filter(c => c.status !== 'مغلق').length;
     const newOrdersCount = orders.filter(o => o.status === 'تم الاستلام').length;
     const newSourcingCount = sourcingRequests.filter(r => r.status === 'جديد' && !r.closed).length;
+
+    if (adminAuthChecking) {
+      return (
+        <div className="min-h-screen bg-bg flex items-center justify-center p-4">
+          <div className="bg-surface border border-line/80 rounded-[28px] max-w-sm w-full p-8 shadow-xl text-center space-y-4 text-fg">
+            <div className="w-12 h-12 rounded-2xl bg-[#0071E3]/10 border border-[#0071E3]/30 flex items-center justify-center mx-auto">
+              <RefreshCw className="w-6 h-6 text-[#0071E3] animate-spin" />
+            </div>
+            <div className="text-sm font-black text-fg">جاري التحقق من جلسة الإدارة...</div>
+            <p className="text-xs text-muted leading-relaxed">يتم التأكد من صلاحية التوكن السحابي ومزامنة الصلاحيات قبل عرض لوحة التحكم</p>
+          </div>
+        </div>
+      );
+    }
 
     if (!adminAuthenticated) {
       const isEmailMode = adminLoginUser.includes('@');
@@ -1149,6 +1163,25 @@ export function renderAdminDashboard(ctx) {
           {/* SINGLE MAIN SCROLL AREA (100% remaining viewport height, zero competing scrollbars) */}
           <div id="elz-admin-main-scroll" className="elz-admin-main-scroll">
             <div className="w-full max-w-[1480px] mx-auto p-3 sm:p-5 pb-24 min-w-0">
+            {adminSession?.authMode !== 'supabase' && (
+              <div className="mb-4 rounded-2xl bg-amber-500/12 border border-amber-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 font-bold">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>تنبيه: الجلسة الحالية محلية بدون توكن Supabase Auth — لقراءة الطلبات والعملاء وحفظ التعديلات في السيرفر دائماً، سجّل الدخول بالبريد الإلكتروني للإدارة.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { window.localStorage.setItem('elzoghbi_v2_adminAuth', 'false'); } catch (e) {}
+                    setAdminAuthenticated(false);
+                    setAdminSession(null);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shrink-0 transition"
+                >
+                  تسجيل الدخول بالبريد الإلكتروني
+                </button>
+              </div>
+            )}
             {adminTab === 'team' && isAdminOwner && renderAdminTeam()}
             {adminTab === 'karambo' && canAdmin('karambo') && renderAdminKarambo()}
             {adminTab === 'krombo_platform' && canAdmin('krombo_platform') && renderAdminKromboPlatform()}
