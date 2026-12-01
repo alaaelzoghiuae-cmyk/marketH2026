@@ -18,6 +18,7 @@ import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import zlib from 'node:zlib';
+import { applyCors, isSameOrAllowedOrigin } from './_lib/cors.js';
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -805,11 +806,19 @@ function checkRateLimit(req) {
 }
 
 export default async function handler(req, res) {
+  applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).json({ ok: true });
+  }
+
+  if (!isSameOrAllowedOrigin(req)) {
+    return res.status(403).json({
+      ok: false,
+      error: 'غير مصرح باستدعاء هذه الخدمة من نطاق خارجي (Forbidden Origin).'
+    });
   }
 
   if (!checkRateLimit(req)) {

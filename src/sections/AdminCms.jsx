@@ -724,13 +724,13 @@ export function renderAdminSiteSettings(ctx) {
  </div>
  </div>
 
- {/* Method 2: Telegram Bot Push */}
+ {/* Method 2: Telegram Bot Push (Server-Side Protected via /api/notify) */}
  <div className="p-4 rounded-2xl bg-surface2/60 border border-line space-y-3.5">
  <div className="flex items-center justify-between gap-2">
- <div className="font-black text-sm text-fg">✈️ الطريقة 2 (اختياري إضافي): بوت تليجرام فوري</div>
+ <div className="font-black text-sm text-fg">✈️ الطريقة 2 (مؤمّنة على السيرفر): بوت تليجرام فوري</div>
  <button
  type="button"
- onClick={() => updatePushCfg({ telegramEnabled: !pCfg.telegramEnabled })}
+ onClick={() => updatePushCfg({ telegramEnabled: !pCfg.telegramEnabled, telegramBotToken: '' })}
  className={`px-3 py-1 rounded-lg font-extrabold text-[11px] border ${
  pCfg.telegramEnabled ? 'bg-[#0071E3] text-white border-[#0071E3]' : 'bg-surface text-muted border-line'
  }`}
@@ -738,33 +738,42 @@ export function renderAdminSiteSettings(ctx) {
  {pCfg.telegramEnabled ? 'مفعّل ✓' : 'غير مفعّل'}
  </button>
  </div>
- <p className="text-[11px] text-muted leading-relaxed">
- يمكنك أيضاً ربط بوت تليجرام من <b>@BotFather</b> ليصلك ملخص كل فاتورة كرسالة تليجرام فورية على موبايلك بجانب ntfy:
+ <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-fg space-y-1.5 leading-relaxed">
+ <div className="font-black text-emerald-600 dark:text-emerald-400">🔒 حماية أمنية مفعّلة (منع تسريب التوكن للمتصفح):</div>
+ <p className="text-muted font-bold">
+ يتم إرسال إشعارات تليجرام و ntfy عبر المسار الخلفي الآمن <code className="font-mono px-1.5 py-0.5 rounded bg-surface border border-line">/api/notify</code> بدون كشف التوكن لزوار المتجر. ضع المتغيرات التالية في إعدادات Vercel أو ملف <code className="font-mono">.env.local</code>:
  </p>
- <div className="space-y-2.5">
- <div>
- <label className="block font-bold text-muted text-[11px] mb-1">Telegram Bot Token:</label>
- <input
- type="password"
- autoComplete="off"
- dir="ltr"
- value={pCfg.telegramBotToken}
- onChange={e => updatePushCfg({ telegramBotToken: e.target.value, telegramEnabled: Boolean(e.target.value.trim()) })}
- placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
- className="w-full px-3.5 py-2 rounded-xl border border-line font-mono text-xs bg-surface"
- />
+ <div className="font-mono text-[10.5px] bg-surface p-2 rounded-lg border border-line text-left" dir="ltr">
+ TELEGRAM_BOT_TOKEN=123456:ABC...<br />
+ TELEGRAM_CHAT_ID=987654321<br />
+ NTFY_TOPIC=your_secret_topic
  </div>
+ </div>
+ {pCfg.telegramBotToken && (
+ <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-between gap-2 text-[11px]">
+ <span className="font-bold text-amber-700 dark:text-amber-300">⚠️ يوجد توكن قديم مخزن محلياً — انقله إلى إعدادات السيرفر ثم امسحه من هنا:</span>
+ <button
+ type="button"
+ onClick={() => {
+ updatePushCfg({ telegramBotToken: '' });
+ showToast('تم مسح التوكن من قاعدة البيانات العامة بنجاح ✓', 'success');
+ }}
+ className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black shrink-0"
+ >
+ مسح التوكن المكشوف
+ </button>
+ </div>
+ )}
  <div>
- <label className="block font-bold text-muted text-[11px] mb-1">Telegram Chat ID (معرف حسابك أو جروب الإدارة):</label>
+ <label className="block font-bold text-muted text-[11px] mb-1">Telegram Chat ID (مرجع اختياري للإدارة):</label>
  <input
  type="text"
  dir="ltr"
  value={pCfg.telegramChatId}
- onChange={e => updatePushCfg({ telegramChatId: e.target.value })}
+ onChange={e => updatePushCfg({ telegramChatId: e.target.value, telegramBotToken: '' })}
  placeholder="مثال: 987654321"
  className="w-full px-3.5 py-2 rounded-xl border border-line font-mono text-xs bg-surface"
  />
- </div>
  </div>
  </div>
  </div>

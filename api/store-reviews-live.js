@@ -1,4 +1,5 @@
-import { applyCors } from './_lib/cors.js';
+import { applyCors, createRateLimiter } from './_lib/cors.js';
+const checkReviewsRateLimit = createRateLimiter(40, 60_000);
 // Vercel Serverless API — 100% Zero-Key Automatic Background Store Discovery & Real Reviews Engine
 // Works completely out-of-the-box with ZERO API keys, ZERO signups, and ZERO credit cards:
 //   Store Discovery (Parallel):
@@ -641,6 +642,9 @@ async function fetchGooglePlaceDetails(placeId, name, gov, apiKey) {
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!checkReviewsRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'تم تجاوز حد الطلبات المسموح به مؤقتاً.' });
+  }
 
   const qObj = req.query || {};
   const action = String(qObj.action || 'status');

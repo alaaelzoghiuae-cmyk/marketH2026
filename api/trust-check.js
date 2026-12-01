@@ -1,4 +1,5 @@
-import { applyCors } from './_lib/cors.js';
+import { applyCors, createRateLimiter } from './_lib/cors.js';
+const checkTrustRateLimit = createRateLimiter(30, 60_000);
 /**
  * ELZOGHBI MARKET — Phone number / social page / website checker (/api/trust-check?q=...)
  * "فاحص الأرقام وصفحات السوشيال قبل تحويل أي عربون"
@@ -166,6 +167,9 @@ async function pageMeta(url, platform) {
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, OPTIONS', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!checkTrustRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'تم تجاوز حد الفحص في الدقيقة، انتظر لحظات.' });
+  }
 
   const raw = String(req.query?.q || '').trim().slice(0, 300);
   if (raw.length < 3) return res.status(200).json({ ok: false, error: 'اكتب رقم أو رابط أو اسم الصفحة' });

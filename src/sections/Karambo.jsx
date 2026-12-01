@@ -27,9 +27,8 @@ import TrustCheckerPanel from '../components/TrustCheckerPanel.jsx';
 import KaramboLostPhonesView from '../components/KaramboLostPhonesView.jsx';
 import { getServiceAccess } from '../lib/kromboPlatform.js';
 import { KaramboLiveAdvisorView, KaramboLiveRadarView, KaramboGulfView, KaramboTradeInView } from '../components/KaramboLiveMarketViews.jsx';
-import { renderAdminKarambo } from './KaramboAdmin.jsx';
 
-export { KARAMBO_SERVICES, renderAdminKarambo };
+export { KARAMBO_SERVICES };
 
 // ===================== كرومبو الشغلانة — Karambo services (v2 Complete) =====================
 

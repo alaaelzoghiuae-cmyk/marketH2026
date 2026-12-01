@@ -25,21 +25,27 @@ export function renderCheckoutView(ctx) {
     }
 
     return (
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
+        {/* Apple-Store Clean Checkout Header + Step Progress */}
+        <div className="bg-surface rounded-[26px] p-5 sm:p-6 border border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-extrabold text-fg">
-              كمّل الطلب وادفع — {currentClient.name}
+            <div className="text-[11px] font-semibold text-[#0071E3] dark:text-[#2997FF] mb-0.5">إتمام الطلب بأمان • معاينة قبل الاستلام</div>
+            <h2 className="text-xl sm:text-2xl font-bold text-fg">
+              مراجعة وتأكيد الطلب — {currentClient.name}
             </h2>
-            <p className="text-xs text-muted mt-0.5">
-              راجع عنوان التوصيل واختار طريقة الدفع وابعت الطلب للمخزن
-            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-semibold text-muted">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]">1. العنوان</span>
+              <span>←</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]">2. وسيلة الدفع</span>
+              <span>←</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">3. تأكيد الفاتورة</span>
+            </div>
           </div>
           <button
-            onClick={() => setClientTab('store')}
-            className="px-3.5 py-2 rounded-xl bg-surface2 hover:bg-surface2 text-muted text-xs font-bold flex items-center gap-1"
+            onClick={() => setClientTab('search')}
+            className="self-start sm:self-center px-4 py-2.5 rounded-full bg-surface2 hover:bg-line/50 border border-line text-fg text-xs font-semibold flex items-center gap-1.5 transition"
           >
-            ارجع ضيف قطع تانية
+            <span>إضافة منتجات أخرى</span>
             <ChevronLeft className="w-4 h-4" />
           </button>
         </div>

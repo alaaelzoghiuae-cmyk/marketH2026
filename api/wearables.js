@@ -1,4 +1,5 @@
-import { applyCors } from './_lib/cors.js';
+import { applyCors, createRateLimiter } from './_lib/cors.js';
+const checkWearablesRateLimit = createRateLimiter(45, 60_000);
 /**
  * ELZOGHBI MARKET — Smartwatches & Earbuds guide API (/api/wearables)
  *
@@ -100,6 +101,9 @@ async function liveFor(it) {
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, OPTIONS', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!checkWearablesRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'تم تجاوز حد الطلبات مؤقتاً.' });
+  }
   const action = String(req.query?.action || 'list').toLowerCase();
   try {
     if (action === 'list') {

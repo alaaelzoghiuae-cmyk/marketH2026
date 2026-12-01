@@ -7,6 +7,7 @@ import {
   useSiteConfig, DEFAULT_SITE_CONFIG, ALLOWED_ARABIC_FONTS, ALLOWED_LATIN_FONTS,
   validateThemeContrast, isValidHex
 } from '../context/SiteConfigContext.jsx';
+import { getAdminJwt, ensureFreshAdminJwt } from '../lib/sbAuth.js';
 
 const PALETTE_FIELDS = [
   ['bg', 'الخلفية'],
@@ -55,33 +56,48 @@ export default function AdminSiteControl({ showToast, adminCredentials, sbUrl, s
   };
 
   const doPublish = async () => {
-    sc.publishDraft(note || 'نشر من لوحة التحكم الشامل');
+    const publishNote = note || 'نشر من لوحة التحكم الشامل';
+    sc.publishDraft(publishNote);
     setNote('');
     toast('اتنشر على الجهاز ده وبيظهر فورًا في أي تاب مفتوح', 'success');
-    // Best-effort server publish (needs SQL 07 + 07b on Supabase)
-    if (!sbUrl || !sbKey || !adminCredentials?.username || !adminCredentials?.password) {
-      setServerMsg('النشر على السيرفر: بيانات اتصال Supabase أو بيانات الأدمن مش متاحة في الجلسة دي — النشر المحلي تم عادي.');
+    if (!sbUrl || !sbKey) {
+      setServerMsg('النشر على السيرفر: بيانات اتصال Supabase مش متاحة — النشر المحلي تم عادي.');
+      return;
+    }
+    await ensureFreshAdminJwt(sbUrl, sbKey).catch(() => null);
+    const jwt = getAdminJwt();
+    const hasOwnerCreds = Boolean(adminCredentials?.username && adminCredentials?.password);
+    if (!jwt && !hasOwnerCreds) {
+      setServerMsg('النشر على السيرفر يحتاج تسجيل دخول بالإيميل (Supabase Auth) أو بيانات المالك — النشر المحلي محفوظ ولن يضيع.');
       return;
     }
     setServerBusy(true);
     try {
       const r = await fetch(`${String(sbUrl).replace(/\/+$/, '')}/rest/v1/rpc/admin_publish_site_config`, {
         method: 'POST',
-        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}`, 'Content-Type': 'application/json' },
+        headers: { apikey: sbKey, Authorization: `Bearer ${jwt || sbKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          p_username: adminCredentials.username,
-          p_password: adminCredentials.password,
+          p_username: adminCredentials?.username || '',
+          p_password: adminCredentials?.password || '',
           p_config: local,
-          p_note: note || ''
+          p_note: publishNote
         })
       });
       if (r.status === 404) {
-        setServerMsg('النشر على السيرفر لسه مش مفعّل — شغّل ملف 07_site_control_system.sql وبعده 07b_site_control_publish.sql في Supabase وهيشتغل من هنا على طول.');
+        setServerMsg('النشر على السيرفر لسه مش مفعّل — شغّل ملف 07_site_control_system.sql ثم 24_security_persistence_egress_audit_2026.sql في Supabase.');
       } else {
         const j = await r.json().catch(() => null);
         if (j && j.ok) {
+          try {
+            const cur = JSON.parse(window.localStorage.getItem('elzoghbi_site_control_v1') || '{}');
+            window.localStorage.setItem('elzoghbi_site_control_v1', JSON.stringify({
+              ...cur,
+              _serverSyncedVersion: Number(j.version || 0),
+              _localUnpublishedToServer: false
+            }));
+          } catch {}
           setServerMsg(`اتنشر على السيرفر بنجاح (إصدار رقم ${j.version}) — هيوصل لكل الزوار مع تحديث الصفحة.`);
-          toast('اتنشر على السيرفر لكل الزوار', 'success');
+          toast('اتنشر على السيرفر لكل الزوار ✓', 'success');
         } else {
           setServerMsg(`السيرفر رفض النشر: ${(j && j.error) || ('HTTP ' + r.status)}`);
         }

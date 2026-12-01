@@ -42,6 +42,9 @@ import {
   renderGmReportPrintModal as renderGmReportPrintModalImpl,
   renderAdminDatabaseSchema as renderAdminDatabaseSchemaImpl,
 } from '@/sections/AdminReports.jsx';
+import { renderAdminKarambo as renderAdminKaramboImpl } from '@/sections/KaramboAdmin.jsx';
+import { renderAdminKromboPlatform as renderAdminKromboPlatformImpl } from '@/sections/AdminKromboPlatform.jsx';
+import { renderAdminLostPhones as renderAdminLostPhonesImpl } from '@/sections/AdminLostPhones.jsx';
 
 /**
  * Isolated lazy-loaded Admin Portal chunk.
@@ -76,6 +79,9 @@ export default function LazyAdminPortal({ ctx }) {
   adminCtx.renderAdminExecutiveReportsView = (...a) => renderAdminExecutiveReportsViewImpl(adminCtx, ...a);
   adminCtx.renderGmReportPrintModal = (...a) => renderGmReportPrintModalImpl(adminCtx, ...a);
   adminCtx.renderAdminDatabaseSchema = (...a) => renderAdminDatabaseSchemaImpl(adminCtx, ...a);
+  adminCtx.renderAdminKarambo = (...a) => renderAdminKaramboImpl(adminCtx, ...a);
+  adminCtx.renderAdminKromboPlatform = (...a) => renderAdminKromboPlatformImpl(adminCtx, ...a);
+  adminCtx.renderAdminLostPhones = (...a) => renderAdminLostPhonesImpl(adminCtx, ...a);
 
   // The legacy username login carries NO Supabase Auth session, so every
   // write it makes to the locked tables is silently rejected by RLS and

@@ -749,7 +749,7 @@ export function renderAdminCatalog(ctx) {
                                             <input
                                               type="number"
                                               min={0}
-                                              value={part.costPrice}
+                                              value={part.costPrice ?? 0}
                                               onChange={e => {
                                                 const val = Math.max(0, Number(e.target.value));
                                                 setParts(prev =>
@@ -1239,7 +1239,7 @@ export function renderAdminQuickStock(ctx) {
             </thead>
             <tbody className="divide-y divide-line">
               {pagedAuditParts.map((part, idx) => {
-                const margin = part.basePrice - part.costPrice;
+                const margin = (Number(part.basePrice) || 0) - (Number(part.costPrice) || 0);
                 return (
                   <tr key={part.id} className="hover:bg-surface2/70 transition">
                     <td className="py-2 px-2 font-mono text-[11px] text-muted">{startIdx + idx + 1}</td>
@@ -1283,7 +1283,7 @@ export function renderAdminQuickStock(ctx) {
                       <input
                         type="number"
                         min={0}
-                        value={part.costPrice}
+                        value={part.costPrice ?? 0}
                         onChange={e => {
                           const val = Math.max(0, Number(e.target.value));
                           setParts(prev =>

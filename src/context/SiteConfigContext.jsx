@@ -227,7 +227,7 @@ export function SiteConfigProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Background fetch of published config from Supabase RPC (non-blocking, safe fallback)
+  // Background fetch of published config from Supabase RPC (cached by version & protects newer local publishes)
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -236,6 +236,15 @@ export function SiteConfigProvider({ children }) {
         const sbUrl = rawSettings?.supabaseUrl || import.meta.env.VITE_SUPABASE_URL || '';
         const sbKey = rawSettings?.supabaseKey || import.meta.env.VITE_SUPABASE_ANON_KEY || '';
         if (!sbUrl || !sbKey) return;
+
+        // Egress optimization: skip RPC if theme_tokens cache version has not changed within TTL
+        const cachedCfg = readLocalJson(STORAGE_KEY, null);
+        const cachedVerTag = window.localStorage.getItem('elzoghbi_site_control_srv_ver') || '';
+        const liveThemeVer = window.__elzCacheVers?.theme_tokens ? `${window.__elzCacheVers.theme_tokens}:${window.__elzCacheVers.content_blocks || ''}` : '';
+        if (cachedCfg && liveThemeVer && cachedVerTag === liveThemeVer) {
+          return;
+        }
+
         const res = await fetch(`${sbUrl.replace(/\/+$/, '')}/rest/v1/rpc/get_published_site_config`, {
           method: 'POST',
           headers: {
@@ -248,6 +257,15 @@ export function SiteConfigProvider({ children }) {
         if (!res.ok) return;
         const remote = await res.json();
         if (cancelled || !remote || typeof remote !== 'object') return;
+
+        const remoteVersion = Number(remote.theme?.version || 0);
+        const localServerSyncedVer = Number(cachedCfg?._serverSyncedVersion || 0);
+        const hasPendingLocalPublish = Boolean(cachedCfg?._localUnpublishedToServer);
+        // Never overwrite a newer local publish that hasn't synced to Supabase yet!
+        if (hasPendingLocalPublish && remoteVersion <= localServerSyncedVer) {
+          return;
+        }
+
         const merged = {
           ...DEFAULT_SITE_CONFIG,
           ...(remote.theme ? { theme: { ...DEFAULT_SITE_CONFIG.theme, ...remote.theme } } : {}),
@@ -256,10 +274,15 @@ export function SiteConfigProvider({ children }) {
           navigation: Array.isArray(remote.navigation) ? remote.navigation : [],
           banners: Array.isArray(remote.banners) ? remote.banners : [],
           seo: remote.seo || null,
-          version: Number(remote.theme?.version || Date.now()),
+          version: remoteVersion || Date.now(),
+          _serverSyncedVersion: remoteVersion,
+          _localUnpublishedToServer: false,
         };
         setConfig(merged);
-        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          if (liveThemeVer) window.localStorage.setItem('elzoghbi_site_control_srv_ver', liveThemeVer);
+        } catch {}
       } catch {
         // Silent fallback to defaults/cache
       }
@@ -276,7 +299,12 @@ export function SiteConfigProvider({ children }) {
   }, [config]);
 
   const publishDraft = useCallback((note = 'نشر تحديث من لوحة التحكم') => {
-    const toPublish = draft || config;
+    const rawToPublish = draft || config;
+    const toPublish = {
+      ...rawToPublish,
+      _localPublishedAt: Date.now(),
+      _localUnpublishedToServer: true,
+    };
     const nextVersion = {
       id: `v_${Date.now()}`,
       note: sanitizePlainText(note, 140),

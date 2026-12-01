@@ -7,24 +7,21 @@ const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx')
 const LazyCheckout = lazy(() => import('./sections/lazy/LazyCheckout.jsx'));
 const LazyAccount = lazy(() => import('./sections/lazy/LazyAccount.jsx'));
 const LazyMarketplace = lazy(() => import('./sections/lazy/LazyMarketplace.jsx'));
+const LazyMarketplaceHost = lazy(() => import('./sections/lazy/LazyMarketplaceHost.jsx'));
+const LazyKarambo = lazy(() => import('./sections/lazy/LazyKarambo.jsx'));
 import { resolveCategoryIconKey } from './lib/categoryIcons.jsx';
 import { OR_BRAND_IMAGES } from './orCatalogData';
-import { X, Check, Phone } from 'lucide-react';
+import { X, Check, Phone, Home, Search, Sparkles, ShoppingBag, User } from 'lucide-react';
 import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY_REG_FORM, INITIAL_ACCOUNT_REQUESTS, INITIAL_AUTO_TEMPLATES, INITIAL_BRANDS, INITIAL_CLIENTS, INITIAL_COMPLAINTS, INITIAL_CURRENCIES, INITIAL_GROUPS, INITIAL_MODELS, INITIAL_ORDERS, INITIAL_PARTS, INITIAL_PROMO_CODES, INITIAL_RETURNS, INITIAL_SHOWCASE_BARS, INITIAL_SITE_SETTINGS, INITIAL_STORE_ADS, PART_IMAGES, SHORTCUT_ICON_PRESETS, SRC_DEPOSIT_LABEL } from './data/constants.jsx';
 import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession } from './lib/sbAuth.js';
 import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
 import { ensureCacheVersions } from './lib/cacheVersions.js';
-import { MarketplaceHost } from './sections/Marketplace.jsx';
 import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadPersisted, localDayKey, normalizeDigits, nowStamp, readFileAsDataUrl } from './lib/utils.jsx';
 import { isOrCatalogDisabledInStorage, isOrPrefixedName, mergeOrBrandsList, mergeOrModelsList, mergeOrPartsList, normalizePartCategory, readPersistedDeletedSliceMap } from './lib/catalogUtils.js';
 import { I18N_ATTRS, i18nRestoreNode, i18nTranslateNode } from './i18n.jsx';
 import { renderVvipBrandEmblem as renderVvipBrandEmblemImpl, renderRoleSwitcherBar as renderRoleSwitcherBarImpl, renderClientAvatar as renderClientAvatarImpl, renderProductCard as renderProductCardImpl, renderSocialIconsGroup as renderSocialIconsGroupImpl, renderClientHeader as renderClientHeaderImpl, renderCheckoutFooter as renderCheckoutFooterImpl, renderAnnouncements as renderAnnouncementsImpl, renderRecentlyViewedStrip as renderRecentlyViewedStripImpl, renderHomeView as renderHomeViewImpl, renderStickyCartBar as renderStickyCartBarImpl, renderStorefront as renderStorefrontImpl, renderFreeShippingProgressBar as renderFreeShippingProgressBarImpl, renderSmartCrossSellBundles as renderSmartCrossSellBundlesImpl, renderCashierImpulseShelf as renderCashierImpulseShelfImpl, renderCartDrawer as renderCartDrawerImpl, renderVipRouteView as renderVipRouteViewImpl, renderFilterSheet as renderFilterSheetImpl, renderLightbox as renderLightboxImpl, renderClientFooter as renderClientFooterImpl } from './sections/Storefront.jsx';
-import { renderKaramboStrip as renderKaramboStripImpl, renderKaramboPage as renderKaramboPageImpl, renderAdminKarambo as renderAdminKaramboImpl, parseGuideSitemap, parseGuidePhoneHtml, computeValueScore } from './sections/Karambo.jsx';
-import { renderAdminKromboPlatform as renderAdminKromboPlatformImpl } from './sections/AdminKromboPlatform.jsx';
-import { renderAdminLostPhones as renderAdminLostPhonesImpl } from './sections/AdminLostPhones.jsx';
-import { GUIDE_PHONES_SEED } from './data/guidePhonesSeed.js';
+import { renderKaramboStrip as renderKaramboStripImpl, computeValueScore } from './sections/KaramboStrip.jsx';
 import { mergeKaramboCfg } from './data/karamboConfig.js';
-import { STORE_REVIEW_ENTITIES_SEED, STORE_REVIEW_ENTRIES_SEED, STORE_REVIEW_QUESTIONS_SEED } from './data/storeReviewsSeed.js';
 import { renderConfirmDialogModal as renderConfirmDialogModalImpl, renderSpinToWinModal as renderSpinToWinModalImpl, renderFloatingSpinTrigger as renderFloatingSpinTriggerImpl, renderLiveSocialProofToast as renderLiveSocialProofToastImpl, renderExitIntentModal as renderExitIntentModalImpl, renderCustomerRestockNotifyModal as renderCustomerRestockNotifyModalImpl, renderAdminRestockWhatsappModal as renderAdminRestockWhatsappModalImpl, renderWarrantyLookupModal as renderWarrantyLookupModalImpl, renderFamilyDevicesModal as renderFamilyDevicesModalImpl, renderConfettiOverlay as renderConfettiOverlayImpl, renderLoginModal as renderLoginModalImpl, renderReturnRequestModal as renderReturnRequestModalImpl } from './sections/Modals.jsx';
 import { renderSrcChat as renderSrcChatImpl, renderSourcingBanner as renderSourcingBannerImpl, renderSourcingFormModal as renderSourcingFormModalImpl, renderClientSourcingSection as renderClientSourcingSectionImpl, renderAdminSourcing as renderAdminSourcingImpl } from './sections/Sourcing.jsx';
 import { renderPrintModal as renderPrintModalImpl, renderProductOrAdDetailModal as renderProductOrAdDetailModalImpl, renderPartGroupPricesModal as renderPartGroupPricesModalImpl, renderBrandManagerModal as renderBrandManagerModalImpl, renderTemplateManagerModal as renderTemplateManagerModalImpl, renderBrandImageModal as renderBrandImageModalImpl, renderAddPartToModelModal as renderAddPartToModelModalImpl, renderEditPartModal as renderEditPartModalImpl, renderEditModelModal as renderEditModelModalImpl } from './sections/ProductModals.jsx';
@@ -57,10 +54,16 @@ export default function App() {
   const renderStickyCartBar = (...args) => renderStickyCartBarImpl(ctxBag, ...args);
   const renderStorefront = (...args) => renderStorefrontImpl(ctxBag, ...args);
   const renderKaramboStrip = (...args) => renderKaramboStripImpl(ctxBag, ...args);
-  const renderKaramboPage = (...args) => renderKaramboPageImpl(ctxBag, ...args);
-  const renderAdminKarambo = (...args) => renderAdminKaramboImpl(ctxBag, ...args);
-  const renderAdminKromboPlatform = (...args) => renderAdminKromboPlatformImpl(ctxBag, ...args);
-  const renderAdminLostPhones = (...args) => renderAdminLostPhonesImpl(ctxBag, ...args);
+  const renderKaramboPage = () => (
+    <ChunkErrorBoundary>
+      <Suspense fallback={<PageSkeleton label="جاري تحميل كرومبو الشغلانة..." />}>
+        <LazyKarambo ctx={ctxBag} />
+      </Suspense>
+    </ChunkErrorBoundary>
+  );
+  const renderAdminKarambo = () => null;
+  const renderAdminKromboPlatform = () => null;
+  const renderAdminLostPhones = () => null;
   const renderFreeShippingProgressBar = (...args) => renderFreeShippingProgressBarImpl(ctxBag, ...args);
   const renderSmartCrossSellBundles = (...args) => renderSmartCrossSellBundlesImpl(ctxBag, ...args);
   const renderCashierImpulseShelf = (...args) => renderCashierImpulseShelfImpl(ctxBag, ...args);
@@ -464,15 +467,13 @@ const [sourcingRequests, setSourcingRequests] = useState(() => loadPersisted('so
 const [guidePhones, setGuidePhones] = useState(() => loadPersisted('guidePhones', []));
 const [karamboUi, setKaramboUi] = useState({ page: 'guide', compare: [] });
 const [karamboStats, setKaramboStats] = useState(() => loadPersisted('karamboStats', { visits: {}, topPhones: {} }));
-const [storeReviewEntities, setStoreReviewEntities] = useState(() => {
-  const saved = loadPersisted('storeReviewEntities', STORE_REVIEW_ENTITIES_SEED);
-  const arr = Array.isArray(saved) ? saved : STORE_REVIEW_ENTITIES_SEED;
-  const seen = new Set(arr.map(e => e && e.id));
-  const missing = STORE_REVIEW_ENTITIES_SEED.filter(s => !seen.has(s.id));
-  return missing.length ? [...arr, ...missing] : arr;
+const [storeReviewEntities, setStoreReviewEntities] = useState(() => loadPersisted('storeReviewEntities', []));
+const [storeReviewEntries, setStoreReviewEntries] = useState(() => loadPersisted('storeReviewEntries', []));
+const [storeReviewQuestions, setStoreReviewQuestions] = useState(() => loadPersisted('storeReviewQuestions', []));
+const [karamboSeedsLoaded, setKaramboSeedsLoaded] = useState(false);
+const [marketplaceHostReady, setMarketplaceHostReady] = useState(() => {
+  try { return String(window.location.hash || '').startsWith('#/sell'); } catch { return false; }
 });
-const [storeReviewEntries, setStoreReviewEntries] = useState(() => loadPersisted('storeReviewEntries', STORE_REVIEW_ENTRIES_SEED));
-const [storeReviewQuestions, setStoreReviewQuestions] = useState(() => loadPersisted('storeReviewQuestions', STORE_REVIEW_QUESTIONS_SEED));
 const [guideSyncState, setGuideSyncState] = useState({ status: 'idle' });
 const [priceAlertsAdmin, setPriceAlertsAdmin] = useState([]);
 const guideFetchedRef = useRef(false);
@@ -681,7 +682,7 @@ useEffect(() => {
         } else if (h.startsWith('#/page/')) {
           const slug = decodeURIComponent((window.location.hash || '').slice(7).split('?')[0]).trim();
           if (slug) { setAppPortal('storefront'); setActiveCmsPageSlug(slug); setClientTab('cms_page'); }
-        } else if (window.location.hash === '#/' || window.location.hash === '#store') {
+        } else if (window.location.hash === '' || window.location.hash === '#' || window.location.hash === '#/' || window.location.hash === '#store') {
           setAppPortal('storefront');
         }
       } catch (e) {}
@@ -1317,8 +1318,29 @@ const sendMobileOrderPushAlert = async ({ eventType = 'order', title = '', body 
       const adminLink = clickUrl || `${window.location.origin}${window.location.pathname}#/AlaaDB`;
       const tasks = [];
 
-      // 1. ntfy.sh Instant Mobile Push (Wakes Android/iOS ntfy app with high-priority chime even when browser is closed!)
-      if (cfg.ntfyEnabled && cfg.ntfyTopic && cfg.ntfyTopic.trim().length >= 4) {
+      // 1. Server-side Push Relay (/api/notify) — keeps Telegram Bot Token & private ntfy topic OFF the browser!
+      let serverHandled = false;
+      try {
+        const srvRes = await fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            eventType,
+            title: title || '🔔 إشعار جديد — متجر الزغبي ELZOGHBI',
+            body: body || 'وصل طلب جديد على المتجر الآن.',
+            link: adminLink
+          })
+        });
+        if (srvRes.ok) {
+          const srvJson = await srvRes.json().catch(() => null);
+          if (srvJson?.sent) {
+            serverHandled = true;
+          }
+        }
+      } catch (e) {}
+
+      // 2. Fallback direct ntfy.sh ONLY if server env NTFY_TOPIC wasn't configured yet (never expose Telegram token in browser!)
+      if (!serverHandled && cfg.ntfyEnabled && cfg.ntfyTopic && cfg.ntfyTopic.trim().length >= 4) {
         const cleanTopic = cfg.ntfyTopic.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
         tasks.push(
           fetch('https://ntfy.sh', {
@@ -1336,27 +1358,7 @@ const sendMobileOrderPushAlert = async ({ eventType = 'order', title = '', body 
         );
       }
 
-      // 2. Telegram Bot Instant Push (Direct message to Merchant's Telegram App on Mobile!)
-      if (cfg.telegramEnabled && cfg.telegramBotToken && cfg.telegramChatId) {
-        const tgText = `${title}
-━━━━━━━━━━━━━━
-${body}
-
-🔗 فتح لوحة التحكم:
-${adminLink}`;
-        tasks.push(
-          fetch(`https://api.telegram.org/bot${cfg.telegramBotToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: cfg.telegramChatId,
-              text: tgText,
-              disable_web_page_preview: true
-            })
-          }).catch(() => null)
-        );
-      }
-
+      if (serverHandled) return true;
       if (tasks.length === 0) return false;
       await Promise.allSettled(tasks);
       return true;
@@ -1912,14 +1914,34 @@ const deletedIdsMapRef = useRef(loadSessionMap('hm_deleted_ids_v8'));
 // longer resurrect an item from its local cache (the recurring كسر زيرو bug).
 const serverDeletedIdsRef = useRef(new Set());
 const CATALOG_SLICES = new Set(['parts', 'models', 'brands']);
-const loadServerDeletedIds = async () => {
+const loadServerDeletedIds = async (forceRefresh = false) => {
     try {
       const { sbUrl, sbKey, isValid } = getSupabaseConfig();
       if (!isValid) return;
+      await ensureCacheVersions(sbUrl, sbKey);
+      const cachedVer = window.localStorage.getItem('elzoghbi_deleted_ids_ver') || '';
+      const liveVer = String(window.__elzCacheVers?.deleted_catalog_ids || '');
+      if (!forceRefresh && liveVer && cachedVer === liveVer) {
+        const cachedJson = window.localStorage.getItem('elzoghbi_deleted_ids_cache');
+        if (cachedJson) {
+          const arr = JSON.parse(cachedJson);
+          if (Array.isArray(arr)) {
+            serverDeletedIdsRef.current = new Set(arr);
+            return;
+          }
+        }
+      }
       const res = await fetch(`${sbUrl}/rest/v1/deleted_catalog_ids?select=id&limit=10000`, { headers: sbHeaders(sbKey) });
-      if (!res.ok) return; // table not installed yet (sql/21) — degrade gracefully
+      if (!res.ok) return;
       const rows = await res.json();
-      if (Array.isArray(rows)) serverDeletedIdsRef.current = new Set(rows.map(r => String(r.id)));
+      if (Array.isArray(rows)) {
+        const ids = rows.map(r => String(r.id));
+        serverDeletedIdsRef.current = new Set(ids);
+        try {
+          window.localStorage.setItem('elzoghbi_deleted_ids_cache', JSON.stringify(ids));
+          if (liveVer) window.localStorage.setItem('elzoghbi_deleted_ids_ver', liveVer);
+        } catch {}
+      }
     } catch (e) {}
   };
 const recordServerTombstone = async (id) => {
@@ -2228,7 +2250,7 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
     if (!isValid) return null;
     await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
-    const isAdminCtx = (appPortal === 'admin' || adminAuthenticated);
+    const isAdminCtx = Boolean(adminAuthenticated && getAdminJwt());
     await ensureCacheVersions(sbUrl, sbKey);
     let colsList = ((!select || select === '*') ? ((isAdminCtx && TABLE_ADMIN_COLUMNS[realTable]) ? TABLE_ADMIN_COLUMNS[realTable] : (TABLE_LIGHT_COLUMNS[realTable] || 'id')) : select)
       .split(',')
@@ -2329,18 +2351,23 @@ const sbFetchTable = async (tableName, select = null, query = null, forceNetwork
     } catch (e) {}
     return rows;
   };
-const adminCostCacheRef = useRef({ ts: 0, map: null });
+const adminCostCacheRef = useRef({ ts: 0, map: null, notFound: false });
 const loadAdminCostMap = async () => {
     const jwt = getAdminJwt();
     if (!jwt) return null;
-    if (adminCostCacheRef.current.map && Date.now() - adminCostCacheRef.current.ts < 60000) return adminCostCacheRef.current.map;
+    if (adminCostCacheRef.current.notFound) return null;
+    if (adminCostCacheRef.current.map && Date.now() - adminCostCacheRef.current.ts < 300000) return adminCostCacheRef.current.map;
     try {
       const { sbUrl, sbKey } = getSupabaseConfig();
       const r = await fetch(`${sbUrl}/rest/v1/spare_parts_private?select=part_id,cost_price&limit=5000`, { headers: sbHeaders(sbKey) });
+      if (r.status === 404) {
+        adminCostCacheRef.current = { ts: Date.now(), map: null, notFound: true };
+        return null;
+      }
       if (!r.ok) return null;
       const map = {};
       (await r.json()).forEach(x => { map[String(x.part_id)] = x.cost_price; });
-      adminCostCacheRef.current = { ts: Date.now(), map };
+      adminCostCacheRef.current = { ts: Date.now(), map, notFound: false };
       return map;
     } catch (e) { return null; }
   };
@@ -2470,6 +2497,18 @@ const fetchSingleSourcingDetailsOnDemand = async (srcId) => {
       }
     } catch (e) {}
   };
+const ANON_INSERT_ONLY_TABLES = new Set([
+  'orders',
+  'complaints',
+  'returns_list',
+  'sourcing_requests',
+  'account_requests',
+  'price_alerts',
+  'restock_waitlist',
+  'lost_phone_reports',
+  'lost_phone_sightings'
+]);
+
 const sbUpsert = async (tableName, recordOrArray) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !recordOrArray) return false;
@@ -2479,6 +2518,15 @@ const sbUpsert = async (tableName, recordOrArray) => {
     if (!unsupportedColumnsRef.current[realTable]) {
       unsupportedColumnsRef.current[realTable] = new Set();
     }
+
+    const hasJwt = Boolean(getAdminJwt());
+    // Admin writes and readable tables MUST use return=representation so RLS 0-row
+    // silent rejections are caught instead of pretending the save succeeded!
+    // Anon insert-only tables lack SELECT policy, so anon uses return=minimal.
+    const verifyRepresentation = hasJwt || !ANON_INSERT_ONLY_TABLES.has(realTable);
+    const preferHeader = verifyRepresentation
+      ? 'resolution=merge-duplicates,return=representation'
+      : 'resolution=merge-duplicates,return=minimal';
 
     try {
       const cleanedInput = await externalizeBase64Deep(recordOrArray);
@@ -2496,13 +2544,18 @@ const sbUpsert = async (tableName, recordOrArray) => {
           const res = await fetch(`${sbUrl}/rest/v1/${realTable}`, {
             method: 'POST',
             headers: sbHeaders(sbKey, {
-              Prefer: 'resolution=merge-duplicates,return=minimal'
+              Prefer: preferHeader
             }),
             body: JSON.stringify(payload)
           });
 
           if (res.ok) {
-            success = true;
+            if (verifyRepresentation) {
+              const rows = await res.json().catch(() => null);
+              success = Array.isArray(rows) && rows.length > 0;
+            } else {
+              success = true;
+            }
             break;
           }
 
@@ -2611,7 +2664,14 @@ const sbDelete = async (tableName, id) => {
         headers: sbHeaders(sbKey, { Prefer: 'return=representation' })
       });
       if (!res.ok) return false;
-      try { const rows = await res.json(); return Array.isArray(rows) && rows.length > 0; } catch (e) { return false; }
+      try {
+        const rows = await res.json();
+        const deletedOk = Array.isArray(rows) && rows.length > 0;
+        if (deletedOk && (realTable === 'spare_parts' || realTable === 'mobile_models' || realTable === 'brands')) {
+          recordServerTombstone(id);
+        }
+        return deletedOk;
+      } catch (e) { return false; }
     } catch (err) {}
     return false;
   };
@@ -2910,7 +2970,32 @@ useEffect(() => {
       } catch (e) {}
     })();
   }, []);
+const safeLocalStorageSet = (key, valueStr) => {
+  try {
+    window.localStorage.setItem(key, valueStr);
+    return true;
+  } catch (err) {
+    // Reclaim quota by removing legacy multi-megabyte master_bundle and session caches
+    try {
+      window.localStorage.removeItem('elzoghbi_v2_master_bundle');
+      const toRemove = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith('elz_sc_v1:')) toRemove.push(k);
+      }
+      toRemove.forEach(k => window.localStorage.removeItem(k));
+      window.localStorage.setItem(key, valueStr);
+      return true;
+    } catch (e2) {
+      return false;
+    }
+  }
+};
+
 const APPEND_ONLY_SLICES = new Set(['returnsList', 'complaints', 'orders', 'accountRequests', 'sourcingRequests']);
+useEffect(() => {
+    try { window.localStorage.removeItem('elzoghbi_v2_master_bundle'); } catch (e) {}
+  }, []);
 useEffect(() => {
     const currentSlices = {
       parts,
@@ -2929,27 +3014,26 @@ useEffect(() => {
       sourcingRequests
     };
 
-    // 1. Non-blocking localStorage persistence (skips serializing >2,000 parts on every keystroke so 5,000+ products stay 60FPS!)
+    // 1. Quota-safe localStorage persistence (caps parts warm-cache at 450 items so 5MB quota is NEVER exceeded!)
     try {
       Object.entries(currentSlices).forEach(([k, v]) => {
         if (prevSlicesRef.current && prevSlicesRef.current[k] === v) return;
-        if (k === 'parts' && Array.isArray(v) && v.length > 2000) {
-          // Warm-cache the 2,000 most recently updated parts instead of skipping persistence entirely
+        if (k === 'parts' && Array.isArray(v) && v.length > 450) {
           const trimmedParts = [...v]
             .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
-            .slice(0, 2000);
-          window.localStorage.setItem('elzoghbi_v2_' + k, JSON.stringify(trimmedParts));
+            .slice(0, 450);
+          safeLocalStorageSet('elzoghbi_v2_' + k, JSON.stringify(trimmedParts));
           return;
         }
-        window.localStorage.setItem('elzoghbi_v2_' + k, JSON.stringify(v));
+        safeLocalStorageSet('elzoghbi_v2_' + k, JSON.stringify(v));
       });
-      window.localStorage.setItem('elzoghbi_v2_siteSettings', JSON.stringify(siteSettings));
+      safeLocalStorageSet('elzoghbi_v2_siteSettings', JSON.stringify(siteSettings));
       if (adminAuthenticated && (adminCredentials.username || '').trim()) {
-        window.localStorage.setItem('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
+        safeLocalStorageSet('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
       }
-      window.localStorage.setItem('elzoghbi_v2_currencies', JSON.stringify(currencies));
-      window.localStorage.setItem('elzoghbi_v2_notifications', JSON.stringify(notifications));
-      window.localStorage.setItem('elzoghbi_v2_brandImages', JSON.stringify(brandImages));
+      safeLocalStorageSet('elzoghbi_v2_currencies', JSON.stringify(currencies));
+      safeLocalStorageSet('elzoghbi_v2_notifications', JSON.stringify(notifications));
+      safeLocalStorageSet('elzoghbi_v2_brandImages', JSON.stringify(brandImages));
     } catch (e) {}
 
     // Initialize baseline snapshot on first mount without triggering network writes
@@ -2964,8 +3048,8 @@ useEffect(() => {
       return;
     }
 
-    // If initial server pull hasn't completed yet, or this render was triggered by incoming server pull / cross-tab event, update baseline and skip diffing!
-    if (!hasCloudInitialPullCompletedRef.current || isIncomingSyncRef.current || Date.now() < incomingSyncUntilRef.current) {
+    // If this render was triggered directly by an incoming server pull / cross-tab event, update baseline and skip diffing
+    if (isIncomingSyncRef.current || Date.now() < incomingSyncUntilRef.current) {
       isIncomingSyncRef.current = false;
       prevSlicesRef.current = {
         ...currentSlices,
@@ -2979,7 +3063,9 @@ useEffect(() => {
 
     // 2. Compute exact row-level diffs (Added, Modified, Deleted) across all slices
     let hasAnyMutation = false;
+    const changedSliceKeys = [];
     const prev = prevSlicesRef.current;
+    const isAdminActor = appPortal === 'admin' && adminAuthenticated;
 
     for (const [sliceKey, currArr] of Object.entries(currentSlices)) {
       const prevArr = prev[sliceKey];
@@ -2989,18 +3075,22 @@ useEffect(() => {
       if (sliceKey === 'brands') {
         const prevSet = new Set(prevArr);
         const currSet = new Set(currArr);
+        let brandChanged = false;
         currArr.forEach(b => {
           if (!prevSet.has(b)) {
             markLocalUpsert('brands', b);
             hasAnyMutation = true;
+            brandChanged = true;
           }
         });
         prevArr.forEach(b => {
           if (!currSet.has(b)) {
             markLocalDelete('brands', b);
             hasAnyMutation = true;
+            brandChanged = true;
           }
         });
+        if (brandChanged) changedSliceKeys.push('brands');
         continue;
       }
 
@@ -3011,6 +3101,7 @@ useEffect(() => {
       });
 
       const currIds = new Set();
+      let sliceMutated = false;
       currArr.forEach((item, idx) => {
         const id = String(item?.id || item?.code || item?.name || '');
         if (!id) return;
@@ -3024,24 +3115,30 @@ useEffect(() => {
         if (!prevEntry || orderChanged || JSON.stringify(prevEntry.item) !== JSON.stringify(item)) {
           markLocalUpsert(sliceKey, itemWithOrder);
           hasAnyMutation = true;
+          sliceMutated = true;
         }
       });
 
       prevMap.forEach((_, id) => {
         if (!currIds.has(id)) {
-          if (APPEND_ONLY_SLICES.has(sliceKey)) return;
+          // Allow explicit Admin deletions on all slices; only block accidental customer-side diff deletions
+          if (!isAdminActor && APPEND_ONLY_SLICES.has(sliceKey)) return;
           markLocalDelete(sliceKey, id);
           hasAnyMutation = true;
+          sliceMutated = true;
         }
       });
+      if (sliceMutated) changedSliceKeys.push(sliceKey);
     }
 
-    // Check settings / credentials / currencies / notifications diff
+    // Check settings / credentials / currencies / notifications diff (ONLY Admin queues site_settings writes!)
     if (
-      prev.siteSettings !== siteSettings ||
-      prev.adminCredentials !== adminCredentials ||
-      prev.currencies !== currencies ||
-      prev.notifications !== notifications
+      isAdminActor && (
+        prev.siteSettings !== siteSettings ||
+        prev.adminCredentials !== adminCredentials ||
+        prev.currencies !== currencies ||
+        prev.notifications !== notifications
+      )
     ) {
       if (
         JSON.stringify(prev.siteSettings) !== JSON.stringify(siteSettings) ||
@@ -3049,23 +3146,27 @@ useEffect(() => {
         JSON.stringify(prev.currencies) !== JSON.stringify(currencies) ||
         JSON.stringify(prev.notifications) !== JSON.stringify(notifications)
       ) {
+        const scrubbedSettings = siteSettings?.mobilePushConfig?.telegramBotToken
+          ? { ...siteSettings, mobilePushConfig: { ...siteSettings.mobilePushConfig, telegramBotToken: '' } }
+          : siteSettings;
         if (!pendingDiffUpsertsRef.current.site_settings) pendingDiffUpsertsRef.current.site_settings = {};
         pendingDiffUpsertsRef.current.site_settings.main = {
           id: 'main',
-          settings: siteSettings,
+          settings: scrubbedSettings,
           currencies: currencies,
           notifications: notifications,
           updated_at: new Date().toISOString()
         };
         try {
           sessionStorage.setItem('hm_local_settings_v8', JSON.stringify({
-            settings: siteSettings,
+            settings: scrubbedSettings,
             credentials: adminCredentials,
             currencies: currencies,
             ts: Date.now()
           }));
         } catch (e) {}
         hasAnyMutation = true;
+        changedSliceKeys.push('siteSettings');
       }
     }
 
@@ -3081,18 +3182,14 @@ useEffect(() => {
       const nowTs = Date.now();
       lastLocalMutationAtRef.current = nowTs;
 
-      // Broadcast only when an actual user mutation occurred
+      // Lightweight cross-tab ping (~180 bytes instead of 4MB master_bundle!)
       try {
-        window.localStorage.setItem(
-          'elzoghbi_v2_master_bundle',
+        safeLocalStorageSet(
+          'elzoghbi_v2_sync_ping',
           JSON.stringify({
-            ...currentSlices,
-            siteSettings,
-            adminCredentials,
-            currencies,
-            notifications,
+            changedKeys: changedSliceKeys,
             senderTabId: myTabId,
-            senderRole: (appPortal === 'admin' && adminAuthenticated) ? 'admin' : 'client',
+            senderRole: isAdminActor ? 'admin' : 'client',
             updatedAt: nowTs
           })
         );
@@ -3147,9 +3244,40 @@ useEffect(() => {
     const handleStorageEvent = (e) => {
       if (!e.key || !e.newValue) return;
       try {
-        if (e.key === 'elzoghbi_v2_master_bundle') {
-          const data = JSON.parse(e.newValue);
-          if (data.senderTabId === myTabId) return;
+        if (e.key === 'elzoghbi_v2_sync_ping' || e.key === 'elzoghbi_v2_master_bundle') {
+          const ping = JSON.parse(e.newValue);
+          if (ping.senderTabId === myTabId) return;
+          const readSlice = (k) => {
+            try {
+              const raw = window.localStorage.getItem('elzoghbi_v2_' + k);
+              return raw ? JSON.parse(raw) : undefined;
+            } catch { return undefined; }
+          };
+          const changed = new Set(Array.isArray(ping.changedKeys) ? ping.changedKeys : []);
+          const data = e.key === 'elzoghbi_v2_sync_ping'
+            ? {
+                senderTabId: ping.senderTabId,
+                senderRole: ping.senderRole,
+                clients: changed.has('clients') ? readSlice('clients') : undefined,
+                accountRequests: changed.has('accountRequests') ? readSlice('accountRequests') : undefined,
+                orders: changed.has('orders') ? readSlice('orders') : undefined,
+                returnsList: changed.has('returnsList') ? readSlice('returnsList') : undefined,
+                complaints: changed.has('complaints') ? readSlice('complaints') : undefined,
+                notifications: changed.has('notifications') ? readSlice('notifications') : undefined,
+                parts: changed.has('parts') ? readSlice('parts') : undefined,
+                sourcingRequests: changed.has('sourcingRequests') ? readSlice('sourcingRequests') : undefined,
+                siteSettings: changed.has('siteSettings') ? readSlice('siteSettings') : undefined,
+                adminCredentials: changed.has('siteSettings') ? readSlice('adminCredentials') : undefined,
+                currencies: changed.has('siteSettings') ? readSlice('currencies') : undefined,
+                groups: changed.has('groups') ? readSlice('groups') : undefined,
+                brands: changed.has('brands') ? readSlice('brands') : undefined,
+                autoTemplates: changed.has('autoTemplates') ? readSlice('autoTemplates') : undefined,
+                models: changed.has('models') ? readSlice('models') : undefined,
+                promoCodes: changed.has('promoCodes') ? readSlice('promoCodes') : undefined,
+                storeAds: changed.has('storeAds') ? readSlice('storeAds') : undefined,
+                showcaseBars: changed.has('showcaseBars') ? readSlice('showcaseBars') : undefined
+              }
+            : ping;
 
           incomingSyncUntilRef.current = Date.now() + 250;
           isIncomingSyncRef.current = true;
@@ -3302,7 +3430,7 @@ const pullFromSupabaseCloud = async (silent = false) => {
     }
 
     try {
-      const isAdmin = appPortal === 'admin' || adminAuthenticated;
+      const isAdmin = Boolean(adminAuthenticated && getAdminJwt());
       if (!isInitialBoot && silent && hasInitialBootPullRanRef.current && (!isAdmin || hasAdminTablesPulledRef.current)) {
         return;
       }
@@ -3310,8 +3438,8 @@ const pullFromSupabaseCloud = async (silent = false) => {
       if (isAdmin) hasAdminTablesPulledRef.current = true;
 
       setCloudSyncStatus('syncing');
-      await loadServerDeletedIds(); // server tombstones first, so merges below honour them
       const forceRefresh = !silent; // Respect 6h localStorage cache on normal boot/F5; force only on explicit manual sync
+      await loadServerDeletedIds(forceRefresh); // server tombstones first, so merges below honour them
 
       // Helper to apply incoming state safely without triggering false local mutation diffs
       const markIncomingWindow = () => {
@@ -3390,23 +3518,27 @@ const pullFromSupabaseCloud = async (silent = false) => {
           }
         }
 
-        // 2. Apply store_ads immediately (replaces INITIAL_STORE_ADS right away!)
-        if (Array.isArray(adsRows) && adsRows.length > 0) {
-          setStoreAds(() => {
-            const cleanAds = adsRows.slice().sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
-            if (prevSlicesRef.current) prevSlicesRef.current.storeAds = cleanAds;
-            try { window.localStorage.setItem('elzoghbi_v2_storeAds', JSON.stringify(cleanAds)); } catch (e) {}
-            return cleanAds;
+        // 2. Apply store_ads immediately via mergeServerWithLocal (supports empty table when all ads deleted!)
+        if (Array.isArray(adsRows)) {
+          setStoreAds(prev => {
+            const merged = mergeServerWithLocal('storeAds', prev, adsRows)
+              .slice()
+              .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
+            if (prevSlicesRef.current) prevSlicesRef.current.storeAds = merged;
+            safeLocalStorageSet('elzoghbi_v2_storeAds', JSON.stringify(merged));
+            return merged;
           });
         }
 
-        // 3. Apply showcase_bars immediately (replaces INITIAL_SHOWCASE_BARS right away!)
-        if (Array.isArray(barsRows) && barsRows.length > 0) {
-          setShowcaseBars(() => {
-            const cleanBars = barsRows.slice().sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
-            if (prevSlicesRef.current) prevSlicesRef.current.showcaseBars = cleanBars;
-            try { window.localStorage.setItem('elzoghbi_v2_showcaseBars', JSON.stringify(cleanBars)); } catch (e) {}
-            return cleanBars;
+        // 3. Apply showcase_bars immediately via mergeServerWithLocal (supports empty table when all bars deleted!)
+        if (Array.isArray(barsRows)) {
+          setShowcaseBars(prev => {
+            const merged = mergeServerWithLocal('showcaseBars', prev, barsRows)
+              .slice()
+              .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
+            if (prevSlicesRef.current) prevSlicesRef.current.showcaseBars = merged;
+            safeLocalStorageSet('elzoghbi_v2_showcaseBars', JSON.stringify(merged));
+            return merged;
           });
         }
 
@@ -3420,7 +3552,7 @@ const pullFromSupabaseCloud = async (silent = false) => {
           });
           setBrandImages(prev => {
             const next = { ...OR_BRAND_IMAGES, ...prev, ...fetchedBrandImgs };
-            try { window.localStorage.setItem('elzoghbi_v2_brandImages', JSON.stringify(next)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_brandImages', JSON.stringify(next));
             return next;
           });
           const explicitBrands = brandsRows
@@ -3430,26 +3562,26 @@ const pullFromSupabaseCloud = async (silent = false) => {
             setBrands(() => {
               const mergedB = mergeOrBrandsList(explicitBrands, deletedIdsMapRef.current.brands || {}, isOrCatalogDisabledInStorage());
               if (prevSlicesRef.current) prevSlicesRef.current.brands = mergedB;
-              try { window.localStorage.setItem('elzoghbi_v2_brands', JSON.stringify(mergedB)); } catch (e) {}
+              safeLocalStorageSet('elzoghbi_v2_brands', JSON.stringify(mergedB));
               return mergedB;
             });
           }
         }
 
-        // 5. Apply pricing_groups & promo_codes immediately
+        // 5. Apply pricing_groups & promo_codes immediately (reconciling empty arrays cleanly!)
         if (Array.isArray(groupsRows) && groupsRows.length > 0) {
           setGroups(prev => {
             const merged = mergeServerWithLocal('groups', prev, groupsRows);
             if (prevSlicesRef.current) prevSlicesRef.current.groups = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_groups', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_groups', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(promosRows) && promosRows.length > 0) {
+        if (Array.isArray(promosRows)) {
           setPromoCodes(prev => {
             const merged = mergeServerWithLocal('promoCodes', prev, promosRows);
             if (prevSlicesRef.current) prevSlicesRef.current.promoCodes = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_promoCodes', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_promoCodes', JSON.stringify(merged));
             return merged;
           });
         }
@@ -3565,46 +3697,48 @@ const pullFromSupabaseCloud = async (silent = false) => {
               });
             }
           });
-          // Products deleted from the dashboard (maybe on another device) must not survive in this device's cache.
-          // Ask the server which cached ids still exist (read-only, tiny id-only query) and drop the ones that are gone.
-          try {
-            const cachedRaw = JSON.parse(window.localStorage.getItem('elzoghbi_v2_parts') || '[]');
-            const modMap = localModifiedMapRef.current.parts || {};
-            const cand = (Array.isArray(cachedRaw) ? cachedRaw : [])
-              .map(x => String(x && x.id || '').trim())
-              .filter(id => id && !bgMap.has(id) && !modMap[id])
-              .slice(0, 600);
-            if (cand.length > 0) {
-              const alive = new Set();
-              let allOk = true;
-              for (let i = 0; i < cand.length; i += 200) {
-                const chunk = cand.slice(i, i + 200);
-                const inList = chunk.map(id => '"' + id.replace(/"/g, '') + '"').join(',');
-                const rr = await fetch(`${sbUrl}/rest/v1/spare_parts?select=id&id=in.(${encodeURIComponent(inList)})`, { headers: sbHeaders(sbKey) });
-                if (!rr.ok) { allOk = false; break; }
-                (await rr.json()).forEach(r => alive.add(String(r.id).trim()));
-              }
-              if (allOk) {
-                const gone = new Set(cand.filter(id => !alive.has(id)));
-                if (gone.size > 0) {
-                  markIncomingWindow();
-                  setParts(prev => {
-                    const next = prev.filter(x => !gone.has(String(x && x.id || '').trim()));
-                    if (prevSlicesRef.current) prevSlicesRef.current.parts = next;
-                    try { window.localStorage.setItem('elzoghbi_v2_parts', JSON.stringify(next)); } catch (e) {}
-                    return next;
-                  });
+          // Egress fix: `deleted_catalog_ids` (sql/21) already tracks deleted catalog IDs globally.
+          // Only run the 200-ID chunked `alive` probe on explicit forced Admin sync (`forceRefresh && isAdmin`)!
+          if (forceRefresh && isAdmin) {
+            try {
+              const cachedRaw = JSON.parse(window.localStorage.getItem('elzoghbi_v2_parts') || '[]');
+              const modMap = localModifiedMapRef.current.parts || {};
+              const cand = (Array.isArray(cachedRaw) ? cachedRaw : [])
+                .map(x => String(x && x.id || '').trim())
+                .filter(id => id && !bgMap.has(id) && !modMap[id])
+                .slice(0, 600);
+              if (cand.length > 0) {
+                const alive = new Set();
+                let allOk = true;
+                for (let i = 0; i < cand.length; i += 200) {
+                  const chunk = cand.slice(i, i + 200);
+                  const inList = chunk.map(id => '"' + id.replace(/"/g, '') + '"').join(',');
+                  const rr = await fetch(`${sbUrl}/rest/v1/spare_parts?select=id&id=in.(${encodeURIComponent(inList)})`, { headers: sbHeaders(sbKey) });
+                  if (!rr.ok) { allOk = false; break; }
+                  (await rr.json()).forEach(r => alive.add(String(r.id).trim()));
+                }
+                if (allOk) {
+                  const gone = new Set(cand.filter(id => !alive.has(id)));
+                  if (gone.size > 0) {
+                    markIncomingWindow();
+                    setParts(prev => {
+                      const next = prev.filter(x => !gone.has(String(x && x.id || '').trim()));
+                      if (prevSlicesRef.current) prevSlicesRef.current.parts = next;
+                      safeLocalStorageSet('elzoghbi_v2_parts', JSON.stringify(next.slice(0, 450)));
+                      return next;
+                    });
+                  }
                 }
               }
-            }
-          } catch (e) {}
+            } catch (e) {}
+          }
           if (bgMap.size > initialLinkedParts.length) {
             const { linkedParts: fullLinked } = normalizeAndLinkParts(Array.from(bgMap.values()), initialModels);
             markIncomingWindow();
             setParts(prev => {
               const merged = mergeServerWithLocal('parts', prev, fullLinked);
               if (prevSlicesRef.current) prevSlicesRef.current.parts = merged;
-              try { window.localStorage.setItem('elzoghbi_v2_parts', JSON.stringify(merged)); } catch (e) {}
+              safeLocalStorageSet('elzoghbi_v2_parts', JSON.stringify(merged.slice(0, 450)));
               return merged;
             });
           }
@@ -3626,55 +3760,55 @@ const pullFromSupabaseCloud = async (silent = false) => {
           setAutoTemplates(prev => {
             const merged = mergeServerWithLocal('autoTemplates', prev, templatesRows);
             if (prevSlicesRef.current) prevSlicesRef.current.autoTemplates = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_autoTemplates', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_autoTemplates', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(clientsRows) && clientsRows.length > 0) {
+        if (Array.isArray(clientsRows)) {
           setClients(prev => {
             const merged = mergeServerWithLocal('clients', prev, clientsRows);
             if (prevSlicesRef.current) prevSlicesRef.current.clients = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_clients', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_clients', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(ordersRows) && ordersRows.length > 0) {
+        if (Array.isArray(ordersRows)) {
           setOrders(prev => {
             const merged = mergeServerWithLocal('orders', prev, ordersRows);
             if (prevSlicesRef.current) prevSlicesRef.current.orders = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_orders', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_orders', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(complaintsRows) && complaintsRows.length > 0) {
+        if (Array.isArray(complaintsRows)) {
           setComplaints(prev => {
             const merged = mergeServerWithLocal('complaints', prev, complaintsRows);
             if (prevSlicesRef.current) prevSlicesRef.current.complaints = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_complaints', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_complaints', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(returnsRows) && returnsRows.length > 0) {
+        if (Array.isArray(returnsRows)) {
           setReturnsList(prev => {
             const merged = mergeServerWithLocal('returnsList', prev, returnsRows);
             if (prevSlicesRef.current) prevSlicesRef.current.returnsList = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_returnsList', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_returnsList', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(reqsRows) && reqsRows.length > 0) {
+        if (Array.isArray(reqsRows)) {
           setAccountRequests(prev => {
             const merged = mergeServerWithLocal('accountRequests', prev, reqsRows);
             if (prevSlicesRef.current) prevSlicesRef.current.accountRequests = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_accountRequests', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_accountRequests', JSON.stringify(merged));
             return merged;
           });
         }
-        if (Array.isArray(sourcingRows) && sourcingRows.length > 0) {
+        if (Array.isArray(sourcingRows)) {
           setSourcingRequests(prev => {
             const merged = mergeServerWithLocal('sourcingRequests', prev, sourcingRows);
             if (prevSlicesRef.current) prevSlicesRef.current.sourcingRequests = merged;
-            try { window.localStorage.setItem('elzoghbi_v2_sourcingRequests', JSON.stringify(merged)); } catch (e) {}
+            safeLocalStorageSet('elzoghbi_v2_sourcingRequests', JSON.stringify(merged));
             return merged;
           });
         }
@@ -3693,9 +3827,15 @@ useEffect(() => {
     // 1. Single initial load on mount / portal switch
     pullFromSupabaseCloud(true);
 
-    // 2. Establish lightweight Supabase Realtime Phoenix WebSocket for instant Order & SRC- notifications
+    // 2. Supabase Realtime WebSocket — strictly restricted to Authenticated Admin Portal!
+    // Public storefront visitors DO NOT open permanent WAL WebSocket subscriptions (huge egress & connection saver).
+    if (appPortal !== 'admin' || !adminAuthenticated) {
+      setRealtimeConnected(false);
+      return () => clearTimeout(bootTimer);
+    }
+
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
-    if (!isValid) return undefined;
+    if (!isValid) return () => clearTimeout(bootTimer);
 
     let ws = null;
     let heartbeatTimer = null;
@@ -3703,9 +3843,11 @@ useEffect(() => {
     let refCounter = 1;
     let isUnmounted = false;
 
-    const connectRealtime = () => {
+    const connectRealtime = async () => {
       if (isUnmounted) return;
       try {
+        await ensureAdminJwtFresh();
+        const adminToken = getAdminJwt();
         const wsBase = sbUrl.replace(/^http/i, 'ws');
         const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(sbKey)}&vsn=1.0.0`;
         ws = new WebSocket(wsUrl);
@@ -3717,6 +3859,7 @@ useEffect(() => {
             topic: 'realtime:public',
             event: 'phx_join',
             payload: {
+              ...(adminToken ? { access_token: adminToken } : {}),
               config: {
                 broadcast: { self: false },
                 presence: { key: '' },
@@ -3725,10 +3868,7 @@ useEffect(() => {
                   { event: '*', schema: 'public', table: 'sourcing_requests' },
                   { event: '*', schema: 'public', table: 'account_requests' },
                   { event: '*', schema: 'public', table: 'returns_list' },
-                  { event: '*', schema: 'public', table: 'complaints' },
-                  { event: '*', schema: 'public', table: 'spare_parts' },
-                  { event: '*', schema: 'public', table: 'mobile_models' },
-                  { event: '*', schema: 'public', table: 'store_ads' }
+                  { event: '*', schema: 'public', table: 'complaints' }
                 ]
               }
             },
@@ -3884,7 +4024,7 @@ useEffect(() => {
     };
   }, [siteSettings?.supabaseUrl, siteSettings?.supabaseAnonKey, adminAuthenticated, appPortal]);
 useEffect(() => {
-    if (appPortal !== 'admin' && !adminAuthenticated) return undefined;
+    if (!adminAuthenticated || !getAdminJwt()) return undefined;
     const pollAdminAlerts = async () => {
       try {
         if (typeof document !== 'undefined' && document.hidden) return;
@@ -6081,25 +6221,41 @@ const handleWaitlistRequest = (partId) => {
   };
 const settingsNetTimerRef = useRef(null);
 const settingsNetPayloadRef = useRef(null);
-const flushSettingsNetworkPost = () => {
+const latestCurrenciesRef = useRef(currencies);
+latestCurrenciesRef.current = currencies;
+const latestNotificationsRef = useRef(notifications);
+latestNotificationsRef.current = notifications;
+const flushSettingsNetworkPost = async () => {
     const p = settingsNetPayloadRef.current;
     settingsNetPayloadRef.current = null;
     if (!p) return;
-    fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id`, {
-      method: 'POST',
-      headers: sbHeaders(p.sbKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify([{
-        id: 'main',
-        settings: p.settings,
-        currencies: p.currencies,
-        notifications: p.notifications,
-        updated_at: new Date().toISOString()
-      }])
-    }).then(r => {
-      if (!r.ok) showToast('لم تُحفظ الإعدادات في السيرفر — هترجع زي ما كانت بعد التحديث. حاول تاني.', 'error');
-    }).catch(() => {
+    await ensureAdminJwtFresh();
+    const scrubbed = p.settings?.mobilePushConfig?.telegramBotToken
+      ? { ...p.settings, mobilePushConfig: { ...p.settings.mobilePushConfig, telegramBotToken: '' } }
+      : p.settings;
+    try {
+      const r = await fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id`, {
+        method: 'POST',
+        headers: sbHeaders(p.sbKey, { Prefer: 'resolution=merge-duplicates,return=representation' }),
+        body: JSON.stringify([{
+          id: 'main',
+          settings: scrubbed,
+          currencies: latestCurrenciesRef.current,
+          notifications: latestNotificationsRef.current,
+          updated_at: new Date().toISOString()
+        }])
+      });
+      if (!r.ok) {
+        showToast('لم تُحفظ الإعدادات في السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
+      } else {
+        const savedRows = await r.json().catch(() => []);
+        if (!Array.isArray(savedRows) || savedRows.length === 0) {
+          showToast('تنبيه: رفض السيرفر حفظ الإعدادات لعدم وجود جلسة Supabase Auth نشطة — سجّل الدخول بالبريد الإلكتروني.', 'error');
+        }
+      }
+    } catch {
       showToast('لم تُحفظ الإعدادات في السيرفر — تعذر الاتصال بالشبكة. حاول تاني.', 'error');
-    });
+    }
     if (p.changedFlagRows && p.changedFlagRows.length > 0) {
       fetch(`${p.sbUrl}/rest/v1/feature_flags?on_conflict=key`, {
         method: 'POST',
@@ -7088,21 +7244,21 @@ const placeOrderInner = async () => {
     setExpandedClientOrders(prev => ({ ...prev, [newOrderId]: true }));
     setNotifications(prev => [adminOrderNotif, clientOrderNotif, ...prev]);
 
-    // Patch only notifications in site_settings so a customer tab never overwrites admin settings/currencies
-    try {
-      const nextNotifs = [adminOrderNotif, clientOrderNotif, ...notifications].slice(0, 100);
-      sbUpdate('site_settings', 'main', {
-        notifications: nextNotifs,
-        updated_at: new Date().toISOString()
+    // Atomic server-side order + stock deduction + coupon increment + wallet update via RPC (with safe fallback)
+    (async () => {
+      const rpcRes = await sbCallRpcJson('place_customer_order', {
+        p_order: newOrder,
+        p_client_password: String(currentClient.password || ''),
+        p_promo_code: String(appliedPromo?.code || '')
       });
-    } catch (e) {}
-    cartSummary.items.forEach(item => {
-      const p = parts.find(x => x.id === item.part.id);
-      if (p) {
-        const updatedStock = Math.max(0, p.stock - item.qty);
-        sbUpdate('spare_parts', p.id, { stock: updatedStock });
+      if (!rpcRes || rpcRes.ok !== true) {
+        // Fallback when SQL 24 hasn't been executed yet: direct anon insert into orders
+        await sbUpsert('orders', newOrder);
       }
-    });
+      invalidateSessionTableCache('spare_parts');
+      invalidateSessionTableCache('orders');
+    })();
+
     // Mark client as having used their first-order referral opportunity so the box hides permanently
     try {
       window.localStorage.setItem(`elzoghbi_ref_used_${currentClient.id}`, '1');
@@ -7117,8 +7273,6 @@ const placeOrderInner = async () => {
           referredByCode: c.referredByCode || (appliedReferralClient ? (appliedReferralClient.referralCode || appliedReferralClient.phone) : ''),
           referrerClientId: c.referrerClientId || (appliedReferralClient ? appliedReferralClient.id : '')
         };
-        markLocalUpsert('clients', updatedC);
-        sbUpsert('clients', updatedC);
         return updatedC;
       })
     );
@@ -7912,47 +8066,80 @@ const handleSaveClientProfile = (e) => {
       avatarImage: profileForm.avatarImage
     };
     markLocalUpsert('clients', updatedCli);
-    sbUpsert('clients', updatedCli);
+    sbCallRpcJson('client_update_profile', {
+      p_client_id: String(currentClient.id),
+      p_current_password: String(currentClient.password || ''),
+      p_patch: updatedCli
+    }).then(r => {
+      if (!r || !r.ok) sbUpsert('clients', updatedCli);
+    });
     showToast('بياناتك وتاريخ ميلادك وعناوينك اتحفظت بنجاح!', 'success');
   };
 const handleChangeClientPassword = async (e) => {
     e.preventDefault();
     if (!currentClient) return;
-    // Security fix #7 (Stage B): verify the current password on the server
-    // via RPC instead of trusting a locally stored copy.
-    let currentOk = null;
-    try {
-      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
-      if (isValid) {
-        const res = await fetch(`${sbUrl}/rest/v1/rpc/client_login`, {
-          method: 'POST',
-          headers: sbHeaders(sbKey, { 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ p_phone: String(currentClient.phone || ''), p_password: String(passwordForm.current || '') })
-        });
-        if (res.ok) {
-          const rpcClient = await res.json();
-          currentOk = !!(rpcClient && rpcClient.id === currentClient.id);
-        }
-      }
-    } catch (err) {}
-    if (currentOk === null) currentOk = passwordForm.current === currentClient.password;
-    if (!currentOk) {
-      showToast('كلمة المرور الحالية غلط!', 'error');
-      return;
-    }
-    if (!passwordForm.next || passwordForm.next.length < 3) {
-      showToast('اكتب كلمة مرور جديدة (3 حروف أو أرقام على الأقل).', 'warning');
+    if (!passwordForm.next || passwordForm.next.length < 6) {
+      showToast('كلمة المرور الجديدة لازم تكون 6 حروف أو أرقام على الأقل.', 'warning');
       return;
     }
     if (passwordForm.next !== passwordForm.confirm) {
       showToast('كلمة المرور الجديدة والتأكيد مش زي بعض!', 'warning');
       return;
     }
+
+    // Try hardened server RPC first (works under RLS lock on `clients`)
+    const rpcRes = await sbCallRpcJson('client_change_password', {
+      p_client_id: String(currentClient.id),
+      p_current_password: String(passwordForm.current || ''),
+      p_new_password: String(passwordForm.next)
+    });
+
+    if (rpcRes && rpcRes.ok === false) {
+      if (rpcRes.reason === 'wrong_password') {
+        showToast('كلمة المرور الحالية غلط!', 'error');
+        return;
+      }
+      if (rpcRes.reason === 'weak_password') {
+        showToast('كلمة المرور الجديدة ضعيفة — استخدم 6 خانات على الأقل.', 'warning');
+        return;
+      }
+    }
+
+    if (!rpcRes) {
+      // Fallback verification via client_login RPC if SQL 24 isn't installed yet
+      let currentOk = null;
+      try {
+        const { sbUrl, sbKey, isValid } = getSupabaseConfig();
+        if (isValid) {
+          const res = await fetch(`${sbUrl}/rest/v1/rpc/client_login`, {
+            method: 'POST',
+            headers: sbHeaders(sbKey, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ p_phone: String(currentClient.phone || ''), p_password: String(passwordForm.current || '') })
+          });
+          if (res.ok) {
+            const rpcClient = await res.json();
+            currentOk = !!(rpcClient && rpcClient.id === currentClient.id);
+          }
+        }
+      } catch (err) {}
+      if (currentOk === null) currentOk = passwordForm.current === currentClient.password;
+      if (!currentOk) {
+        showToast('كلمة المرور الحالية غلط!', 'error');
+        return;
+      }
+    }
+
     setClients(prev =>
-      prev.map(c => (c.id === currentClient.id ? { ...c, password: passwordForm.next } : c))
+      prev.map(c => {
+        if (c.id !== currentClient.id) return c;
+        const updated = { ...c, password: passwordForm.next };
+        markLocalUpsert('clients', updated);
+        if (!rpcRes) sbUpsert('clients', updated);
+        return updated;
+      })
     );
     setPasswordForm({ current: '', next: '', confirm: '' });
-    showToast('كلمة المرور اتغيّرت!', 'success');
+    showToast('كلمة المرور اتغيّرت واتحفظت بأمان ✓', 'success');
   };
 const [newComplaintSubject, setNewComplaintSubject] = useState('');
 const [newComplaintMsg, setNewComplaintMsg] = useState('');
@@ -7979,6 +8166,7 @@ const handleAdminLoginSubmit = async (e) => {
       setAdminSession({ username: u, displayName: prof.display_name || u, roleLabel: prof.role, isOwner: prof.role === 'owner', permissions: prof.role === 'owner' ? null : perms, authMode: 'supabase' });
       setAdminAuthenticated(true);
       showToast('دخلت لوحة التحكم بحساب Supabase Auth ✓', 'success');
+      setTimeout(() => pullFromSupabaseCloud(false), 60);
       return;
     }
 
@@ -9125,28 +9313,36 @@ const handleAdminSaveClientFullEdits = (e) => {
       showToast(`⚠️ الرقم ${cleanEditPhone} مسجّل أصلاً على حساب "${dupClient.name}" — مش هينفع عميلين بنفس رقم الدخول.`, 'error');
       return;
     }
+    let savedTarget = null;
     setClients(prev =>
-      prev.map(c =>
-        c.id === adminEditClientForm.id
-          ? {
-              ...c,
-              name: adminEditClientForm.name,
-              owner: adminEditClientForm.owner,
-              phone: adminEditClientForm.phone,
-              email: adminEditClientForm.email,
-              password: adminEditClientForm.password,
-              address: adminEditClientForm.address,
-              secondaryAddress: adminEditClientForm.secondaryAddress,
-              birthDate: adminEditClientForm.birthDate || '',
-              groupId: adminEditClientForm.groupId,
-              creditLimit: Number(adminEditClientForm.creditLimit) || 0,
-              avatar: adminEditClientForm.avatar,
-              avatarBg: adminEditClientForm.avatarBg,
-              avatarImage: adminEditClientForm.avatarImage
-            }
-          : c
-      )
+      prev.map(c => {
+        if (c.id !== adminEditClientForm.id) return c;
+        const updated = {
+          ...c,
+          name: adminEditClientForm.name,
+          owner: adminEditClientForm.owner,
+          phone: adminEditClientForm.phone,
+          email: adminEditClientForm.email,
+          password: adminEditClientForm.password,
+          address: adminEditClientForm.address,
+          secondaryAddress: adminEditClientForm.secondaryAddress,
+          birthDate: adminEditClientForm.birthDate || '',
+          groupId: adminEditClientForm.groupId,
+          creditLimit: Number(adminEditClientForm.creditLimit) || 0,
+          avatar: adminEditClientForm.avatar,
+          avatarBg: adminEditClientForm.avatarBg,
+          avatarImage: adminEditClientForm.avatarImage
+        };
+        savedTarget = updated;
+        return updated;
+      })
     );
+    if (savedTarget) {
+      markLocalUpsert('clients', savedTarget);
+      sbUpsert('clients', savedTarget).then(ok => {
+        if (!ok) showToast('تنبيه: لم يتم حفظ تعديل العميل على السيرفر — تأكد من الدخول بالبريد الإلكتروني.', 'warning');
+      });
+    }
     showToast(`تم حفظ جميع التعديلات على حساب "${adminEditClientForm.name}" (الفئة، كلمة المرور، الصورة، والبيانات) بنجاح!`, 'success');
   };
 const [returnAdminNotes, setReturnAdminNotes] = useState({});
@@ -9227,8 +9423,8 @@ const handleForgotPasswordSubmit = async (e) => {
       showToast('اكتب رقم الموبايل المسجّل بالحساب بشكل صحيح.', 'error');
       return;
     }
-    if (newPassClean.length < 4) {
-      showToast('كلمة المرور الجديدة لازم تكون 4 حروف أو أرقام على الأقل.', 'error');
+    if (newPassClean.length < 6) {
+      showToast('كلمة المرور الجديدة لازم تكون 6 حروف أو أرقام على الأقل.', 'error');
       return;
     }
     if (newPassClean !== confirmClean) {
@@ -9236,35 +9432,57 @@ const handleForgotPasswordSubmit = async (e) => {
       return;
     }
 
-    // Fetch latest clients from Supabase to verify account and OTP
-    let currentClientsList = clients;
-    try {
-      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
-      if (isValid) {
-        const res = await fetch(
-          `${sbUrl}/rest/v1/clients?select=${TABLE_LIGHT_COLUMNS.clients}&limit=200`,
-          { headers: sbHeaders(sbKey, { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }) }
-        );
-        if (res.ok) {
-          const freshRows = await res.json();
-          if (Array.isArray(freshRows) && freshRows.length > 0) {
-            currentClientsList = freshRows.map(toCamelCaseRow);
-            setClients(currentClientsList);
-          }
-        }
-      }
-    } catch (err) {}
+    // Hardened Server RPC path (works cleanly under RLS lock on `clients` without downloading clients table!)
+    const rpcReset = await sbCallRpcJson('client_request_password_reset', {
+      p_phone: phoneClean,
+      p_identity: verifyClean,
+      p_otp: otpClean,
+      p_new_password: newPassClean
+    });
 
-    const matchedClient = currentClientsList.find(
+    if (rpcReset) {
+      if (!rpcReset.ok) {
+        if (rpcReset.reason === 'not_found') {
+          showToast('مفيش حساب مسجّل برقم الموبايل ده! اتأكد من الرقم أو اطلب فتح حساب جديد.', 'error');
+        } else {
+          showToast('تعذّر إتمام الطلب — تحقق من صحة رقم الموبايل وكلمة المرور الجديدة (6 خانات على الأقل).', 'error');
+        }
+        return;
+      }
+      if (rpcReset.mode === 'instant_otp') {
+        setAuthModalTab('login');
+        setClientLoginIdentifier(phoneClean);
+        setForgotOtpCode('');
+        setForgotNewPassword('');
+        setForgotConfirmPassword('');
+        setForgotStepStatus(null);
+        showToast(`تم التحقق من الكود وتغيير كلمة المرور بنجاح! سجّل دخولك الآن يا "${rpcReset.client_name || 'عميلنا'}".`, 'success');
+        return;
+      }
+      sendMobileOrderPushAlert({
+        eventType: 'account',
+        title: `🔑 طلب استعادة كلمة المرور (${rpcReset.client_name || phoneClean})`,
+        body: `طلب العميل صاحب الرقم ${phoneClean} تعيين كلمة مرور جديدة لحسابه.`
+      });
+      setForgotStepStatus({
+        type: 'requested',
+        phone: phoneClean,
+        clientName: rpcReset.client_name || phoneClean,
+        clientId: ''
+      });
+      showToast('تم إرسال طلب استعادة كلمة المرور للإدارة بنجاح! يمكنك تفعيله عبر واتساب أو إدخال كود OTP.', 'success');
+      return;
+    }
+
+    // Local fallback when running offline / before SQL 24 migration
+    const matchedClient = clients.find(
       c => normalizeDigits(String(c.phone || '')).trim() === phoneClean
     );
-
     if (!matchedClient) {
       showToast('مفيش حساب مسجّل برقم الموبايل ده! اتأكد من الرقم أو اطلب فتح حساب جديد.', 'error');
       return;
     }
 
-    // Path 1: Instant Reset via 6-digit OTP code from Admin
     if (otpClean.length >= 4) {
       const savedOtp = normalizeDigits(String(matchedClient.resetOtp || '')).trim();
       const otpExpires = Number(matchedClient.resetOtpExpires || 0);
@@ -9276,7 +9494,6 @@ const handleForgotPasswordSubmit = async (e) => {
         showToast('انتهت صلاحية كود التحقق! اطلب كود جديد من الإدارة.', 'error');
         return;
       }
-
       const updatedClient = {
         ...matchedClient,
         password: newPassClean,
@@ -9286,8 +9503,6 @@ const handleForgotPasswordSubmit = async (e) => {
         requestedNewPassword: ''
       };
       setClients(prev => prev.map(c => (c.id === matchedClient.id ? updatedClient : c)));
-      await sbUpsert('clients', updatedClient);
-      invalidateSessionTableCache('clients');
       handleSwitchRole(matchedClient.id);
       setLoginModalOpen(false);
       setForgotOtpCode('');
@@ -9298,66 +9513,20 @@ const handleForgotPasswordSubmit = async (e) => {
       return;
     }
 
-    // Path 2: Identity Verification (Shop Name / Owner Name / Email) + Request Approval / OTP
     if (!verifyClean || verifyClean.length < 3) {
       showToast('اكتب اسم المحل أو اسم المسؤول المسجل في الحساب (أو كود التحقق OTP) لتأكيد هويتك بأمان.', 'warning');
       return;
     }
-
-    const clientIdentityHaystack = `${matchedClient.name || ''} ${matchedClient.owner || ''} ${matchedClient.email || ''}`.toLowerCase();
-    const verifyWords = verifyClean.split(/\s+/).filter(w => w.length >= 2);
-    const identityMatches =
-      clientIdentityHaystack.includes(verifyClean) ||
-      (verifyWords.length > 0 && verifyWords.some(w => clientIdentityHaystack.includes(w)));
-
-    if (!identityMatches) {
-      showToast('الاسم المدخل غير مطابق لبيانات صاحب هذا الرقم! يرجى كتابة اسم المحل أو اسم المسؤول الصحيح أو التواصل مع الإدارة لاستلام كود OTP.', 'error');
-      return;
-    }
-
-    const updatedClientReq = {
-      ...matchedClient,
-      passwordResetRequest: true,
-      requestedNewPassword: newPassClean,
-      passwordResetRequestedAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
-    };
-    setClients(prev => prev.map(c => (c.id === matchedClient.id ? updatedClientReq : c)));
-    await sbUpsert('clients', updatedClientReq);
-    invalidateSessionTableCache('clients');
-
-    const resetNotif = {
-      id: `ntf_pw_${matchedClient.id}_${Date.now()}`,
-      target: 'admin',
-      type: 'password_reset',
-      title: `🔑 طلب استعادة كلمة المرور (${matchedClient.name})`,
-      msg: `طلب العميل "${matchedClient.name}" (${matchedClient.phone}) تعيين كلمة مرور جديدة لحسابه.`,
-      time: 'الآن',
-      read: false,
-      clientId: matchedClient.id
-    };
-    setNotifications(prev => [resetNotif, ...prev]);
-    try {
-      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
-      if (isValid) {
-        fetch(`${sbUrl}/rest/v1/site_settings?on_conflict=id`, {
-          method: 'POST',
-          headers: sbHeaders(sbKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify([{
-            id: 'main',
-            settings: siteSettings,
-            currencies,
-            notifications: [resetNotif, ...notifications].slice(0, 100),
-            updated_at: new Date().toISOString()
-          }])
-        }).catch(() => {});
-      }
-    } catch (err) {}
-
     setForgotStepStatus({
       type: 'requested',
       phone: matchedClient.phone,
       clientName: matchedClient.name,
       clientId: matchedClient.id
+    });
+    sendMobileOrderPushAlert({
+      eventType: 'account',
+      title: `🔑 طلب استعادة كلمة المرور (${matchedClient.name})`,
+      body: `طلب العميل "${matchedClient.name}" (${matchedClient.phone}) تعيين كلمة مرور جديدة لحسابه.`
     });
     showToast('تم إرسال طلب استعادة كلمة المرور للإدارة بنجاح! يمكنك تفعيله فوراً أو إدخال كود التحقق OTP.', 'success');
   };
@@ -9600,8 +9769,18 @@ const submitRegistrationRequestInner = async () => {
         // the direct upserts can never succeed for a visitor. The
         // register_client_account RPC (sql/23) validates and inserts
         // server-side instead; the tables stay locked.
+        const clientPayload = toSnakeCaseRow(newClientObj, 'clients');
+        // toSnakeCaseRow's clients whitelist (TABLE_ALLOWED_COLUMNS) has
+        // no password/birth_date, so both are silently DROPPED from the
+        // payload — and the data copy strips password on purpose. The
+        // hardened register_client_account RPC (sql/24) requires the
+        // password explicitly and rejects registration without it
+        // ('weak_password'), and client_login reads the password column.
+        // Pass both explicitly. (Graft fix, reviewed 2026-12-01.)
+        clientPayload.password = regForm.password;
+        clientPayload.birth_date = newClientObj.birthDate;
         regResult = await sbCallRpcJson('register_client_account', {
-          p_client: toSnakeCaseRow(newClientObj, 'clients'),
+          p_client: clientPayload,
           p_request: toSnakeCaseRow(approvedReq, 'account_requests')
         });
       } finally {
@@ -10382,31 +10561,22 @@ useEffect(() => {
 // count too) + a position check that re-runs after every wave
 // (parts.length) — loadNextCatalogWave's busy/done guards prevent spam,
 // and the chain stops when it reports the catalog exhausted.
+// [Egress Fix] Only observe `#catalog-wave-more` on the `search` tab (where it is now only rendered
+// on the LAST page `safePage >= totalPages`). Eliminates the 1500ms polling timer AND stops the
+// runaway Page-1 loop that downloaded all 8,600 rows on initial catalog scroll!
 useEffect(() => {
-    // The catalog grid (and its wave sentinel) renders under the home,
-    // store and search tabs alike — the check itself no-ops whenever the
-    // sentinel is not in the DOM.
-    if (clientTab !== 'store' && clientTab !== 'home' && clientTab !== 'search') return undefined;
-    let ticking = false;
-    const check = () => {
-      ticking = false;
-      const el = document.getElementById('catalog-wave-more');
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      if (r.top < window.innerHeight + 400 && r.bottom > -400) loadNextCatalogWave();
-    };
-    const onScroll = () => { if (!ticking) { ticking = true; setTimeout(check, 150); } };
-    check();
-    // The grid (and its sentinel) can render after this effect first runs,
-    // and some webviews dispatch scroll events unreliably — so alongside
-    // the scroll listener, re-check on a light interval while this tab is
-    // active. The sentinel unmounts once the catalog is exhausted, which
-    // turns every check into a no-op return.
-    const iv = setInterval(check, 1500);
-    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    window.addEventListener('resize', onScroll);
-    return () => { clearInterval(iv); document.removeEventListener('scroll', onScroll, { capture: true }); window.removeEventListener('resize', onScroll); };
-  }, [clientTab, catalogHasMore, parts.length]);
+    if (clientTab !== 'search' || !catalogHasMore || typeof IntersectionObserver === 'undefined') return undefined;
+    const el = document.getElementById('catalog-wave-more');
+    if (!el) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) loadNextCatalogWave();
+      },
+      { rootMargin: '320px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [clientTab, catalogHasMore, parts.length, storePage]);
 const rootRef = React.useRef(null);
 const i18nActive = lang === 'en' && appPortal !== 'admin';
 useEffect(() => {
@@ -10433,17 +10603,89 @@ useEffect(() => {
 const homeElRef = React.useRef(null);
 const searchElRef = React.useRef(null);
 
-// ===================== Karambo (كرومبو الشغلانة) =====================
+// ===================== Karambo (كرومبو الشغلانة) — Lazy Seed Hydration =====================
+const [lazyGuideSeed, setLazyGuideSeed] = useState([]);
+// Global `/` keyboard shortcut on Storefront to focus Search instantly
+useEffect(() => {
+  if (appPortal === 'admin') return undefined;
+  const onKeyDown = (ev) => {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const tag = (ev.target?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) return;
+    const input = document.getElementById('elz-global-search-input');
+    if (input) {
+      ev.preventDefault();
+      input.focus();
+      input.select?.();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+  return () => window.removeEventListener('keydown', onKeyDown);
+}, [appPortal]);
+
+// Sync logged-in customer's own orders across devices via hardened RPC
+useEffect(() => {
+  if (appPortal === 'admin' || clientTab !== 'account' || !currentClient?.id || !currentClient?.password) return;
+  let cancelled = false;
+  sbCallRpcJson('fetch_my_client_orders', {
+    p_client_id: String(currentClient.id),
+    p_client_password: String(currentClient.password)
+  }).then(rows => {
+    if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
+    const mapped = rows.map(toCamelCaseRow);
+    setOrders(prev => mergeServerWithLocal('orders', prev, mapped));
+  }).catch(() => {});
+  return () => { cancelled = true; };
+}, [appPortal, clientTab, currentClient?.id]);
+useEffect(() => {
+  const onOpenSell = () => setMarketplaceHostReady(true);
+  const onHash = () => {
+    if (String(window.location.hash || '').startsWith('#/sell')) setMarketplaceHostReady(true);
+  };
+  window.addEventListener('elz:sell-open', onOpenSell);
+  window.addEventListener('hashchange', onHash);
+  return () => {
+    window.removeEventListener('elz:sell-open', onOpenSell);
+    window.removeEventListener('hashchange', onHash);
+  };
+}, []);
+useEffect(() => {
+  if (karamboSeedsLoaded) return;
+  if (clientTab !== 'karambo' && appPortal !== 'admin') return;
+  setKaramboSeedsLoaded(true);
+  Promise.all([
+    import('./data/guidePhonesSeed.js'),
+    import('./data/storeReviewsSeed.js')
+  ]).then(([gMod, rMod]) => {
+    if (Array.isArray(gMod?.GUIDE_PHONES_SEED)) {
+      setLazyGuideSeed(gMod.GUIDE_PHONES_SEED);
+    }
+    if (rMod) {
+      setStoreReviewEntities(prev => {
+        const seed = rMod.STORE_REVIEW_ENTITIES_SEED || [];
+        if (!Array.isArray(prev) || prev.length === 0) return seed;
+        const seen = new Set(prev.map(e => e && e.id));
+        const missing = seed.filter(s => !seen.has(s.id));
+        return missing.length ? [...prev, ...missing] : prev;
+      });
+      setStoreReviewEntries(prev => (Array.isArray(prev) && prev.length > 0 ? prev : (rMod.STORE_REVIEW_ENTRIES_SEED || [])));
+      setStoreReviewQuestions(prev => (Array.isArray(prev) && prev.length > 0 ? prev : (rMod.STORE_REVIEW_QUESTIONS_SEED || [])));
+    }
+  }).catch(() => {});
+}, [clientTab, appPortal, karamboSeedsLoaded]);
+
 const karamboCfg = mergeKaramboCfg(siteSettings && siteSettings.karambo);
-const guidePhonesAll = guidePhones.length > 0 ? guidePhones : GUIDE_PHONES_SEED;
+const guidePhonesAll = guidePhones.length > 0 ? guidePhones : lazyGuideSeed;
 const guidePhonesView = guidePhonesAll.filter(p => p && p.enabled !== false);
-const persistGuidePhones = (list) => { setGuidePhones(list); try { window.localStorage.setItem('elzoghbi_v2_guidePhones', JSON.stringify(list)); } catch (e) {} };
+const persistGuidePhones = (list) => { setGuidePhones(list); try { safeLocalStorageSet('elzoghbi_v2_guidePhones', JSON.stringify(list)); } catch (e) {} };
 const saveKaramboCfg = (next) => { saveSiteSettingsImmediate({ karambo: next }); showToast('اتحفظت إعدادات كرومبو الشغلانة', 'success'); };
 const importGuideSeed = async () => {
-  persistGuidePhones(GUIDE_PHONES_SEED);
+  const gMod = await import('./data/guidePhonesSeed.js');
+  const seedList = gMod?.GUIDE_PHONES_SEED || [];
+  persistGuidePhones(seedList);
   let ok = 0;
-  for (const p of GUIDE_PHONES_SEED) { try { if (await sbUpsert('guide_phones', p)) ok++; } catch (e) {} }
-  showToast(`اتستورد ${GUIDE_PHONES_SEED.length} جهاز في الدليل (${ok} اتحفظ على السيرفر)`, ok > 0 || GUIDE_PHONES_SEED.length === 0 ? 'success' : 'info');
+  for (const p of seedList) { try { if (await sbUpsert('guide_phones', p)) ok++; } catch (e) {} }
+  showToast(`اتستورد ${seedList.length} جهاز في الدليل (${ok} اتحفظ على السيرفر)`, ok > 0 || seedList.length === 0 ? 'success' : 'info');
 };
 const toggleGuidePhone = async (id) => {
   const list = guidePhonesAll.map(p => p.id === id ? { ...p, enabled: p.enabled === false ? true : false } : p);
@@ -10662,6 +10904,7 @@ const syncGuideLive = async () => {
       if (!j || !j.ok) throw new Error('proxy');
       return j.html || '';
     };
+    const { parseGuideSitemap, parseGuidePhoneHtml } = await import('./sections/Karambo.jsx');
     const sm = await fetchViaProxy('https://mobi3araby.com/phone-sitemap.xml');
     const urls = parseGuideSitemap(sm).slice(0, 40);
     if (!urls.length) throw new Error('empty');
@@ -10845,6 +11088,7 @@ return (
         input[type='range'].hm-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 9999px; background: #0071e3; border: 2px solid #ffffff; cursor: pointer; }
 
         .hm-card { content-visibility: auto; contain-intrinsic-size: auto 330px; }
+        .elz-rail-track .hm-card { content-visibility: visible; }
         @media (max-width: 639px) {
           .hm-grid2 .hm-card { contain-intrinsic-size: auto 240px; }
           .hm-grid2 .hm-card-img { height: 8rem; }
@@ -10987,7 +11231,13 @@ return (
       {/* Modals */}
       {renderCartDrawer()}
       {renderLoginModal()}
-      <MarketplaceHost currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} />
+      {marketplaceHostReady && (
+        <ChunkErrorBoundary>
+          <Suspense fallback={null}>
+            <LazyMarketplaceHost currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} />
+          </Suspense>
+        </ChunkErrorBoundary>
+      )}
       {renderReturnRequestModal()}
       {renderPrintModal()}
       {renderGmReportPrintModal()}
@@ -11051,7 +11301,7 @@ return (
           href={siteSettings.whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="fixed bottom-6 left-5 z-40 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-[0_10px_28px_rgba(16,185,129,0.42)] border border-emerald-400/50 flex items-center gap-2 transition transform hover:scale-105"
+          className="fixed bottom-20 md:bottom-6 left-4 sm:left-5 z-40 px-4 py-2.5 sm:py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-[0_10px_28px_rgba(16,185,129,0.42)] border border-emerald-400/50 flex items-center gap-2 transition transform hover:scale-105"
           title="تحدث معنا مباشرة على واتساب"
         >
           <Phone className="w-4 h-4" />
@@ -11062,12 +11312,78 @@ return (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-20 right-5 z-40 px-4 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-black text-xs shadow-[0_8px_25px_rgba(37,99,235,0.5)] border border-[#2997FF]/60 flex items-center gap-1.5 transition transform hover:scale-105"
+          className="hidden md:flex fixed bottom-20 right-5 z-40 px-4 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-xs shadow-lg border border-[#2997FF]/50 items-center gap-1.5 transition transform hover:scale-105"
           title="الرجوع لأول الصفحة"
         >
           <span>↑</span>
           <span>أول الصفحة</span>
         </button>
+      )}
+      {/* Sleek Apple-Style Translucent Mobile & Compact Tablet Bottom Navigation Dock (< 768px) */}
+      {appPortal !== 'admin' && clientTab !== 'checkout' && (
+        <nav
+          aria-label="شريط التنقل السفلي"
+          className="md:hidden fixed bottom-0 left-0 right-0 w-full z-40 bg-surface/95 dark:bg-[#161617]/95 backdrop-blur-xl border-t border-line px-2 pt-1.5 shadow-[0_-8px_28px_rgba(0,0,0,0.1)]"
+          style={{ paddingBottom: 'max(0.4rem, env(safe-area-inset-bottom))' }}
+        >
+          <div className="grid grid-cols-5 items-center text-[10.5px] font-semibold">
+            <button
+              type="button"
+              onClick={() => { setStoreStockFilter('ALL'); setClientTab('home'); }}
+              className={`py-1 flex flex-col items-center gap-0.5 transition ${(clientTab === 'home' || clientTab === 'store') ? 'text-[#0071E3] dark:text-[#2997FF]' : 'text-muted'}`}
+            >
+              <Home className="w-4 h-4" />
+              <span>الرئيسية</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStoreStockFilter('ALL'); setClientTab('search'); }}
+              className={`py-1 flex flex-col items-center gap-0.5 transition ${clientTab === 'search' ? 'text-[#0071E3] dark:text-[#2997FF]' : 'text-muted'}`}
+            >
+              <Search className="w-4 h-4" />
+              <span>المنتجات</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setKaramboUi(p => ({ ...p, page: 'hub' })); setClientTab('karambo'); }}
+              className={`py-1 flex flex-col items-center gap-0.5 transition ${clientTab === 'karambo' ? 'text-[#0071E3] dark:text-[#2997FF]' : 'text-muted'}`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>كرومبو</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCartDrawerOpen(true)}
+              className="relative py-1 flex flex-col items-center gap-0.5 text-muted hover:text-[#0071E3] transition"
+            >
+              <span className="relative">
+                <ShoppingBag className="w-4 h-4" />
+                {cartSummary.totalQty > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#0071E3] text-white text-[9px] font-bold flex items-center justify-center">
+                    {cartSummary.totalQty}
+                  </span>
+                )}
+              </span>
+              <span>السلة</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (currentClient) {
+                  setClientTab('account');
+                  setAccountSubTab('orders');
+                } else {
+                  setAuthModalTab('login');
+                  setLoginModalOpen(true);
+                }
+              }}
+              className={`py-1 flex flex-col items-center gap-0.5 transition ${clientTab === 'account' ? 'text-[#0071E3] dark:text-[#2997FF]' : 'text-muted'}`}
+            >
+              <User className="w-4 h-4" />
+              <span>{currentClient ? 'حسابي' : 'دخول'}</span>
+            </button>
+          </div>
+        </nav>
       )}
       {useFlag('live_social_proof').enabled && renderLiveSocialProofToast()}
       {useFlag('exit_intent_popup').enabled && renderExitIntentModal()}

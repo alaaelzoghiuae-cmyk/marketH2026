@@ -1,4 +1,4 @@
-import { OR_IMPORTED_BRANDS, OR_IMPORTED_MODELS, OR_IMPORTED_PARTS } from '../orCatalogData';
+import { OR_IMPORTED_BRANDS, OR_IMPORTED_MODELS, OR_IMPORTED_PARTS } from '../orCatalogData.js';
 
 export const readPersistedDeletedSliceMap = (sliceKey) => {
   try {
@@ -29,9 +29,11 @@ export const isOrCatalogDisabledInStorage = () => {
 };
 
 export const mergeOrBrandsList = (baseBrands, delMap = {}, disabled = false) => {
-  const list = Array.isArray(baseBrands) ? [...baseBrands] : [];
+  const list = (Array.isArray(baseBrands) ? baseBrands : [])
+    .map(b => String(typeof b === 'object' && b !== null ? (b.name || b.id || '') : b).trim())
+    .filter(key => key && !delMap[key]);
   if (disabled) return list;
-  const seen = new Set(list.map(b => String(typeof b === 'object' && b !== null ? (b.name || b.id || '') : b).trim()));
+  const seen = new Set(list);
   for (const ob of OR_IMPORTED_BRANDS) {
     const key = String(ob).trim();
     if (key && !seen.has(key) && !delMap[key]) {
@@ -43,7 +45,11 @@ export const mergeOrBrandsList = (baseBrands, delMap = {}, disabled = false) => 
 };
 
 export const mergeOrModelsList = (baseModels, delMap = {}, disabled = false) => {
-  const list = Array.isArray(baseModels) ? [...baseModels] : [];
+  const list = (Array.isArray(baseModels) ? baseModels : [])
+    .filter(m => {
+      const id = String(m?.id || '').trim();
+      return id && !delMap[id];
+    });
   if (disabled) return list;
   const seen = new Set(list.map(m => String(m?.id || '').trim()));
   for (const om of OR_IMPORTED_MODELS) {
@@ -156,7 +162,11 @@ export const normalizePartCategory = (rawCat, partName = '') => {
 };
 
 export const mergeOrPartsList = (baseParts, delMap = {}, disabled = false) => {
-  const list = Array.isArray(baseParts) ? [...baseParts] : [];
+  const list = (Array.isArray(baseParts) ? baseParts : [])
+    .filter(p => {
+      const id = String(p?.id || '').trim();
+      return id && !delMap[id];
+    });
   if (disabled) return list;
   const seen = new Set(list.map(p => String(p?.id || '').trim()));
   for (const op of OR_IMPORTED_PARTS) {

@@ -8,7 +8,7 @@ import { AdminVersionHistoryPanel, AdminAdvancedRolesStudio } from '../component
 import AdminSiteControl from '../components/AdminSiteControl.jsx';
 import AdminDashboardCustomizer from '../components/AdminDashboardCustomizer.jsx';
 import { GLOBAL_CONTROL_SEARCH_INDEX, readVersionHistory } from '../lib/adminControlCenter.js';
-import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal } from 'lucide-react';
+import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal, Download } from 'lucide-react';
 import { BusinessIntelligenceView, OrderWorkflowBoard, AdminCommandPalette, SmartNotificationsPopover } from '../components/OrderWorkflowAndBI';
 import ExcelProductManager from '../components/ExcelProductManager';
 import SmartPricingEngine from '../components/SmartPricingEngine';
@@ -75,32 +75,48 @@ export function renderAdminDashboard(ctx) {
     const newSourcingCount = sourcingRequests.filter(r => r.status === 'جديد' && !r.closed).length;
 
     if (!adminAuthenticated) {
+      const isEmailMode = adminLoginUser.includes('@');
       return (
         <div className="min-h-screen bg-bg flex items-center justify-center p-4">
-          <div className="bg-surface border border-line rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6 text-fg">
+          <div className="bg-surface border border-line/80 rounded-[28px] max-w-md w-full p-7 sm:p-8 shadow-2xl space-y-6 text-fg">
             <div className="text-center space-y-2">
               <img
                 src={ELZOGHBI_LOGO}
                 alt="ELZOGHBI Logo"
                 className="w-16 h-16 rounded-2xl object-contain mx-auto bg-[#161617] p-1 border border-[#0071E3]/50 shadow-lg"
               />
-              <h1 className="text-xl font-black tracking-tight text-fg">
+              <h1 className="text-xl font-bold tracking-tight text-fg">
                 بوابة الإدارة المركزية — ELZOGHBI ERP
               </h1>
-              <p className="text-xs text-muted">أدخل بيانات المدير للوصول إلى لوحة التحكم</p>
+              <p className="text-xs text-muted leading-relaxed">
+                سجّل الدخول بالبريد الإلكتروني لحساب الإدارة (Supabase Auth) لضمان الحفظ الكامل على السيرفر
+              </p>
+            </div>
+
+            <div className={`p-3 rounded-2xl border text-[11px] font-semibold flex items-center justify-between gap-2 transition ${
+              isEmailMode
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                : 'bg-[#0071E3]/8 border-[#0071E3]/25 text-muted'
+            }`}>
+              <span>
+                {isEmailMode
+                  ? '✓ وضع Supabase Auth مفعّل — صلاحية قراءة وحفظ سحابية كاملة'
+                  : '💡 نصيحة: أدخل بريدك الإلكتروني (مثل name@domain.com) لتفعيل جلسة الحفظ السحابي'}
+              </span>
             </div>
 
             <form onSubmit={handleAdminLoginSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="font-bold text-muted block mb-1.5">اسم المستخدم:</label>
+                <label className="font-bold text-muted block mb-1.5">البريد الإلكتروني للإدارة (أو اسم مستخدم الموظف):</label>
                 <div className="relative">
                   <User className="w-4 h-4 text-muted absolute right-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
+                    dir="ltr"
                     value={adminLoginUser}
                     onChange={e => setAdminLoginUser(e.target.value)}
-                    placeholder="admin"
+                    placeholder="admin@example.com"
                     className="w-full pe-10 ps-4 py-3 rounded-xl bg-bg border border-line text-fg font-mono focus:outline-none"
                   />
                 </div>
@@ -115,7 +131,7 @@ export function renderAdminDashboard(ctx) {
                     required
                     value={adminLoginPass}
                     onChange={e => setAdminLoginPass(e.target.value)}
-                    placeholder="••••••"
+                    placeholder="••••••••"
                     className="w-full pe-10 ps-4 py-3 rounded-xl bg-bg border border-line text-fg font-mono focus:outline-none"
                   />
                 </div>
@@ -123,7 +139,7 @@ export function renderAdminDashboard(ctx) {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white font-black text-xs shadow-lg flex items-center justify-center gap-2 transition"
+                className="w-full py-3.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition"
               >
                 <Shield className="w-4 h-4" />
                 <span>دخول لوحة التحكم</span>
@@ -132,7 +148,7 @@ export function renderAdminDashboard(ctx) {
               <button
                 type="button"
                 onClick={() => switchPortal('storefront')}
-                className="w-full py-2.5 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg font-bold text-xs transition"
+                className="w-full py-2.5 rounded-full bg-surface2 hover:border-[#0071E3] border border-line text-fg font-semibold text-xs transition"
               >
                 العودة إلى واجهة المتجر
               </button>
@@ -519,7 +535,7 @@ export function renderAdminDashboard(ctx) {
     const scrollAdminTop = () => {
       const el = document.getElementById('elz-admin-main-scroll');
       if (el) el.scrollTo({ top: 0, behavior: 'smooth' });
-      else scrollAdminTop();
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     const matchedQuickTools = searchQ
       ? allQuickTools.filter(t => `${t.label} ${t.kw}`.toLowerCase().includes(searchQ)).slice(0, 7)
@@ -917,102 +933,97 @@ export function renderAdminDashboard(ctx) {
                 </div>
               </div>
 
-              {/* Left: Clean Color-Differentiated Action Buttons + Global Ctrl+K + AI Command Center + Smart Alerts */}
+              {/* Left: Decluttered Apple-Grade Workspace Toolbar + Live Sync/JWT Pill */}
               <div className="flex items-center gap-1.5 sm:gap-2 text-xs flex-wrap">
+                {/* Live Sync & Auth Health Badge */}
+                <span
+                  className={`hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-[11px] font-semibold ${
+                    adminSession?.authMode === 'supabase'
+                      ? cloudSyncStatus === 'syncing'
+                        ? 'bg-[#0071E3]/10 text-[#0071E3] border-[#0071E3]/30'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/35'
+                  }`}
+                  title={adminSession?.authMode === 'supabase' ? 'جلسة Supabase Auth متصلة وجاهزة للحفظ' : 'تنبيه: سجل الدخول بالبريد الإلكتروني لتفعيل الحفظ السحابي الكامل'}
+                >
+                  <span className={`w-2 h-2 rounded-full ${
+                    adminSession?.authMode === 'supabase'
+                      ? cloudSyncStatus === 'syncing' ? 'bg-[#0071E3] animate-pulse' : 'bg-emerald-500'
+                      : 'bg-amber-500'
+                  }`} />
+                  <span>
+                    {adminSession?.authMode === 'supabase'
+                      ? (cloudSyncStatus === 'syncing' ? 'جاري المزامنة...' : 'متصل بالسيرفر')
+                      : 'جلسة محلية'}
+                  </span>
+                </span>
+
                 <button
                   type="button"
                   onClick={() => setCmdPaletteOpen(true)}
-                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg font-extrabold flex items-center gap-1.5 transition"
+                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg font-semibold flex items-center gap-1.5 transition"
                   title="بحث شامل وأوامر سريعة (Ctrl+K)"
                 >
-                  <Search className="w-3.5 h-3.5 text-[#0066CC]" />
-                  <span className="hidden md:inline">بحث سريع</span>
+                  <Search className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <span className="hidden md:inline">بحث</span>
                   <span className="hidden lg:inline text-[10px] px-1.5 py-0.5 rounded bg-surface border border-line text-muted font-mono">Ctrl+K</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setSmartNotifsOpen(prev => !prev)}
-                  className="relative h-9 w-9 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg flex items-center justify-center transition"
-                  title="التنبيهات الذكية للمتجر"
-                >
-                  <Bell className="w-4 h-4 text-amber-500" />
-                  {(newOrdersCount > 0 || parts.some(p => Number(p.stock || 0) <= 0)) && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-600 border-2 border-surface" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setAiCommandOpen(true)}
-                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-gradient-to-l from-slate-600 to-[#0071E3] hover:opacity-95 text-white font-black flex items-center gap-1.5 shadow-sm transition"
+                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-gradient-to-l from-slate-700 to-[#0071E3] hover:opacity-95 text-white font-semibold flex items-center gap-1.5 shadow-xs transition"
                   title="مركز الأوامر الذكي (AI Command Center)"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                   <span className="hidden sm:inline">مساعد AI</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminTab('storefront_cms');
-                    setAdminCmsSubTab('header_studio');
-                    scrollAdminTop();
-                  }}
-                  className="h-9 px-2.5 rounded-xl bg-slate-500/10 hover:bg-slate-600 text-slate-700 dark:text-slate-300 hover:text-white border border-slate-500/30 font-extrabold flex items-center gap-1 transition"
-                  title="التحكم الكامل في الهيدر العلوي"
-                >
-                  <span>🎛️</span>
-                  <span className="hidden xl:inline">الهيدر</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminTab('storefront_cms');
-                    setAdminCmsSubTab('footer_studio');
-                    scrollAdminTop();
-                  }}
-                  className="h-9 px-2.5 rounded-xl bg-slate-500/10 hover:bg-slate-600 text-slate-700 dark:text-slate-300 hover:text-white border border-slate-500/30 font-extrabold flex items-center gap-1 transition"
-                  title="التحكم الكامل في الفوتر (الجزء السفلي للموقع)"
-                >
-                  <span>🦶</span>
-                  <span className="hidden xl:inline">الفوتر</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminTab('site_settings');
-                    setAdminSettingsSubTab('mobile_push');
-                    scrollAdminTop();
-                  }}
-                  className="h-9 px-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white border border-emerald-500/30 font-extrabold flex items-center gap-1 transition"
-                  title="إشعارات الموبايل الفورية للطلبات"
-                >
-                  <span>📲</span>
-                  <span className="hidden xl:inline">إشعار الموبايل</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleSoundAndRequestPermission}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center border transition ${
-                    soundAlertsEnabled ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' : 'bg-surface2 text-muted border-line'
-                  }`}
-                  title="التنبيه الصوتي"
-                >
-                  <span>{soundAlertsEnabled ? '🔊' : '🔇'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleUiTheme}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center border border-line bg-surface2 hover:border-[#0071E3] transition"
-                  title={uiTheme === 'dark' ? 'الوضع الفاتح' : 'الوضع الليلي'}
-                >
-                  <span>{uiTheme === 'dark' ? '🌙' : '☀️'}</span>
-                </button>
+                {/* Grouped Quick Shortcuts Menu (replaces 5 separate clutter buttons!) */}
+                <details className="relative group">
+                  <summary className="list-none h-9 px-2.5 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg font-semibold flex items-center gap-1 cursor-pointer select-none transition">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-muted" />
+                    <span className="hidden xl:inline">اختصارات</span>
+                  </summary>
+                  <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl bg-surface border border-line shadow-2xl p-1.5 z-50 space-y-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); setSmartNotifsOpen(prev => !prev); }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-start flex items-center justify-between text-fg font-semibold"
+                    >
+                      <span>⚡ التنبيهات الذكية للمخزن</span>
+                      {(newOrdersCount > 0 || parts.some(p => Number(p.stock || 0) <= 0)) && <span className="w-2 h-2 rounded-full bg-rose-500" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); setAdminTab('storefront_cms'); setAdminCmsSubTab('header_studio'); scrollAdminTop(); }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-start flex items-center gap-2 text-fg font-semibold"
+                    >
+                      <span>🎛️ تخصيص الهيدر العلوي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); setAdminTab('storefront_cms'); setAdminCmsSubTab('footer_studio'); scrollAdminTop(); }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-start flex items-center gap-2 text-fg font-semibold"
+                    >
+                      <span>🦶 تخصيص الفوتر السفلي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); setAdminTab('site_settings'); setAdminSettingsSubTab('mobile_push'); scrollAdminTop(); }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-start flex items-center gap-2 text-fg font-semibold"
+                    >
+                      <span>📲 إعدادات إشعارات الموبايل</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleSoundAndRequestPermission}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-start flex items-center justify-between text-fg font-semibold"
+                    >
+                      <span>{soundAlertsEnabled ? '🔊 التنبيه الصوتي مفعّل' : '🔇 التنبيه الصوتي صامت'}</span>
+                    </button>
+                  </div>
+                </details>
 
                 {/* Notifications Bell */}
                 <div className="relative">
@@ -1105,9 +1116,9 @@ export function renderAdminDashboard(ctx) {
 
                 <button
                   type="button"
-                  onClick={() => pullFromSupabaseCloud(true)}
+                  onClick={() => pullFromSupabaseCloud(false)}
                   className="h-9 px-2.5 rounded-xl bg-surface2 hover:border-[#0071E3] text-fg font-bold flex items-center gap-1 border border-line transition"
-                  title="تحديث البيانات من السيرفر"
+                  title="تحديث البيانات الفعلي من السيرفر"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-[#0066CC]" />
                   <span className="hidden md:inline">تحديث</span>
@@ -1992,9 +2003,41 @@ export function renderAdminOrders(ctx) {
               عدّل أسعار أو كميات أي فاتورة نشطة وسيقوم النظام تلقائياً بتحديث المخزون وكشف حساب التاجر ومزامنة شاشة العميل
             </p>
           </div>
-          <span className="px-3 py-1 rounded-xl bg-surface2 text-fg text-xs font-extrabold">
-            إجمالي الفواتير المعروضة: {filteredAdminOrders.length}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-3 py-1.5 rounded-xl bg-surface2 text-fg text-xs font-extrabold">
+              إجمالي الفواتير المعروضة: {filteredAdminOrders.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!filteredAdminOrders.length) {
+                  showToast('لا توجد فواتير مطابقة للتصدير حالياً.', 'warning');
+                  return;
+                }
+                const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const header = ['رقم الفاتورة', 'التاريخ', 'اسم العميل', 'رقم الهاتف', 'الحالة', 'طريقة الدفع', 'عدد القطع', 'إجمالي الفاتورة (ج.م)', 'تكلفة البضاعة (ج.م)', 'صافي الربح (ج.م)', 'العنوان'];
+                const lines = filteredAdminOrders.map(o => {
+                  const cli = clients.find(c => String(c.id) === String(o.clientId));
+                  const rev = o.items.reduce((s, i) => s + i.qty * i.unitPriceBase, 0) + (Number(o.deliveryFeeBase) || 0) - (Number(o.discountBase) || 0);
+                  const cost = o.items.reduce((s, i) => s + i.qty * (Number(i.costPriceBase) || 0), 0);
+                  const qty = o.items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+                  return [o.id, o.createdAt, o.clientName, o.clientPhone || cli?.phone || '', o.status, o.paymentMethod, qty, rev, cost, rev - cost, o.address].map(esc).join(',');
+                });
+                const blob = new Blob(['\uFEFF' + [header.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `elzoghbi-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast(`تم تصدير ${filteredAdminOrders.length} فاتورة بصيغة CSV (متوافقة مع Excel) ✓`, 'success');
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold flex items-center gap-1.5 transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>تصدير CSV للإكسيل</span>
+            </button>
+          </div>
         </div>
 
         {/* Orders Filter & Sort Bar */}
@@ -2393,8 +2436,11 @@ export function renderAdminOrders(ctx) {
                           if (order.status !== 'ملغي') {
                             handleUpdateOrderStatus(order.id, 'ملغي');
                           }
+                          if (ctx.markLocalDelete) ctx.markLocalDelete('orders', order.id);
                           setOrders(prev => prev.filter(o => o.id !== order.id));
-                          sbDelete('orders', order.id);
+                          sbDelete('orders', order.id).then(ok => {
+                            if (!ok) showToast('تنبيه: لم يتم الحذف من السيرفر — تأكد من تسجيل الدخول بحساب Supabase Auth للإدارة.', 'warning');
+                          });
                           showToast(`تم حذف الطلب #${order.id} نهائياً بنجاح.`, 'info');
                         }
                       );

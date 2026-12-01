@@ -59,17 +59,7 @@ export function AdminCommandPalette({ setAdminTab, currentTab }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title="التنقل السريع (Ctrl+K)"
-        className="fixed bottom-5 end-5 z-50 inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-surface/85 backdrop-blur-xl border border-line shadow-tok-2 text-xs font-semibold text-fg hover:border-accent transition"
-      >
-        <Search className="w-4 h-4 text-accent" />
-        <span className="hidden sm:inline">تنقل سريع</span>
-        <kbd className="px-1.5 py-0.5 text-[10px] rounded bg-surface2 text-muted font-mono">⌘K</kbd>
-      </button>
-
+      {/* Triggered via Top Header Search Button or Ctrl+K / ⌘K (no duplicate bottom floating button) */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dir={dir} className="max-w-lg p-0 overflow-hidden rounded-[22px] bg-surface/95 backdrop-blur-2xl border border-line">
           <DialogHeader className="px-4 pt-4 pb-2 border-b border-line">

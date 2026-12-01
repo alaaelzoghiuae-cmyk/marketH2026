@@ -134,47 +134,48 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
           setDetailImageIdx(currentImgIdx);
           setSelectedDetailItem({ type: 'part', part });
         }}
-        className={`hm-card elz-pcard group bg-surface text-fg rounded-[28px] p-4 sm:p-5 transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
+        className={`hm-card elz-pcard group bg-surface text-fg rounded-[26px] p-3.5 sm:p-5 border transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
           inCartQty > 0
-            ? 'ring-2 ring-[#0071E3]'
-            : 'ring-0 hover:shadow-[0_14px_40px_-12px_rgba(0,0,0,0.18)]'
+            ? 'ring-2 ring-[#0071E3] border-[#0071E3]/50'
+            : 'border-line/65 hover:border-[#0071E3]/35 hover:shadow-[0_16px_42px_-14px_rgba(0,0,0,0.16)]'
         }`}
       >
-        {/* Top Studio Product Stage (Pure White Studio Card so white-bg & transparent product photos both look crisp!) */}
+        {/* Top Studio Product Stage */}
         <div>
-          <div className="elz-pstage relative h-48 sm:h-56 p-3 flex items-center justify-center overflow-hidden mb-4">
+          <div className="elz-pstage relative h-44 sm:h-56 p-3 flex items-center justify-center overflow-hidden mb-3.5">
             <BlurFitImage
               key={`${part.id}_${currentImgIdx}_${partFitMode}`}
               src={currentDisplayImg}
               alt={stripOrPrefix(part.name)}
               fit={partFitMode}
               imgClassName={`${
-                partFitMode === 'cover' ? 'w-full h-full object-cover' : 'max-h-40 sm:max-h-48 w-auto object-contain p-1 mix-blend-multiply'
+                partFitMode === 'cover' ? 'w-full h-full object-cover' : 'max-h-36 sm:max-h-48 w-auto object-contain p-1 mix-blend-multiply'
               } group-hover:scale-105 transition duration-500`}
             />
 
             {/* Top-Right Real Discount Badge (Shown ONLY when an actual discount exists!) */}
-            <div className="absolute top-1 end-1 flex flex-col items-end gap-1 z-10 pointer-events-none">
+            <div className="absolute top-2 end-2 flex flex-col items-end gap-1 z-10 pointer-events-none">
               {showRealDiscount && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FF3B30] text-white text-[11px] font-semibold">
-                  خصم {priceInfo.discountPercent}%
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FF3B30] text-white text-[10.5px] font-bold shadow-xs">
+                  -{priceInfo.discountPercent}%
                 </span>
               )}
               {partCbOn && (
-                <span className="px-2 py-0.5 rounded-full bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158] text-[10px] font-semibold">
-                  💰 كاش باك {partCbPct}%
+                <span className="px-2 py-0.5 rounded-full bg-[#34C759]/18 text-[#1E7E34] dark:text-[#30D158] text-[10px] font-semibold backdrop-blur-xs">
+                  كاش باك {partCbPct}%
                 </span>
               )}
             </div>
 
-            {/* Top-Left Circular Wishlist Heart Button */}
+            {/* Top-Left Circular Wishlist Heart Button (Balanced size so 2-col mobile cards stay uncluttered) */}
             <button
               type="button"
               onClick={(e) => toggleFavoritePart(part.id, e)}
-              className={`absolute top-1 start-1 w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-200 border z-10 ${
+              aria-label={isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+              className={`absolute top-2 start-2 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-200 border z-10 ${
                 isFav
-                  ? 'bg-rose-500 text-white border-rose-400 shadow-md scale-105'
-                  : 'bg-white/95 text-slate-500 hover:text-rose-500 border-slate-200 shadow-sm'
+                  ? 'bg-rose-500 text-white border-rose-400 shadow-sm scale-105'
+                  : 'bg-white/90 hover:bg-white text-slate-500 hover:text-rose-500 border-black/10 shadow-xs backdrop-blur-xs'
               }`}
               title={isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
             >
@@ -183,11 +184,12 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
               </svg>
             </button>
 
-            {/* Quick Viral WhatsApp Share Circle Button */}
+            {/* Quick WhatsApp Share Circle Button (Desktop hover only so mobile photos stay clean) */}
             <button
               type="button"
               onClick={(e) => sharePartViaWhatsApp(part, e)}
-              className="absolute top-[54px] start-1 w-11 h-11 sm:top-11 sm:w-9 sm:h-9 rounded-full bg-white/95 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-slate-200 shadow-sm flex items-center justify-center transition-all duration-200 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10"
+              aria-label="مشاركة عبر واتساب"
+              className="hidden sm:flex absolute top-12 start-2 w-9 h-9 rounded-full bg-white/90 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-black/10 shadow-xs items-center justify-center transition-all duration-200 opacity-0 group-hover:opacity-100 z-10"
               title="مشاركة المنتج والسعر عبر واتساب"
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -672,6 +674,7 @@ export function renderClientHeader(ctx) {
                 } border focus-within:border-[#0071E3] rounded-full px-4 py-2 gap-2.5 transition`}
               >
                 <input
+                  id="elz-global-search-input"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => {
@@ -681,11 +684,23 @@ export function renderClientHeader(ctx) {
                     }
                   }}
                   placeholder={hCfg.searchPlaceholder}
-                  className="flex-1 bg-transparent border-0 text-xs sm:text-sm font-bold placeholder:text-slate-400 focus:outline-none"
+                  className="flex-1 bg-transparent border-0 text-xs sm:text-sm font-medium placeholder:text-muted focus:outline-none"
                 />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-muted hover:text-fg transition shrink-0"
+                    title="مسح البحث"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-[10px] font-mono text-muted pointer-events-none">/</kbd>
+                )}
                 <button
                   type="submit"
-                  className="text-slate-500 dark:text-slate-300 hover:text-[#0066CC] transition shrink-0"
+                  className="text-muted hover:text-[#0071E3] transition shrink-0"
                   title="بحث"
                 >
                   <Search className="w-4 h-4" />
@@ -1227,8 +1242,8 @@ export function renderHomeView(ctx) {
 
     return (
       <div className="elz-home max-w-[1380px] mx-auto px-4 sm:px-8 py-3 sm:py-6 space-y-5 sm:space-y-16 w-full max-w-[100vw] overflow-x-hidden min-w-0">
-        {/* 1. APPLE-STYLE HERO CAMPAIGN (dynamic ads from the admin dashboard) + WHY-SHOP ROW */}
-        <div data-home-sec="hero_ads" className="empty:hidden">
+        {/* 1. APPLE-STYLE HERO CAMPAIGN + TRUST VALUE PROPOSITION STRIP */}
+        <div data-home-sec="hero_ads" className="empty:hidden space-y-4">
         {siteSettings.showHomeHeroAds !== false && siteSettings.showHomeAds !== false && (
           <div className="space-y-6">
             {adsMode === ADS_MODE_CLASSIC ? (
@@ -1256,6 +1271,34 @@ export function renderHomeView(ctx) {
             )}
           </div>
         )}
+
+        {/* Crisp Apple-Store Value Proposition Bar */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 pt-1">
+          {[
+            { icon: Shield, title: 'ضمان حقيقي بالرقم', sub: 'استبدال فوري وفق سياسة الضمان', action: () => setWarrantyModalOpen && setWarrantyModalOpen(true) },
+            { icon: CheckCircle2, title: 'معاينة قبل الاستلام', sub: 'افحص القطعة وتأكد من جودتها', action: () => setClientTab('search') },
+            { icon: Truck, title: 'شحن سريع للمحافظات', sub: 'تغليف آمن ضد الكسر والصدمات', action: () => setClientTab('search') },
+            { icon: Award, title: 'أسعار قطاعي وجملة', sub: 'شرائح خصم خاصة للتجار والفنيين', action: () => { if (!currentClient && setLoginModalOpen) { setAuthModalTab && setAuthModalTab('register'); setLoginModalOpen(true); } else { setClientTab('search'); } } }
+          ].map((vp, idx) => {
+            const VpIcon = vp.icon;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={vp.action}
+                className="group p-3.5 sm:p-4 rounded-[22px] bg-surface hover:bg-surface2 border border-line/65 hover:border-[#0071E3]/35 text-start flex items-center gap-3 transition duration-200"
+              >
+                <span className="w-10 h-10 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                  <VpIcon className="w-5 h-5" strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12px] sm:text-[13.5px] font-semibold text-fg leading-snug">{vp.title}</span>
+                  <span className="block text-[10.5px] sm:text-[11px] text-muted leading-snug mt-0.5">{vp.sub}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
         </div>
         {/* 1.5 KARAMBO EL-SHOGHLAANA STRIP (under the search layer) */}
@@ -1700,7 +1743,7 @@ export function renderStickyCartBar(ctx) {
   return (<button
       type="button"
       onClick={() => setCartDrawerOpen(true)}
-      className="fixed bottom-6 left-6 z-40 group flex items-center gap-3 bg-gradient-to-l from-[#1D1D1F] via-[#1D1D1F] to-[#0071E3] hover:from-[#0071E3] hover:to-[#0077ED] text-white p-3.5 rounded-full shadow-2xl border-2 border-[#2997FF]/70 hover:scale-105 transition-all duration-300"
+      className="hidden md:flex fixed bottom-6 left-6 z-40 group items-center gap-3 bg-gradient-to-l from-[#1D1D1F] via-[#1D1D1F] to-[#0071E3] hover:from-[#0071E3] hover:to-[#0077ED] text-white p-3.5 rounded-full shadow-2xl border-2 border-[#2997FF]/70 hover:scale-105 transition-all duration-300"
       title="اضغط لفتح السلة ومراجعة الأصناف"
     >
       <div className="relative flex items-center justify-center w-11 h-11 rounded-full bg-[#0071E3] text-white shadow-md">
@@ -2293,7 +2336,7 @@ export function renderStorefront(ctx) {
               </div>
             )}
 
-            {!hasActiveFilters && catalogHasMore && (
+            {!hasActiveFilters && catalogHasMore && safePage >= totalPages && (
               <div id="catalog-wave-more" className="flex justify-center py-2">
                 <button
                   type="button"
@@ -2544,12 +2587,19 @@ export function renderCartDrawer(ctx) {
               cartSummary.items.map(item => (
                 <div
                   key={item.part.id}
-                  className="p-3.5 rounded-2xl bg-surface2/50 border border-line space-y-2.5"
+                  className="p-3.5 rounded-[22px] bg-surface2/60 border border-line/70 space-y-2.5 transition"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs min-w-0">
-                      <div className="font-extrabold text-fg flex items-center gap-1.5 flex-wrap">
-                        <span className="truncate">{item.part.name}</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <img
+                      src={item.part.image || PART_IMAGES.screen}
+                      alt={stripOrPrefix(item.part.name)}
+                      loading="lazy"
+                      onError={e => { e.currentTarget.src = PART_IMAGES.screen; }}
+                      className="w-12 h-12 rounded-2xl object-contain bg-white p-1 border border-black/5 shrink-0"
+                    />
+                    <div className="text-xs min-w-0 flex-1">
+                      <div className="font-semibold text-fg flex items-center gap-1.5 flex-wrap">
+                        <span className="truncate">{stripOrPrefix(item.part.name)}</span>
                         {item.qualityTierLabel && (
                           <span className="px-2 py-0.5 rounded-full bg-surface text-accent-text border border-line text-[9px] font-black">
                             {item.qualityTierLabel}
@@ -2572,7 +2622,7 @@ export function renderCartDrawer(ctx) {
                         )}
                       </div>
                       <div className="text-muted mt-1 flex items-center gap-2">
-                        <span>اللون: {item.color} • السعر: <b className="text-fg">{formatMoney(item.priceInfo.baseEgpPrice)}</b></span>
+                        <span>اللون: {item.color} • <b className="text-fg tabular-nums">{formatMoney(item.priceInfo.baseEgpPrice)}</b></span>
                         {item.originalUnitBase > item.priceInfo.baseEgpPrice && (
                           <span className="line-through text-[10px] font-mono">{formatMoney(item.originalUnitBase)}</span>
                         )}

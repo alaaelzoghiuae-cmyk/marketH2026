@@ -288,17 +288,17 @@ export function renderProductOrAdDetailModal(ctx) {
             onPointerCancel={() => { setSheetDragging(false); setSheetDrag(0); }}
           >
           <div className="sm:hidden pt-2.5 pb-1 flex justify-center"><span className="w-12 h-1.5 rounded-full bg-line" /></div>
-          {/* Sticky top bar */}
-          <div className="flex items-center justify-between gap-2 px-5 sm:px-8 py-3 sm:py-4 border-b border-line/60 bg-bg/80 backdrop-blur">
+          {/* Sticky top bar (clean Apple modal chrome on both mobile & desktop) */}
+          <div className="flex items-center justify-between gap-2 px-5 sm:px-8 py-3 sm:py-4 border-b border-line/60 bg-bg/85 backdrop-blur-xl">
             <div className="min-w-0">
               <div className="text-[12px] sm:text-[13px] font-semibold truncate elz-pdp-eyebrow">{targetPart.category}</div>
-              <div className="font-bold text-fg text-[17px] sm:text-[26px] leading-tight truncate elz-pdp-title">{targetPart.name}</div>
+              <div className="font-bold text-fg text-[16px] sm:text-[24px] leading-tight truncate elz-pdp-title">{targetPart.name}</div>
             </div>
-            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => handleShareProduct(targetPart)}
-                className="w-10 h-10 rounded-full bg-surface hover:bg-surface2 text-fg flex items-center justify-center transition"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-surface hover:bg-surface2 border border-line/60 text-fg flex items-center justify-center transition"
                 title="شارك المنتج"
               >
                 <Share2 className="w-4 h-4" />
@@ -306,7 +306,7 @@ export function renderProductOrAdDetailModal(ctx) {
               <button
                 type="button"
                 onClick={() => setSelectedDetailItem(null)}
-                className="w-10 h-10 rounded-full bg-surface hover:bg-surface2 text-fg flex items-center justify-center transition"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-surface hover:bg-surface2 border border-line/60 text-fg flex items-center justify-center transition"
                 title="إغلاق"
               >
                 <X className="w-5 h-5" />
@@ -386,9 +386,11 @@ export function renderProductOrAdDetailModal(ctx) {
                       خصم {priceInfo.discountPercent}%
                     </span>
                   )}
-                  <span className="px-3 py-1 rounded-xl bg-nav/90 text-white text-xs font-extrabold">
-                    {targetPart.qualityGrade}
-                  </span>
+                  {targetPart.qualityGrade && (
+                    <span className="px-3 py-1 rounded-xl bg-nav/90 text-white text-xs font-extrabold">
+                      {String(targetPart.qualityGrade).replace(/^OR\s*-\s*/i, '').trim()}
+                    </span>
+                  )}
                   <span className="px-2.5 py-1 rounded-xl bg-blue-600 text-white text-xs font-mono font-bold">
                     {targetPart.sku}
                   </span>
@@ -476,10 +478,12 @@ export function renderProductOrAdDetailModal(ctx) {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="font-extrabold text-fg">المواصفات الفنية والتفاصيل:</div>
-                <ClampedSpecsText text={targetPart.description} />
-              </div>
+              {targetPart.description && String(targetPart.description).trim() !== '' && (
+                <div className="space-y-1.5">
+                  <div className="font-extrabold text-fg">المواصفات الفنية والتفاصيل:</div>
+                  <ClampedSpecsText text={targetPart.description} />
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <div className="font-extrabold text-fg">الموديلات المتوافقة معها القطعة:</div>
@@ -494,6 +498,44 @@ export function renderProductOrAdDetailModal(ctx) {
                   ))}
                 </div>
               </div>
+
+              {/* Interactive Apple-Store Style Quality Tier Cards inside PDP */}
+              {siteSettings.enableQualityTiers !== false && modalQualityTiers.length > 1 && (
+                <div className="space-y-2 pt-1">
+                  <div className="font-extrabold text-fg">اختر فئة الجودة المناسبة لك:</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {modalQualityTiers.map(tier => {
+                      const isSel = activeModalTierObj.id === tier.id;
+                      const tierPriceDisp = Number((tier.priceEgp * modalCurrObj.rateFromBase).toFixed(modalCurrObj.code === 'EGP' ? 0 : 2));
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => {
+                            ctx.setSelectedQualityTiers && ctx.setSelectedQualityTiers(prev => ({ ...prev, [targetPart.id]: tier.id }));
+                            if (cart[targetPart.id]?.qty > 0) {
+                              setCart(prev => ({
+                                ...prev,
+                                [targetPart.id]: { ...prev[targetPart.id], qualityTier: tier.id, qualityLabel: tier.label }
+                              }));
+                            }
+                          }}
+                          className={`p-3 rounded-2xl border-2 text-start transition flex flex-col justify-between gap-1 ${
+                            isSel
+                              ? 'border-[#0071E3] bg-[#0071E3]/8 shadow-xs'
+                              : 'border-line bg-surface hover:border-fg/30'
+                          }`}
+                        >
+                          <span className="font-bold text-fg text-xs">{tier.label}</span>
+                          <span className="font-mono font-bold text-accent-text text-sm tabular-nums">
+                            {tierPriceDisp.toLocaleString()} {priceInfo.currencySymbol}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Color Selection */}
               <div className="space-y-1.5">
@@ -512,10 +554,10 @@ export function renderProductOrAdDetailModal(ctx) {
                           }));
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+                      className={`px-3.5 py-2 rounded-full font-bold border-2 transition ${
                         activeColor === clr
-                          ? 'bg-accent text-accent-ink border-accent'
-                          : 'bg-surface text-fg border-line'
+                          ? 'bg-[#0071E3]/10 text-fg border-[#0071E3]'
+                          : 'bg-surface text-fg border-line hover:border-fg/30'
                       }`}
                     >
                       {clr}
@@ -524,41 +566,23 @@ export function renderProductOrAdDetailModal(ctx) {
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-accent/15 border border-accent/30 text-fg flex items-center gap-2 font-semibold">
-                <Shield className="w-4 h-4 text-accent-text shrink-0" />
-                <span>{targetPart.warrantyText}</span>
+              <div className="p-3.5 rounded-2xl bg-surface2 border border-line/70 text-fg flex items-center gap-2.5 font-semibold">
+                <Shield className="w-4 h-4 text-[#0071E3] shrink-0" />
+                <span>{targetPart.warrantyText} • معاينة وفحص كامل قبل الاستلام</span>
               </div>
 
             </div>
           </div>
 
-          {/* إغلاق ومشاركة: في نص الشاشة فوق السعر (موبايل) */}
-          <div className="sm:hidden shrink-0 grid grid-cols-2 gap-2 px-4 py-2 bg-surface2 border-t border-line">
-            <button
-              type="button"
-              onClick={() => setSelectedDetailItem(null)}
-              className="py-2.5 rounded-xl bg-surface border border-line text-fg font-extrabold text-xs flex items-center justify-center gap-1.5"
-            >
-              <X className="w-4 h-4" /> إغلاق
-            </button>
-            <button
-              type="button"
-              onClick={() => handleShareProduct(targetPart)}
-              className="py-2.5 rounded-xl bg-surface2 text-accent-text border border-line font-extrabold text-xs flex items-center justify-center gap-1.5"
-            >
-              <Share2 className="w-4 h-4" /> مشاركة
-            </button>
-          </div>
-
-          {/* Sticky add-to-cart bar */}
+          {/* Sticky Apple-Store Buy Bar */}
           <div
-            className="shrink-0 border-t border-line bg-surface px-4 pt-3 flex items-center gap-2.5"
-            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+            className="shrink-0 border-t border-line/70 bg-surface/95 backdrop-blur-xl px-4 sm:px-8 pt-3 flex items-center gap-2.5"
+            style={{ paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))' }}
           >
             {isOutOfStock ? (
               <button
                 onClick={() => handleWaitlistRequest(targetPart.id)}
-                className="w-full py-3 rounded-xl bg-amber-500 text-accent-ink font-extrabold flex items-center justify-center gap-2 text-xs"
+                className="w-full py-3.5 rounded-full bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center gap-2 text-xs sm:text-sm"
               >
                 <Bell className="w-4 h-4" />
                 🔔 نبّهني على واتساب فور توفر المنتج بالمخزن
@@ -566,20 +590,20 @@ export function renderProductOrAdDetailModal(ctx) {
             ) : (
               <>
                 <div className="shrink-0">
-                  <div className="text-[10px] text-muted">السعر</div>
-                  <div className="font-extrabold text-fg text-sm whitespace-nowrap">
+                  <div className="text-[10px] text-muted">الإجمالي للقطعة</div>
+                  <div className="font-bold text-fg text-base sm:text-lg whitespace-nowrap tabular-nums">
                     {priceInfo.displayPrice.toLocaleString()} <span className="text-accent-text text-xs">{priceInfo.currencySymbol}</span>
                   </div>
                 </div>
                 {inCartQty > 0 && (
-                <div className="flex items-center bg-surface2 rounded-xl border border-line shrink-0">
+                <div className="flex items-center bg-surface2 rounded-full border border-line shrink-0 p-0.5">
                   <button
                     type="button"
                     onClick={() => updateCartQty(targetPart.id, -1)}
                     disabled={inCartQty === 0}
-                    className="w-9 h-10 flex items-center justify-center text-fg disabled:opacity-30"
+                    className="w-8 h-8 rounded-full bg-surface flex items-center justify-center text-fg disabled:opacity-30"
                   >
-                    <Minus className="w-4 h-4" />
+                    <Minus className="w-3.5 h-3.5" />
                   </button>
                   <input
                     type="number"
@@ -588,29 +612,42 @@ export function renderProductOrAdDetailModal(ctx) {
                     value={inCartQty}
                     onFocus={e => e.target.select()}
                     onChange={e => setCartQtyDirect(targetPart.id, e.target.value)}
-                    className="w-12 h-10 text-center font-extrabold text-sm bg-transparent"
+                    className="w-10 h-8 text-center font-extrabold text-sm bg-transparent focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => updateCartQty(targetPart.id, 1)}
-                    className="w-9 h-10 flex items-center justify-center text-accent-text"
+                    className="w-8 h-8 rounded-full bg-[#0071E3] text-white flex items-center justify-center"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 )}
                 {inCartQty === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateCartQty(targetPart.id, 1);
-                      showToast(`ضفنا "${targetPart.name}" للسلة`, 'success');
-                    }}
-                    className="flex-1 py-3 rounded-xl bg-go hover:opacity-95 text-go-ink font-extrabold text-xs shadow-md flex items-center justify-center gap-2"
-                  >
-                    <ShoppingCart className="w-4 h-4" />
-                    إضافة للسلة
-                  </button>
+                  <div className="flex-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateCartQty(targetPart.id, 1);
+                        showToast(`ضفنا "${targetPart.name}" للسلة ✓`, 'success');
+                      }}
+                      className="flex-1 py-3 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                      <span>أضف إلى السلة</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateCartQty(targetPart.id, 1);
+                        setSelectedDetailItem(null);
+                        setCartDrawerOpen(true);
+                      }}
+                      className="hidden sm:flex px-5 py-3 rounded-full bg-fg text-bg hover:opacity-90 font-semibold text-xs sm:text-sm items-center justify-center transition shrink-0"
+                    >
+                      اشتري فوراً
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -618,10 +655,10 @@ export function renderProductOrAdDetailModal(ctx) {
                       setSelectedDetailItem(null);
                       setCartDrawerOpen(true);
                     }}
-                    className="flex-1 py-3 rounded-xl bg-accent hover:opacity-95 text-accent-ink font-extrabold text-xs shadow-md flex items-center justify-center gap-2"
+                    className="flex-1 py-3 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition"
                   >
                     <ShoppingCart className="w-4 h-4" />
-                    عرض السلة ({cartSummary.totalQty})
+                    <span>مراجعة السلة وإتمام الطلب ({cartSummary.totalQty})</span>
                   </button>
                 )}
               </>

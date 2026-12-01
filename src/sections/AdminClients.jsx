@@ -41,7 +41,7 @@ export function renderAdminClients(ctx) {
  const cleanPhone = String(clientObj.phone || '').replace(/[^0-9]/g, '');
  const waPhone = cleanPhone.startsWith('0') ? `2${cleanPhone}` : cleanPhone;
  const waMsg = `مرحباً ${clientObj.name}، كود التحقق السري (OTP) لاستعادة كلمة المرور في ${siteSettings.storeName || 'ELZOGHBI'} هو: *${otpCode}* (صالح لمدة 30 دقيقة).`;
- window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`, '_blank');
+ window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener,noreferrer');
  showToast(`🔑 تم توليد كود الاستعادة (${otpCode}) للعميل "${clientObj.name}" وفتح واتساب!`, 'success');
  };
  const selectedClient = selectedAdminClient;
@@ -61,6 +61,15 @@ export function renderAdminClients(ctx) {
  return `${c.name} ${c.owner} ${c.phone} ${c.email || ''} ${c.address || ''}`.toLowerCase().includes(q);
  });
 
+ const persistUpdatedClient = (updatedObj) => {
+   if (!updatedObj) return;
+   if (ctx.markLocalUpsert) ctx.markLocalUpsert('clients', updatedObj);
+   sbUpsert('clients', updatedObj).then(ok => {
+     if (!ok) showToast('تنبيه: لم يُحفظ التعديل في السيرفر — تأكد من الدخول بحساب Supabase Auth للإدارة.', 'warning');
+   });
+   invalidateSessionTableCache('clients');
+ };
+
  const handleRecordManualPayment = (isCollection = true) => {
  const amt = Number(manualPayAmount);
  if (!amt || amt <= 0) {
@@ -68,12 +77,13 @@ export function renderAdminClients(ctx) {
  return;
  }
  const signedAmt = isCollection ? amt : -amt;
+ let savedTarget = null;
 
  setClients(prev =>
  prev.map(c => {
  if (c.id !== selectedClient.id) return c;
  const nextBal = c.walletBalance + signedAmt;
- return {
+ const updated = {
  ...c,
  walletBalance: nextBal,
  ledger: [
@@ -89,8 +99,11 @@ export function renderAdminClients(ctx) {
  ...(c.ledger || [])
  ]
  };
+ savedTarget = updated;
+ return updated;
  })
  );
+ if (savedTarget) persistUpdatedClient(savedTarget);
  setManualPayAmount('');
  setManualPayNote('');
  showToast('تم تسجيل الحركة المالية وتحديث رصيد وكشف حساب العميل فوراً ✓', 'success');
@@ -686,11 +699,12 @@ export function renderAdminClients(ctx) {
  'تثبيت رصيد العميل',
  `هل أنت متأكد من تثبيت رصيد "${selectedClient.name}" عند ${exactVal} ج.م؟ (الرصيد الحالي: ${selectedClient.walletBalance} ج.م — الفرق هيتسجل كحركة تسوية)`,
  () => {
+ let savedTarget = null;
  setClients(prev =>
  prev.map(c => {
  if (c.id !== selectedClient.id) return c;
  const diff = exactVal - c.walletBalance;
- return {
+ const updated = {
  ...c,
  walletBalance: exactVal,
  ledger: [
@@ -706,8 +720,11 @@ export function renderAdminClients(ctx) {
  ...(c.ledger || [])
  ]
  };
+ savedTarget = updated;
+ return updated;
  })
  );
+ if (savedTarget) persistUpdatedClient(savedTarget);
  setManualPayAmount('');
  setManualPayNote('');
  showToast(`تم تثبيت رصيد العميل عند ${exactVal} ج.م ✓`, 'success');
@@ -726,10 +743,11 @@ export function renderAdminClients(ctx) {
  'تصفير محفظة العميل',
  `هل أنت متأكد من تصفير رصيد ومديونية "${selectedClient.name}" ليصبح 0 ج.م؟`,
  () => {
+ let savedTarget = null;
  setClients(prev =>
  prev.map(c => {
  if (c.id !== selectedClient.id) return c;
- return {
+ const updated = {
  ...c,
  walletBalance: 0,
  ledger: [
@@ -745,8 +763,11 @@ export function renderAdminClients(ctx) {
  ...(c.ledger || [])
  ]
  };
+ savedTarget = updated;
+ return updated;
  })
  );
+ if (savedTarget) persistUpdatedClient(savedTarget);
  showToast('تم تصفير رصيد العميل إلى 0 ج.م ✓', 'info');
  },
  'نعم، تصفير الرصيد'
@@ -783,6 +804,7 @@ export function renderAdminClients(ctx) {
  'حذف حركة مالية وعكس تأثيرها',
  `هل تريد حذف الحركة "${entry.desc}" (${entry.amount} ج.م) وعكس قيمتها من الرصيد؟`,
  () => {
+ let savedTarget = null;
  setClients(prev =>
  prev.map(c => {
  if (c.id !== selectedClient.id) return c;
@@ -795,13 +817,16 @@ export function renderAdminClients(ctx) {
  runBal -= Number(l.amount || 0);
  return upd;
  });
- return {
+ const updated = {
  ...c,
  walletBalance: nextBal,
  ledger: fixedLedger
  };
+ savedTarget = updated;
+ return updated;
  })
  );
+ if (savedTarget) persistUpdatedClient(savedTarget);
  showToast('تم حذف الحركة المالية وتحديث الرصيد.', 'info');
  }
  );
@@ -1076,6 +1101,7 @@ export function renderAdminReturnsAndComplaints(ctx) {
  message: `هتمسح طلب المرتجع ${ret.id} نهائياً من السجل. المسح مابيرجّعش أي تسوية اتعملت قبل كده على المخزن أو الحساب.`,
  confirmText: 'امسح الطلب',
  onConfirm: () => {
+ if (ctx.markLocalDelete) ctx.markLocalDelete('returnsList', ret.id);
  setReturnsList(prev => prev.filter(r => r.id !== ret.id));
  sbDelete('returns_list', ret.id);
  setConfirmDialog(null);
@@ -1215,8 +1241,8 @@ export function renderAdminReturnsAndComplaints(ctx) {
  if (tck.status === 'مغلق') {
  setConfirmDialog({
  title: 'الشكوى دي مقفولة',
- msg: 'إرسال الرد هيعيد فتح الشكوى ويرجعها لحالة «تم الرد». تكمل؟',
- confirmLabel: 'أيوه، ابعت وافتحها',
+ message: 'إرسال الرد هيعيد فتح الشكوى ويرجعها لحالة «تم الرد». تكمل؟',
+ confirmText: 'أيوه، ابعت وافتحها',
  onConfirm: () => {
  doSendComplaintReply();
  setConfirmDialog(null);
@@ -1250,6 +1276,7 @@ export function renderAdminReturnsAndComplaints(ctx) {
  message: `هتمسح الرسالة ${tck.id} من ${tck.clientName} نهائياً مع كل الردود.`,
  confirmText: 'امسح الشكوى',
  onConfirm: () => {
+ if (ctx.markLocalDelete) ctx.markLocalDelete('complaints', tck.id);
  setComplaints(prev => prev.filter(c => c.id !== tck.id));
  sbDelete('complaints', tck.id);
  setConfirmDialog(null);

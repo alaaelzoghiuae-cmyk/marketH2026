@@ -75,14 +75,34 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        manualChunks(rawId) {
+          const id = rawId.replace(/\\/g, '/');
           if (id.includes('node_modules')) {
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('@radix-ui')) return 'vendor-radix';
             if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) return 'vendor-react';
+            if (id.includes('html2canvas') || id.includes('jspdf') || id.includes('dompurify')) return 'vendor-pdf';
             return 'vendor-libs';
           }
-          // Strictly isolate Admin Dashboard & Admin-only editors into separate chunks
+          // Keep shared runtime/config/data/widgets in core so Rollup NEVER hoists shared UI helpers into chunk-admin or chunk-karambo!
+          if (
+            id.includes('/src/data/karamboConfig') ||
+            id.includes('/src/data/constants') ||
+            id.includes('/src/orCatalogData') ||
+            id.includes('/src/context/') ||
+            id.includes('/src/i18n') ||
+            id.includes('/src/components/widgets') ||
+            id.includes('/src/components/QuickServices') ||
+            id.includes('/src/components/AdsShowcase') ||
+            id.includes('/src/components/AppleAds') ||
+            id.includes('/src/components/AppleStore') ||
+            id.includes('/src/components/ui/') ||
+            id.includes('/src/components/ChunkErrorBoundary') ||
+            (id.includes('/src/lib/') && !id.includes('kromboPlatform'))
+          ) {
+            return 'chunk-core';
+          }
+          // Strictly isolate Admin Dashboard & Admin-only editors into separate lazy chunks
           if (
             id.includes('/src/sections/Admin') ||
             id.includes('/src/sections/KaramboAdmin') ||
@@ -97,10 +117,20 @@ export default defineConfig({
           ) {
             return 'chunk-admin';
           }
-          if (id.includes('/src/sections/Karambo') || id.includes('/src/components/Karambo') || id.includes('/src/components/Gsmarena')) {
+          if (
+            (id.includes('/src/sections/Karambo') && !id.includes('KaramboStrip')) ||
+            id.includes('/src/sections/lazy/LazyKarambo') ||
+            id.includes('/src/components/Karambo') ||
+            id.includes('/src/components/Gsmarena') ||
+            id.includes('/src/services/karamboLiveClient') ||
+            id.includes('/src/services/gsmarenaClient') ||
+            id.includes('/src/data/guidePhonesSeed') ||
+            id.includes('/src/data/storeReviewsSeed') ||
+            id.includes('/src/lib/kromboPlatform')
+          ) {
             return 'chunk-karambo';
           }
-          if (id.includes('/src/sections/Marketplace')) {
+          if (id.includes('/src/sections/Marketplace') || id.includes('/src/data/marketplaceTerms')) {
             return 'chunk-marketplace';
           }
           if (id.includes('/src/sections/Checkout')) {

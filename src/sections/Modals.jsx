@@ -197,7 +197,7 @@ export function renderFloatingSpinTrigger(ctx) {
       <button
         type="button"
         onClick={() => setSpinModalOpen(true)}
-        className="fixed bottom-6 right-5 z-40 px-5 py-3 rounded-full bg-gradient-to-r from-[#1D1D1F] via-[#0077ED] to-[#0071E3] text-white font-black text-xs shadow-2xl border border-[#2997FF]/60 flex items-center gap-2 hover:scale-105 transition"
+        className="fixed bottom-20 md:bottom-6 right-4 sm:right-5 z-40 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#1D1D1F] via-[#0077ED] to-[#0071E3] text-white font-semibold text-xs shadow-xl border border-[#2997FF]/50 flex items-center gap-2 hover:scale-105 transition"
         title="عجلة الحظ وهدايا الزوار الجدد"
       >
         <span>🎁</span>

@@ -1,4 +1,4 @@
-import { applyCors } from './_lib/cors.js';
+import { applyCors, createRateLimiter } from './_lib/cors.js';
 /**
  * ELZOGHBI MARKET — Korombo Live Market Intelligence API (/api/karambo-live) v25
  *
@@ -882,9 +882,14 @@ export function parseKanbkamHtml(html, minPrice = 2200) {
   return items;
 }
 
+const checkKaramboRateLimit = createRateLimiter(60, 60_000);
+
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!checkKaramboRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'عدد كبير من الطلبات، يرجى المحاولة بعد لحظات.' });
+  }
 
   const action = String(req.query?.action || req.body?.action || '').trim().toLowerCase();
 
