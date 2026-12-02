@@ -1362,7 +1362,7 @@ export function renderHomeView(ctx) {
         })()}
 
         {/* 2B. ORGANIZED BRANDS BAR UNDER CATEGORY ICONS (Full Dashboard Control: Order & Visibility) */}
-        {siteSettings.showLegacyHomeStrips === true && siteSettings.showHomeBrandsBar !== false && siteSettings.showHomeModels !== false && (() => {
+        {siteSettings.showHomeBrandsBar !== false && siteSettings.showHomeModels !== false && (() => {
           const configuredBrands = Array.isArray(siteSettings.homeFeaturedBrands) && siteSettings.homeFeaturedBrands.length > 0
             ? siteSettings.homeFeaturedBrands.filter(b => publicBrands.includes(b))
             : publicBrands;
