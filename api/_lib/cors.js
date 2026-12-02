@@ -18,7 +18,11 @@ function isAllowedVercelHost(host) {
   if (envHost && host === envHost) return true;
   const envBranchHost = String(process.env.VERCEL_BRANCH_URL || '').trim().toLowerCase();
   if (envBranchHost && host === envBranchHost) return true;
-  return host.includes('marketh2026') || host.includes('elzoghbi');
+  // No substring matching: a look-alike host such as
+  // "attacker-marketh2026.vercel.app" (a different Vercel project) must not
+  // be trusted. Only this deployment's own env-provided hosts qualify;
+  // extra preview origins can be allowlisted via ALLOWED_ORIGINS.
+  return false;
 }
 
 export function isTrustedOriginString(origin) {

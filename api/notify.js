@@ -47,6 +47,7 @@ export default async function handler(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+        signal: AbortSignal.timeout(5000),
       }).then((r) => Boolean(r.ok)).catch(() => false)
     );
   }
@@ -64,6 +65,7 @@ export default async function handler(req, res) {
           tags: eventType === 'order' ? ['shopping_cart', 'moneybag'] : ['bell'],
           click: link || undefined,
         }),
+        signal: AbortSignal.timeout(5000),
       }).then((r) => Boolean(r.ok)).catch(() => false)
     );
   }

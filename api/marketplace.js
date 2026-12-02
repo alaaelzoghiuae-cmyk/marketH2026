@@ -30,7 +30,17 @@ function allow(key, max, windowMs) {
   const b = (hits.get(key) || []).filter((t) => now - t < windowMs);
   if (b.length >= max) return false;
   b.push(now); hits.set(key, b);
-  if (hits.size > 8000) hits.clear();
+  if (hits.size > 8000) {
+    // Evict only the oldest entries — clearing the whole map would reset
+    // the rate limiter for every visitor at once.
+    const excess = hits.size - 8000;
+    let removed = 0;
+    for (const k of hits.keys()) {
+      if (removed >= excess) break;
+      hits.delete(k);
+      removed++;
+    }
+  }
   return true;
 }
 const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim() || 'unknown';
@@ -269,7 +279,7 @@ export default async function handler(req, res) {
           updates.deleted_at = nowIso; updates.status = 'hidden'; updates.reject_reason = reason; histAction = 'admin_delete';
         } else if (op === 'edit' && patch) {
           if (patch.title !== undefined) updates.title = String(patch.title).trim().slice(0, 140);
-          if (patch.price !== undefined && Number(patch.price) > 0) updates.price = Number(patch.price);
+          if (patch.price !== undefined && Number.isFinite(Number(patch.price)) && Number(patch.price) > 0) updates.price = Number(patch.price);
           if (patch.city !== undefined) updates.city = String(patch.city).trim().slice(0, 80);
           if (patch.area !== undefined) updates.area = String(patch.area).trim().slice(0, 120);
           if (patch.description !== undefined) updates.description = String(patch.description).slice(0, 2000);
