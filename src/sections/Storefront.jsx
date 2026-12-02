@@ -26,7 +26,7 @@ export function renderVvipBrandEmblem(ctx, size = 'md', forceLightText = false) 
             {hCfg.logoMode === 'custom_image' && hCfg.customLogoUrl ? (
               <img src={hCfg.customLogoUrl} alt={titleTxt} className="w-full h-full object-contain rounded-lg" />
             ) : hCfg.logoMode === 'emblem_webp' ? (
-              <img src="/elzoghbi-emblem.webp" onError={e => { e.currentTarget.src = ELZOGHBI_LOGO; }} alt={titleTxt} className="w-full h-full object-cover rounded-lg" />
+              <img src="/elzoghbi-emblem.webp" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = ELZOGHBI_LOGO; }} alt={titleTxt} className="w-full h-full object-cover rounded-lg" />
             ) : (
               <svg viewBox="0 0 120 120" className={`${isLg ? 'w-9 h-9' : 'w-8 h-8'}`} fill="none">
                 <defs>
@@ -89,7 +89,7 @@ export function renderClientAvatar(ctx, clientObj, sizeClass = 'w-10 h-10 text-s
           clientObj.avatarBg || 'from-blue-600 to-slate-700'
         } text-white font-extrabold flex items-center justify-center shadow-xs shrink-0`}
       >
-        {clientObj.avatar || clientObj.name.slice(0, 2)}
+        {clientObj.avatar || (clientObj.name || 'عميل').slice(0, 2)}
       </div>
     );
   
@@ -113,7 +113,7 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
       displayPrice: tierDisplayPrice
     };
     const imagesList = getPartImagesList(part);
-    const currentImgIdx = (cardImageIdx[part.id] || 0) % imagesList.length;
+    const currentImgIdx = (cardImageIdx[part.id] || 0) % Math.max(1, imagesList.length);
     const currentDisplayImg = imagesList[currentImgIdx] || part.image;
     const inCartQty = cart[part.id]?.qty || 0;
     const isOutOfStock = part.stock <= 0 || Boolean(part.soldOut);
@@ -2439,7 +2439,7 @@ export function renderSmartCrossSellBundles(ctx) {
                     src={sug.image || PART_IMAGES.screen}
                     alt={sug.name}
                     loading="lazy"
-                    onError={e => { e.currentTarget.src = PART_IMAGES.screen; }}
+                    onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = PART_IMAGES.screen; }}
                     className="w-12 h-12 rounded-xl object-contain bg-surface2 border border-line p-1 shrink-0"
                   />
                   <div className="min-w-0">
@@ -2507,7 +2507,7 @@ export function renderCashierImpulseShelf(ctx) {
                     src={imp.image || PART_IMAGES.screen}
                     alt={imp.name}
                     loading="lazy"
-                    onError={e => { e.currentTarget.src = PART_IMAGES.screen; }}
+                    onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = PART_IMAGES.screen; }}
                     className="w-10 h-10 rounded-lg object-contain bg-surface2 border border-line p-0.5 shrink-0"
                   />
                   <div className="min-w-0">
@@ -2594,7 +2594,7 @@ export function renderCartDrawer(ctx) {
                       src={item.part.image || PART_IMAGES.screen}
                       alt={stripOrPrefix(item.part.name)}
                       loading="lazy"
-                      onError={e => { e.currentTarget.src = PART_IMAGES.screen; }}
+                      onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = PART_IMAGES.screen; }}
                       className="w-12 h-12 rounded-2xl object-contain bg-white p-1 border border-black/5 shrink-0"
                     />
                     <div className="text-xs min-w-0 flex-1">

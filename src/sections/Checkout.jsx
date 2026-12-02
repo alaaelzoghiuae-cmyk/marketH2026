@@ -337,7 +337,7 @@ export function renderCheckoutView(ctx) {
                       }
                       const codeClean = promoCodeInput.trim().toUpperCase();
                       const foundPromo = promoCodes.find(
-                        p => p.code.toUpperCase() === codeClean && p.active
+                        p => String(p?.code || '').toUpperCase() === codeClean && p.active
                       );
                       if (!foundPromo) {
                         showToast('كود الخصم مش صالح أو غير مفعّل!', 'warning');

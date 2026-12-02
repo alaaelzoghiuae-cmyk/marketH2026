@@ -11,7 +11,7 @@ export function renderPrintModal(ctx) {
     const effectiveMode = isClientView ? 'invoice' : mode;
     const clientObj = clients.find(c => c.id === order.clientId);
     const itemsSubtotalBase = order.items.reduce((s, i) => s + i.qty * i.unitPriceBase, 0);
-    const totalBase = itemsSubtotalBase + order.deliveryFeeBase - order.discountBase;
+    const totalBase = itemsSubtotalBase + (Number(order.deliveryFeeBase) || 0) - (Number(order.discountBase) || 0);
     const totalPieces = order.items.reduce((s, i) => s + i.qty, 0);
 
     return (
@@ -180,7 +180,7 @@ export function renderPrintModal(ctx) {
                   )}
                   <div className="flex justify-between text-slate-700">
                     <span>رسوم الشحن والتوصيل:</span>
-                    <span className="font-bold">{order.deliveryFeeBase.toLocaleString()} ج.م</span>
+                    <span className="font-bold">{(Number(order.deliveryFeeBase) || 0).toLocaleString()} ج.م</span>
                   </div>
                   <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1.5 border-t border-slate-300">
                     <span>الصافي النهائي للفاتورة:</span>

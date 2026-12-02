@@ -4,7 +4,7 @@ import { PasswordInput } from '../components/widgets.jsx';
 
 export function renderClientOrdersView(ctx) {
   const { clientOrdersSearch, clientOrdersSort, clientOrdersStatusFilter, currentClient, expandedClientOrders, formatMoney, handleQuickReorder, handleUpdateOrderStatus, orders, renderClientSourcingSection, setClientOrdersSearch, setClientOrdersSort, setClientOrdersStatusFilter, setExpandedClientOrders, setPrintModalOrder, setReturnModalOrder } = ctx;
-    const rawMyOrders = orders.filter(o => o.clientId === currentClient?.id);
+    const rawMyOrders = orders.filter(o => Boolean(currentClient?.id) && o.clientId === currentClient.id);
     const steps = ['تم الاستلام', 'جاري التجهيز', 'جاهز للتسليم', 'في الطريق (دليفري)', 'تم التسليم'];
 
     const filteredMyOrders = rawMyOrders
@@ -358,7 +358,7 @@ export function renderClientLedgerView(ctx) {
             <h3 className="text-sm font-extrabold text-fg">
               كشف الحساب التفصيلي وحركات المحفظة
             </h3>
-            <span className="text-xs text-muted">{currentClient.ledger.length} حركات مالية</span>
+            <span className="text-xs text-muted">{(currentClient.ledger || []).length} حركات مالية</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
@@ -372,7 +372,7 @@ export function renderClientLedgerView(ctx) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {currentClient.ledger.map(entry => (
+                {(currentClient.ledger || []).map(entry => (
                   <tr key={entry.id} className="hover:bg-surface2">
                     <td className="p-3 font-mono text-muted">{entry.date}</td>
                     <td className="p-3 font-mono font-bold text-fg">{entry.ref}</td>
@@ -402,9 +402,9 @@ export function renderClientLedgerView(ctx) {
 
 export function renderClientReturnsView(ctx) {
   const { currentClient, formatMoney, orders, returnsList, setReturnModalOrder } = ctx;
-    const myReturns = returnsList.filter(r => r.clientId === currentClient?.id);
+    const myReturns = returnsList.filter(r => Boolean(currentClient?.id) && r.clientId === currentClient.id);
     const deliveredOrders = orders.filter(
-      o => o.clientId === currentClient?.id && o.status === 'تم التسليم'
+      o => Boolean(currentClient?.id) && o.clientId === currentClient.id && o.status === 'تم التسليم'
     );
 
     return (
@@ -502,7 +502,7 @@ export function renderClientReturnsView(ctx) {
 
 export function renderClientComplaintsView(ctx) {
   const { clientFollowupText, complaints, currentClient, markLocalUpsert, newComplaintMsg, newComplaintSubject, newComplaintType, sbUpsert, setClientFollowupText, setComplaints, setNewComplaintMsg, setNewComplaintSubject, setNewComplaintType, setNotifications, showToast, submittingCustomerActionRef } = ctx;
-    const myTickets = complaints.filter(c => c.clientId === currentClient?.id);
+    const myTickets = complaints.filter(c => Boolean(currentClient?.id) && c.clientId === currentClient.id);
 
     const handleSendComplaint = async (e) => {
       e.preventDefault();
@@ -995,7 +995,7 @@ export function renderClientAccountPortal(ctx) {
       { id: 'orders', label: 'طلباتي وفواتيري', icon: Package, badge: myOrdersCount },
       { id: 'ledger', label: 'المحفظة وكشف الحساب', icon: Wallet, badge: null },
       { id: 'returns', label: 'المرتجعات والضمان', icon: RotateCcw, badge: myReturnsCount },
-      { id: 'sourcing', label: 'اطلب منتجك', icon: Globe, badge: sourcingRequests.filter(r => r.clientId === currentClient?.id).length },
+      { id: 'sourcing', label: 'اطلب منتجك', icon: Globe, badge: sourcingRequests.filter(r => Boolean(currentClient?.id) && r.clientId === currentClient.id).length },
       { id: 'complaints', label: 'الشكاوى وطلبات الأصناف', icon: MessageSquare, badge: myTicketsCount }
     ];
 
