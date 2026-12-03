@@ -645,9 +645,7 @@ useEffect(() => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appPortal, adminAuthenticated]);
-const [adminCredentials, setAdminCredentials] = useState(() =>
-    loadPersisted('adminCredentials', { username: '', password: '' })
-  );
+const [adminCredentials, setAdminCredentials] = useState(() => loadAdminCredentials());
 const [adminSession, setAdminSession] = useState(() => loadPersisted('adminSession', null));
 const [teamUsers, setTeamUsers] = useState([]);
 const [teamLoading, setTeamLoading] = useState(false);
@@ -3282,7 +3280,7 @@ useEffect(() => {
       });
       safeLocalStorageSet('elzoghbi_v2_siteSettings', JSON.stringify(siteSettings));
       if (adminAuthenticated && (adminCredentials.username || '').trim()) {
-        safeLocalStorageSet('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
+        persistAdminCredentials(adminCredentials);
       }
       safeLocalStorageSet('elzoghbi_v2_currencies', JSON.stringify(currencies));
       safeLocalStorageSet('elzoghbi_v2_notifications', JSON.stringify(notifications));
@@ -3489,7 +3487,7 @@ useEffect(() => {
       if (adminAuthenticated) {
         window.localStorage.setItem('elzoghbi_v2_adminAuth', 'true');
         if ((adminCredentials.username || '').trim()) {
-          window.localStorage.setItem('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
+          persistAdminCredentials(adminCredentials);
         }
       }
       window.localStorage.setItem('elzoghbi_v2_cart_v4', JSON.stringify(cart));
