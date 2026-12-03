@@ -277,6 +277,7 @@ export function parseShopifyProductsJson(jsonObj, minPrice = 2200) {
       diff,
       pct,
       trend: diff < 0 ? 'down' : 'stable',
+      source: 'store',
       available: chosen.available,
       image,
       updatedAt: String(prod.updated_at || '').slice(0, 10)
@@ -876,6 +877,7 @@ export function parseKanbkamHtml(html, minPrice = 2200) {
       diff: isDown ? -(oldPrice - price) : 0,
       pct,
       trend: isDown ? 'down' : isUp ? 'up' : 'stable',
+      source: 'history',
       image: imgMatches.length ? imgMatches[imgMatches.length - 1][1] : ''
     });
   }
@@ -983,12 +985,27 @@ export default async function handler(req, res) {
         if (!seen.has(k)) { seen.add(k); merged.push(it); }
       }
 
-      merged.sort((a, b) => {
+      // The same phone is listed by several source stores (sometimes under a
+      // fantasy name at two wildly different prices). Keep ONE entry per
+      // normalized name — the cheapest offer, preferring tracked-history
+      // entries on ties.
+      const byName = new Map();
+      for (const it of merged) {
+        const k = String(it.name || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '').slice(0, 40);
+        if (!k) continue;
+        const prev = byName.get(k);
+        if (!prev || it.price < prev.price || (it.price === prev.price && it.source === 'history' && prev.source !== 'history')) {
+          byName.set(k, it);
+        }
+      }
+      const deduped = [...byName.values()];
+
+      deduped.sort((a, b) => {
         const score = (t) => t === 'down' ? 2 : t === 'up' ? 1 : 0;
         return (score(b.trend) - score(a.trend)) || (b.pct - a.pct) || (b.price - a.price);
       });
 
-      return res.status(200).json({ ok: true, total: merged.length, items: merged.slice(0, 150) });
+      return res.status(200).json({ ok: true, total: deduped.length, items: deduped.slice(0, 150) });
     }
 
     return res.status(400).json({ ok: false, error: 'العملية غير مدعومة.' });
