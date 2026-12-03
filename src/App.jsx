@@ -2822,10 +2822,21 @@ const sbUpdate = async (tableName, id, patchObj) => {
 const sbDelete = async (tableName, id) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !id) return false;
+    // Callers may pass a batch of ids (e.g. a model's template parts) —
+    // delete them one by one; the old code built a single eq. filter out of
+    // the array's toString, which could never match any row.
+    if (Array.isArray(id)) {
+      let allOk = true;
+      for (const one of id) {
+        if (!(await sbDelete(tableName, one))) allOk = false;
+      }
+      return allOk;
+    }
     await ensureAdminJwtFresh();
     const realTable = resolveActualTableName(tableName);
     invalidateSessionTableCache(realTable);
     const pkCol = realTable === 'brands' ? 'name' : 'id';
+    const isCatalogTable = realTable === 'spare_parts' || realTable === 'mobile_models' || realTable === 'brands';
     try {
       // Verify the delete REALLY happened. RLS can hide rows from a DELETE and
       // PostgREST still answers 204 with ZERO rows affected — the old code read
@@ -2837,14 +2848,33 @@ const sbDelete = async (tableName, id) => {
         headers: sbHeaders(sbKey, { Prefer: 'return=representation' })
       });
       if (!res.ok) return false;
+      let rows = null;
+      try { rows = await res.json(); } catch (e) { return false; }
+      if (Array.isArray(rows) && rows.length > 0) {
+        if (isCatalogTable) recordServerTombstone(id);
+        return true;
+      }
+      // Zero rows back is NOT always a failure: the row may simply not be on
+      // the server (created locally and deleted before its upsert landed,
+      // already deleted earlier, or raced its own in-flight upsert) — the old
+      // code reported all of those as "not deleted from the server", blamed
+      // the login session, and re-queued them forever (the false warning the
+      // owner hit on 2026-12-03 while in a valid email session). With a valid
+      // admin JWT the admin can read every table this helper deletes from, so
+      // an existence check settles it: row absent = delete goal achieved.
+      if (!getAdminJwt()) return false;
       try {
-        const rows = await res.json();
-        const deletedOk = Array.isArray(rows) && rows.length > 0;
-        if (deletedOk && (realTable === 'spare_parts' || realTable === 'mobile_models' || realTable === 'brands')) {
-          recordServerTombstone(id);
+        const chk = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}&select=${pkCol}`, {
+          headers: sbHeaders(sbKey)
+        });
+        if (!chk.ok) return false;
+        const found = await chk.json();
+        if (Array.isArray(found) && found.length === 0) {
+          if (isCatalogTable) recordServerTombstone(id);
+          return true;
         }
-        return deletedOk;
-      } catch (e) { return false; }
+      } catch (e) { /* fall through to failure */ }
+      return false;
     } catch (err) {}
     return false;
   };
@@ -2950,7 +2980,7 @@ const flushPendingDiffsToSupabase = async (showSuccessToast = false) => {
       if (anyFailed) {
         setCloudSyncStatus('local_ready');
         if (anyDeleteFailed) {
-          showToast('تنبيه: فيه عناصر محذوفة لم تُحذف من السيرفر فعلياً — غالباً لأن جلسة الداشبورد مش مسجلة بالبريد الإلكتروني. سجّل دخول بالبريد وحاول تاني.', 'error');
+          showToast('تنبيه: فيه عناصر محذوفة لسه موجودة على السيرفر فعلياً ومقدرناش نمسحها — هتتعاد المحاولة تلقائياً. لو المشكلة اتكررت، سجّل خروج وادخل بالإيميل من جديد.', 'error');
         } else if (showSuccessToast) {
           showToast('تعذر حفظ بعض التعديلات في السيرفر — هتتعاد المحاولة تلقائياً مع الاتصال.', 'error');
         }
@@ -8784,6 +8814,7 @@ const handleDeleteModel = (modelObj) => {
           showToast('تنبيه: لم يتم حذف الموديل من السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
           return;
         }
+        auditAdminAction({ actor: adminSession?.username || 'admin', action: 'delete_model', entityType: 'model', entityId: String(modelObj.id), severity: 'warning', details: { name: modelObj.name || '', brand: modelObj.brand || '', childParts: childCount } });
         showToast(`تم حذف موديل "${modelObj.name}" وجميع قطع الغيار التابعة له نهائياً.`, 'info');
       }
     );
