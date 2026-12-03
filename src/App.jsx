@@ -2238,7 +2238,7 @@ const TABLE_LIGHT_COLUMNS = {
   price_alerts: 'id,data,created_at,updated_at',
     spare_parts: 'id,sku,model_id,category,name,quality_grade,colors,image,stock,low_stock_threshold,max_order_qty,base_price,custom_group_prices,waitlist_count,sold_out,created_at',
     mobile_models: 'id,brand,name,aliases',
-    brands: 'name,sort_order',
+    brands: 'name,sort_order,image_url',
     pricing_groups: 'id,name,currency,modifier_type,modifier_value,delivery_fee_base,is_default,description',
     store_ads: 'id,badge,title,subtitle,theme,gradient,image,button_text,linked_part_id,layout,align,image_fit,overlay,show_badge,show_button,start_date,end_date,active,sort_order',
     showcase_bars: 'id,title,subtitle,badge_color,part_ids,active,sort_order',
