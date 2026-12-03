@@ -12,12 +12,21 @@ import { applyCors, isSameOrAllowedOrigin, createRateLimiter } from './_lib/cors
 const checkLimit = createRateLimiter(20, 60_000);
 
 export default async function handler(req, res) {
-  applyCors(req, res, 'POST, OPTIONS', 'Content-Type');
+  applyCors(req, res, 'POST, OPTIONS', 'Content-Type, X-Notify-Key, Authorization');
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
   if (!isSameOrAllowedOrigin(req)) return res.status(403).json({ ok: false, error: 'forbidden origin' });
   if (!checkLimit(req)) return res.status(429).json({ ok: false, error: 'rate limited' });
+
+  // Server-side authorization: if NOTIFY_API_KEY is configured in Vercel env, require matching X-Notify-Key
+  const requiredKey = String(process.env.NOTIFY_API_KEY || '').trim();
+  if (requiredKey) {
+    const providedKey = String(req.headers['x-notify-key'] || '').trim();
+    if (!providedKey || providedKey !== requiredKey) {
+      return res.status(401).json({ ok: false, error: 'unauthorized_notify_key' });
+    }
+  }
 
   let payload = req.body;
   if (typeof payload === 'string') {
@@ -47,6 +56,7 @@ export default async function handler(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+        signal: AbortSignal.timeout(5000),
       }).then((r) => Boolean(r.ok)).catch(() => false)
     );
   }
@@ -64,6 +74,7 @@ export default async function handler(req, res) {
           tags: eventType === 'order' ? ['shopping_cart', 'moneybag'] : ['bell'],
           click: link || undefined,
         }),
+        signal: AbortSignal.timeout(5000),
       }).then((r) => Boolean(r.ok)).catch(() => false)
     );
   }

@@ -73,33 +73,69 @@ export default function AdminLostPhones({ ctx }) {
   const auditLog = async (action, entity, entityId, detail) => {
     try { await api('lost_phone_audit', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ actor: ctx?.adminCredentials?.username || 'admin', action, entity, entity_id: String(entityId), detail }) }); } catch {}
   };
+  const [busyRowId, setBusyRowId] = useState(null);
+  const assertUpdated = (rows) => {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('RLS_REJECTED_OR_NOT_FOUND');
+    }
+    return rows[0];
+  };
   const patchReport = async (rep, patch, actionLabel) => {
+    if (busyRowId === rep.id) return;
+    setBusyRowId(rep.id);
     try {
-      await api(`lost_phone_reports?id=eq.${rep.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }) });
+      const updated = assertUpdated(await api(`lost_phone_reports?id=eq.${rep.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }) }));
+      setReports(prev => prev.map(r => (r.id === rep.id ? { ...r, ...updated } : r)));
       await auditLog('report_' + Object.keys(patch).join('_'), 'report', rep.id, `${rep.report_code}: ${actionLabel}`);
-      showToast('تم: ' + actionLabel); load();
-    } catch { showToast('فشل التحديث — اتأكد من صلاحيات الأدمن'); }
+      showToast('✓ تم الحفظ وتأكيده في قاعدة البيانات: ' + actionLabel, 'success');
+    } catch { showToast('فشل حفظ التحديث في قاعدة البيانات — تأكد من تسجيل دخول الأدمن وصلاحيات RLS.', 'error'); }
+    finally { setBusyRowId(null); }
   };
   const patchClaim = async (cl, status) => {
+    if (busyRowId === cl.id) return;
+    setBusyRowId(cl.id);
     try {
-      await api(`lost_phone_claims?id=eq.${cl.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status, updated_at: new Date().toISOString() }) });
+      const updated = assertUpdated(await api(`lost_phone_claims?id=eq.${cl.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, updated_at: new Date().toISOString() }) }));
+      setClaims(prev => prev.map(c => (c.id === cl.id ? { ...c, ...updated } : c)));
       await auditLog('claim_status_' + status, 'claim', cl.id, cl.report?.report_code || '');
-      showToast('تم تحديث حالة الطلب'); load();
-    } catch { showToast('فشل التحديث'); }
+      showToast('✓ تم تحديث حالة الطلب وتأكيدها.', 'success');
+    } catch { showToast('فشل التحديث في قاعدة البيانات — تأكد من صلاحيات الأدمن.', 'error'); }
+    finally { setBusyRowId(null); }
   };
   const patchContact = async (ct, status) => {
+    if (busyRowId === ct.id) return;
+    setBusyRowId(ct.id);
     try {
-      await api(`lost_phone_contact_requests?id=eq.${ct.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status }) });
+      const updated = assertUpdated(await api(`lost_phone_contact_requests?id=eq.${ct.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status }) }));
+      setContacts(prev => prev.map(c => (c.id === ct.id ? { ...c, ...updated } : c)));
       await auditLog('contact_' + status, 'contact_request', ct.id, ct.report?.report_code || '');
-      showToast('تم تحديث طلب التواصل'); load();
-    } catch { showToast('فشل التحديث'); }
+      showToast('✓ تم تحديث طلب التواصل وتأكيده.', 'success');
+    } catch { showToast('فشل التحديث في قاعدة البيانات.', 'error'); }
+    finally { setBusyRowId(null); }
   };
   const patchShop = async (sh, patch) => {
+    if (busyRowId === sh.id) return;
+    setBusyRowId(sh.id);
     try {
-      await api(`lost_phone_shops?id=eq.${sh.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }) });
-      await auditLog('shop_update', 'shop', sh.id, sh.shop_name);
-      showToast('تم تحديث المحل'); load();
-    } catch { showToast('فشل التحديث'); }
+      let updated = null;
+      // Prefer authoritative SECURITY DEFINER RPC first, fallback to verified PATCH return=representation
+      if (patch && patch.status) {
+        try {
+          const rpcRes = await api('rpc/admin_update_lost_phone_shop_status', {
+            method: 'POST',
+            body: JSON.stringify({ p_shop_id: sh.id, p_status: patch.status, p_notes: patch.notes ?? null })
+          });
+          if (rpcRes && rpcRes.ok && rpcRes.row) updated = rpcRes.row;
+        } catch {}
+      }
+      if (!updated) {
+        updated = assertUpdated(await api(`lost_phone_shops?id=eq.${sh.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }) }));
+      }
+      setShops(prev => prev.map(s => (s.id === sh.id ? { ...s, ...updated } : s)));
+      await auditLog('shop_update_' + (patch.status || 'edit'), 'shop', sh.id, sh.shop_name);
+      showToast(`✓ تم حفظ حالة المحل "${sh.shop_name}" نهائياً في قاعدة البيانات.`, 'success');
+    } catch { showToast('فشل حفظ تحديث المحل في قاعدة البيانات — تأكد من تسجيل الدخول كأدمن وتنفيذ ترحيل SQL 27.', 'error'); }
+    finally { setBusyRowId(null); }
   };
 
   const stats = {

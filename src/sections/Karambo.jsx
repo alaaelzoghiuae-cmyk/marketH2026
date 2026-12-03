@@ -1,3 +1,4 @@
+import KromboUnifiedBar from '../components/KromboUnifiedBar.jsx';
 import React from 'react';
 import {
   Search, Scale, Sparkles, Wallet, TrendingDown, TrendingUp, Calculator, Globe,
@@ -233,6 +234,12 @@ function PhoneCard(ctx, phone, opts = {}) {
   };
   return (
     <div key={phone.id} className="bg-surface border border-line rounded-3xl overflow-hidden flex flex-col hover:border-[#0071E3] transition group">
+      <KromboUnifiedBar
+        activeService={typeof activeService !== 'undefined' ? activeService : (ctx?.karamboService || 'guide')}
+        onSelectService={(sid) => { if (typeof setActiveService === 'function') setActiveService(sid); else if (ctx?.setKaramboService) ctx.setKaramboService(sid); }}
+        showToast={ctx?.showToast}
+      />
+
       <button type="button" onClick={() => go('phone', { phoneId: phone.id })} className="relative bg-white dark:bg-[#1D1D1F] aspect-[4/3] flex items-center justify-center overflow-hidden">
         {phone.images && phone.images[0] ? <img src={phone.images[0]} alt={phone.name} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300" /> : <Smartphone className="w-12 h-12 text-muted" />}
         <span className="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-[#0071E3] text-white text-[10px] font-black">{phone.brand}</span>
@@ -633,7 +640,7 @@ export function renderKaramboPage(ctx) {
           <div key={e.id} className="rounded-xl border border-line bg-surface p-3.5 space-y-1">
             <div className="text-sm font-black text-fg">{e.name}</div>
             <div className="text-[11px] font-bold text-muted">{[e.governorate, ...((e.phones || []).slice(0, 2))].filter(Boolean).join(' • ')}</div>
-            {e.socialUrl && <a href={e.socialUrl} target="_blank" rel="noopener noreferrer" className="block text-[11px] font-black text-[#0066CC] break-all">{e.socialUrl}</a>}
+            {e.socialUrl && /^https?:\/\//i.test(e.socialUrl) && <a href={e.socialUrl} target="_blank" rel="noopener noreferrer" className="block text-[11px] font-black text-[#0066CC] break-all">{e.socialUrl}</a>}
             <button type="button" onClick={() => go('reviews')} className="text-[11px] font-black text-amber-600">شوف تقييمات وتجارب الناس معاه ←</button>
           </div>
         )}
@@ -763,7 +770,7 @@ export function renderKaramboPage(ctx) {
               {cfg.guideCfg.allowImportCta !== false && (
                 <button type="button" onClick={() => { ctx.openSourcing && ctx.openSourcing(); setTimeout(() => { ctx.setSrcForm && ctx.setSrcForm(p => ({ ...p, name: phone.name, desc: `طلب استيراد جهاز: ${phone.name} — سعر السوق الاسترشادي حاليًا ${formatMoney(phone.price)}` })); }, 60); }} className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-black transition"><PhoneCall className="w-4 h-4" /> اطلبه استيراد</button>
               )}
-              <button type="button" onClick={() => { toggleCompare(phone.id); go('compare'); }} className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-black transition"><Scale className="w-4 h-4" /> قارن الآن</button>
+              <button type="button" onClick={() => { const cur = ui.compare || []; if (cur.includes(phone.id) || cur.length < maxCompare) { toggleCompare(phone.id); go('compare'); } else { toggleCompare(phone.id); } }} className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-black transition"><Scale className="w-4 h-4" /> قارن الآن</button>
               <button type="button" onClick={() => go('installment', { instPhoneId: phone.id, instPrice: String(phone.price || '') })} className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-surface2 border border-line hover:border-slate-500 text-fg text-xs font-black transition"><Calculator className="w-3.5 h-3.5 text-slate-600" /> احسب قسطه</button>
               <button type="button" onClick={() => go('gulf', { gulfPhoneId: phone.id })} className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-surface2 border border-line hover:border-slate-500 text-fg text-xs font-black transition"><Globe className="w-3.5 h-3.5 text-slate-500" /> احسبه من الخليج</button>
               <button type="button" onClick={sharePhoneWhatsApp} className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600/15 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 text-xs font-black transition"><Share2 className="w-3.5 h-3.5" /> مشاركة واتساب</button>
@@ -802,7 +809,7 @@ export function renderKaramboPage(ctx) {
                 <div key={gi}>
                   <div className="text-xs font-black text-[#0066CC] dark:text-[#2997FF] mb-1.5">{grp.group}</div>
                   <div className="rounded-xl overflow-hidden border border-line">
-                    {grp.rows.map((r, ri) => (
+                    {(grp.rows || []).map((r, ri) => (
                       <div key={ri} className={`flex justify-between gap-3 px-3 py-1.5 text-xs font-bold ${ri % 2 ? 'bg-surface2/60' : ''}`}><span className="text-muted shrink-0">{r[0]}</span><span className="text-fg text-end">{r[1]}</span></div>
                     ))}
                   </div>

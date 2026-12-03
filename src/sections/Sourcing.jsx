@@ -568,7 +568,19 @@ export function renderAdminSourcing(ctx) {
                           title: 'مسح الطلب',
                           message: `هتمسح الطلب ${req.id} مع المحادثة نهائياً.`,
                           confirmText: 'امسح',
-                          onConfirm: () => { setSourcingRequests(prev => prev.filter(r => r.id !== req.id)); sbDelete('sourcing_requests', req.id); setConfirmDialog(null); }
+                          onConfirm: async () => {
+                            const prevReq = req;
+                            setConfirmDialog(null);
+                            setSourcingRequests(prev => prev.filter(r => r.id !== req.id));
+                            const ok = await sbDelete('sourcing_requests', req.id);
+                            if (!ok) {
+                              setSourcingRequests(prev => [prevReq, ...prev]);
+                              if (ctx.showToast) ctx.showToast('فشل مسح طلب التوفير من قاعدة البيانات — تم التراجع.', 'error');
+                              return;
+                            }
+                            if (ctx.markLocalDelete) ctx.markLocalDelete('sourcingRequests', req.id);
+                            if (ctx.showToast) ctx.showToast('✓ تم مسح طلب التوفير نهائياً.', 'success');
+                          }
                         })
                       }
                       className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/30"

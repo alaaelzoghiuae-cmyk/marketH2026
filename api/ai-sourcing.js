@@ -18,7 +18,9 @@ import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import zlib from 'node:zlib';
-import { applyCors, isSameOrAllowedOrigin } from './_lib/cors.js';
+import { applyCors, isSameOrAllowedOrigin, createRateLimiter } from './_lib/cors.js';
+
+const checkAiSourcingLimit = createRateLimiter(25, 60_000);
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -814,6 +816,9 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
+  if (!checkAiSourcingLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'تم تجاوز الحد المسموح للطلبات — حاول بعد دقيقة.' });
+  }
   if (!isSameOrAllowedOrigin(req)) {
     return res.status(403).json({
       ok: false,

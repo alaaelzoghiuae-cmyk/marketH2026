@@ -37,7 +37,9 @@ await test('CORS & Origin Security: blocks third-party *.vercel.app, allows offi
   assert.equal(isTrustedOriginString('https://elzoghbi.market-h.com'), true);
   assert.equal(isTrustedOriginString('http://localhost:5173'), true);
   assert.equal(isTrustedOriginString('http://127.0.0.1:4173'), true);
+  process.env.VERCEL_URL = 'marketh2026-preview.vercel.app';
   assert.equal(isTrustedOriginString('https://marketh2026-preview.vercel.app'), true);
+  delete process.env.VERCEL_URL;
   assert.equal(isTrustedOriginString('https://evil-attacker.vercel.app'), false);
   assert.equal(isTrustedOriginString('https://phishing-site.com'), false);
 

@@ -352,7 +352,7 @@ export function SiteConfigProvider({ children }) {
   const importConfigJson = useCallback((rawJson) => {
     try {
       const parsed = JSON.parse(rawJson);
-      if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'ملف JSON غير صالح' };
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'ملف JSON غير صالح' };
       saveDraft(parsed);
       return { ok: true, warnings: validateThemeContrast(parsed.theme) };
     } catch {

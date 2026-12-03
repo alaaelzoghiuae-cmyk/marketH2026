@@ -13,6 +13,7 @@
 //   Admin (JWT or verified Owner/RBAC): admin_list · admin_history · admin_review · admin_handle_report (POST)
 // =============================================================================
 import crypto from 'node:crypto';
+import { applyCors, isSameOrAllowedOrigin } from './_lib/cors.js';
 import {
   validateListingPayload, inspectImage, decodeDataUrl, buildWhatsAppUrl, REPORT_REASONS
 } from './_lib/marketplaceValidate.js';
@@ -30,7 +31,17 @@ function allow(key, max, windowMs) {
   const b = (hits.get(key) || []).filter((t) => now - t < windowMs);
   if (b.length >= max) return false;
   b.push(now); hits.set(key, b);
-  if (hits.size > 8000) hits.clear();
+  if (hits.size > 8000) {
+    // Evict only the oldest entries — clearing the whole map would reset
+    // the rate limiter for every visitor at once.
+    const excess = hits.size - 8000;
+    let removed = 0;
+    for (const k of hits.keys()) {
+      if (removed >= excess) break;
+      hits.delete(k);
+      removed++;
+    }
+  }
   return true;
 }
 const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim() || 'unknown';
@@ -162,6 +173,9 @@ const removeImage = (path) => path && fetch(`${SB_URL}/storage/v1/object/marketp
 const MINE_COLS = 'id,public_id,title,brand,model,storage,condition,battery_health,screen_condition,body_condition,has_repairs,defects,description,price,city,area,contact_phone,show_contact,image_url,status,hidden_by,is_featured,reject_reason,published_at,expires_at,sold_at,created_at,updated_at';
 
 export default async function handler(req, res) {
+  applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Seller-Token');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(200).end();
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const send = (code, obj) => res.status(code).json(obj);
@@ -269,7 +283,7 @@ export default async function handler(req, res) {
           updates.deleted_at = nowIso; updates.status = 'hidden'; updates.reject_reason = reason; histAction = 'admin_delete';
         } else if (op === 'edit' && patch) {
           if (patch.title !== undefined) updates.title = String(patch.title).trim().slice(0, 140);
-          if (patch.price !== undefined && Number(patch.price) > 0) updates.price = Number(patch.price);
+          if (patch.price !== undefined && Number.isFinite(Number(patch.price)) && Number(patch.price) > 0) updates.price = Number(patch.price);
           if (patch.city !== undefined) updates.city = String(patch.city).trim().slice(0, 80);
           if (patch.area !== undefined) updates.area = String(patch.area).trim().slice(0, 120);
           if (patch.description !== undefined) updates.description = String(patch.description).slice(0, 2000);

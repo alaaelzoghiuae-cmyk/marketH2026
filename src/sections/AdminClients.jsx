@@ -62,13 +62,20 @@ export function renderAdminClients(ctx) {
  return `${c.name} ${c.owner} ${c.phone} ${c.email || ''} ${c.address || ''}`.toLowerCase().includes(q);
  });
 
- const persistUpdatedClient = (updatedObj) => {
-   if (!updatedObj) return;
+ const persistUpdatedClient = async (updatedObj, prevObj = null) => {
+   if (!updatedObj) return false;
    if (ctx.markLocalUpsert) ctx.markLocalUpsert('clients', updatedObj);
-   sbUpsert('clients', updatedObj).then(ok => {
-     if (!ok) showToast('تنبيه: لم يُحفظ التعديل في السيرفر — تأكد من الدخول بحساب Supabase Auth للإدارة.', 'warning');
-   });
+   const ok = await sbUpsert('clients', updatedObj);
    invalidateSessionTableCache('clients');
+   if (!ok) {
+     if (prevObj) {
+       setClients(prev => prev.map(c => (c.id === prevObj.id ? prevObj : c)));
+       if (ctx.markLocalUpsert) ctx.markLocalUpsert('clients', prevObj);
+     }
+     showToast('فشل حفظ تعديل العميل في قاعدة البيانات — تأكد من الدخول بحساب Supabase Auth للإدارة.', 'error');
+     return false;
+   }
+   return true;
  };
 
  const handleRecordManualPayment = (isCollection = true) => {
@@ -219,11 +226,23 @@ export function renderAdminClients(ctx) {
  <button
  type="button"
  onClick={async () => {
- const rejectedReq = { ...rr, status: 'rejected' };
- setAccountRequests(prev => prev.map(r => (r.id === rr.id ? rejectedReq : r)));
- if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
- await sbUpsert('account_requests', rejectedReq);
- }}
+  if (ctx.rejectAccountRequest) {
+    await ctx.rejectAccountRequest(rr, 'تم رفض طلب تغيير كلمة المرور');
+    return;
+  }
+  const prevRow = rr;
+  const rejectedReq = { ...rr, status: 'rejected', updatedAt: new Date().toISOString() };
+  setAccountRequests(prev => prev.map(r => (r.id === rr.id ? rejectedReq : r)));
+  if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
+  const ok = await sbUpsert('account_requests', rejectedReq);
+  invalidateSessionTableCache('account_requests');
+  if (!ok) {
+    setAccountRequests(prev => prev.map(r => (r.id === rr.id ? prevRow : r)));
+    showToast('فشل حفظ رفض الطلب في السيرفر — تأكد من تسجيل الدخول كأدمن.', 'error');
+  } else {
+    showToast('✓ تم رفض الطلب وحفظه نهائياً.', 'success');
+  }
+}}
  className="py-2 px-2.5 rounded-xl bg-rose-500/15 text-rose-500 font-bold"
  title="رفض الطلب"
  >
@@ -344,15 +363,24 @@ export function renderAdminClients(ctx) {
  askConfirmDelete(
  'رفض طلب فتح حساب',
  `هل أنت متأكد من رفض طلب فتح الحساب الخاص بـ "${req.shopName || req.name}"؟`,
- () => {
- const rejectedReq = { ...req, status: 'rejected' };
- setAccountRequests(prev => prev.map(r => (r.id === req.id ? rejectedReq : r)));
- if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
- sbUpsert('account_requests', rejectedReq).then(ok => {
- if (!ok) showToast('تنبيه: لم يتم حفظ رفض الطلب في السيرفر — تأكد من الدخول بالبريد الإلكتروني.', 'warning');
- });
- showToast(`تم رفض طلب الحساب الخاص بـ "${req.shopName || req.name}".`, 'info');
- },
+ async () => {
+  if (ctx.rejectAccountRequest) {
+    await ctx.rejectAccountRequest(req, 'تم الرفض من لوحة الإدارة');
+    return;
+  }
+  const prevRow = req;
+  const rejectedReq = { ...req, status: 'rejected', updatedAt: new Date().toISOString() };
+  setAccountRequests(prev => prev.map(r => (r.id === req.id ? rejectedReq : r)));
+  if (ctx.markLocalUpsert) ctx.markLocalUpsert('accountRequests', rejectedReq);
+  const ok = await sbUpsert('account_requests', rejectedReq);
+  invalidateSessionTableCache('account_requests');
+  if (!ok) {
+    setAccountRequests(prev => prev.map(r => (r.id === req.id ? prevRow : r)));
+    showToast('فشل حفظ رفض الطلب في السيرفر — لم يتم تعديل الحالة، تأكد من صلاحيات الأدمن.', 'error');
+    return;
+  }
+  showToast(`✓ تم رفض طلب الحساب الخاص بـ "${req.shopName || req.name}" وحفظه نهائياً.`, 'success');
+},
  'نعم، رفض الطلب'
  );
  }}
@@ -1147,12 +1175,20 @@ export function renderAdminReturnsAndComplaints(ctx) {
  <div className="flex flex-wrap gap-2 pt-2 border-t border-line text-xs font-extrabold">
  <button
  type="button"
- onClick={() => {
+ onClick={async () => {
+ const prevRet = ret;
  const updatedRet = { ...ret, closed: !ret.closed };
  setReturnsList(prev => prev.map(r => (r.id === ret.id ? updatedRet : r)));
  if (ctx.markLocalUpsert) ctx.markLocalUpsert('returnsList', updatedRet);
- sbUpsert('returns_list', updatedRet);
+ const ok = await sbUpsert('returns_list', updatedRet);
+ invalidateSessionTableCache('returns_list');
+ if (!ok) {
+   setReturnsList(prev => prev.map(r => (r.id === prevRet.id ? prevRet : r)));
+   showToast('فشل حفظ حالة طلب المرتجع في قاعدة البيانات — تم التراجع.', 'error');
+   return;
+ }
  setOpenAdminCards(prev => ({ ...prev, [ret.id]: false }));
+ showToast('✓ تم تحديث حالة طلب المرتجع وحفظها نهائياً.', 'success');
  }}
  className="px-3.5 py-2 rounded-xl bg-surface2 hover:bg-surface2 text-fg"
  >
@@ -1165,12 +1201,19 @@ export function renderAdminReturnsAndComplaints(ctx) {
  title: 'مسح طلب المرتجع',
  message: `هتمسح طلب المرتجع ${ret.id} نهائياً من السجل. المسح مابيرجّعش أي تسوية اتعملت قبل كده على المخزن أو الحساب.`,
  confirmText: 'امسح الطلب',
- onConfirm: () => {
- if (ctx.markLocalDelete) ctx.markLocalDelete('returnsList', ret.id);
- setReturnsList(prev => prev.filter(r => r.id !== ret.id));
- sbDelete('returns_list', ret.id);
+ onConfirm: async () => {
+ const prevRet = ret;
  setConfirmDialog(null);
- showToast('طلب المرتجع اتمسح.', 'success');
+ setReturnsList(prev => prev.filter(r => r.id !== ret.id));
+ const ok = await sbDelete('returns_list', ret.id);
+ invalidateSessionTableCache('returns_list');
+ if (!ok) {
+   setReturnsList(prev => [prevRet, ...prev]);
+   showToast('فشل مسح طلب المرتجع من السيرفر — تم التراجع. تأكد من صلاحيات الأدمن.', 'error');
+   return;
+ }
+ if (ctx.markLocalDelete) ctx.markLocalDelete('returnsList', ret.id);
+ showToast('✓ تم مسح طلب المرتجع نهائياً من قاعدة البيانات.', 'success');
  }
  })
  }
@@ -1325,12 +1368,20 @@ export function renderAdminReturnsAndComplaints(ctx) {
  <div className="flex flex-wrap gap-2 pt-2 border-t border-line text-xs font-extrabold">
  <button
  type="button"
- onClick={() => {
+ onClick={async () => {
+ const prevTck = tck;
  const updatedTck = { ...tck, status: tck.status === 'مغلق' ? 'مفتوح' : 'مغلق' };
  setComplaints(prev => prev.map(c => (c.id === tck.id ? updatedTck : c)));
  if (ctx.markLocalUpsert) ctx.markLocalUpsert('complaints', updatedTck);
- sbUpsert('complaints', updatedTck);
+ const ok = await sbUpsert('complaints', updatedTck);
+ invalidateSessionTableCache('complaints');
+ if (!ok) {
+   setComplaints(prev => prev.map(c => (c.id === prevTck.id ? prevTck : c)));
+   showToast('فشل تحديث حالة الشكوى في السيرفر — تم التراجع.', 'error');
+   return;
+ }
  setOpenAdminCards(prev => ({ ...prev, [tck.id]: false }));
+ showToast('✓ تم حفظ حالة الشكوى نهائياً.', 'success');
  }}
  className="px-3.5 py-2 rounded-xl bg-surface2 hover:bg-surface2 text-fg"
  >
@@ -1343,12 +1394,19 @@ export function renderAdminReturnsAndComplaints(ctx) {
  title: 'مسح الشكوى',
  message: `هتمسح الرسالة ${tck.id} من ${tck.clientName} نهائياً مع كل الردود.`,
  confirmText: 'امسح الشكوى',
- onConfirm: () => {
- if (ctx.markLocalDelete) ctx.markLocalDelete('complaints', tck.id);
- setComplaints(prev => prev.filter(c => c.id !== tck.id));
- sbDelete('complaints', tck.id);
+ onConfirm: async () => {
+ const prevTck = tck;
  setConfirmDialog(null);
- showToast('الشكوى اتمسحت.', 'success');
+ setComplaints(prev => prev.filter(c => c.id !== tck.id));
+ const ok = await sbDelete('complaints', tck.id);
+ invalidateSessionTableCache('complaints');
+ if (!ok) {
+   setComplaints(prev => [prevTck, ...prev]);
+   showToast('فشل مسح الشكوى من السيرفر — تم التراجع. تأكد من صلاحيات الأدمن.', 'error');
+   return;
+ }
+ if (ctx.markLocalDelete) ctx.markLocalDelete('complaints', tck.id);
+ showToast('✓ تم مسح الشكوى نهائياً من قاعدة البيانات.', 'success');
  }
  })
  }

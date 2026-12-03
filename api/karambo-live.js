@@ -922,7 +922,7 @@ export default async function handler(req, res) {
       const names = String(req.query?.names || req.body?.names || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 30);
       const region = ['eg', 'ae', 'sa'].includes(String(req.query?.region)) ? String(req.query.region) : 'eg';
       const results = await mapLimit(names, 4, (n) => fetchPriceMulti(n, region));
-      const prices = {};
+      const prices = Object.create(null);
       names.forEach((n, i) => {
         const r = results[i];
         prices[n] = r && r.found
@@ -993,6 +993,7 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ ok: false, error: 'العملية غير مدعومة.' });
   } catch (err) {
-    return res.status(200).json({ ok: false, error: err?.message || 'حدث خطأ أثناء جلب بيانات السوق.' });
+    console.error('[karambo-live] handler error:', err?.message || err);
+    return res.status(500).json({ ok: false, error: 'حدث خطأ أثناء جلب بيانات السوق.' });
   }
 }
