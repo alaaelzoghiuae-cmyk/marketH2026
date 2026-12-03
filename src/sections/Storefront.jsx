@@ -418,7 +418,7 @@ export function renderSocialIconsGroup(ctx) {
 let _karamboNavMemo = { cfg: undefined, setter: null, items: [] };
 
 export function renderClientHeader(ctx) {
-  const { categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
+  const { brandImages, categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
     const hCfg = getHeaderConfig(siteSettings);
     const clientTarget = currentClient ? currentClient.id : 'guest';
     const myNotifs = notifications.filter(n => n.target === clientTarget);
@@ -942,7 +942,7 @@ export function renderClientHeader(ctx) {
             resolveModel={resolvePartModelObj}
             getTopCategories={getTopCategories}
             categoryEmoji={categoryEmoji}
-            getBrandImg={(b) => (siteSettings.brandImages && siteSettings.brandImages[b]) || OR_BRAND_IMAGES[b] || ''}
+            getBrandImg={(b) => (siteSettings.brandImages && siteSettings.brandImages[b]) || (brandImages && brandImages[b]) || OR_BRAND_IMAGES[b] || ''}
             active={{ tab: clientTab, brand: selectedBrand, category: selectedCategory, filter: storeStockFilter }}
             actions={(() => {
               const go = ({ brand = 'ALL', modelId = 'ALL', category = 'ALL', filter = 'ALL' }) => {
@@ -1151,7 +1151,7 @@ export function renderRecentlyViewedStrip(ctx) {
 }
 
 export function renderHomeView(ctx) {
-  const { categoryEmoji, getTopCategories, calculatePartPrice, cartSummary, currentGroup, fetchSparePartsSliceOnDemand, handleNewsletterSubscribe, heroAdIndex, i18nActive, isInitialCloudBooting, models, newsletterEmail, openSourcing, parts, pendingScrollToProductsRef, publicBrands, publicPartCountByBrandMap, publicParts, renderKaramboStrip, renderProductCard, renderRecentlyViewedStrip, renderStickyCartBar, resolvePartModelObj, setClientTab, setDetailImageIdx, setHeroAdIndex, setNewsletterEmail, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedDetailItem, setSelectedModelId, setStorePage, setStoreStockFilter, showcaseBars, siteSettings, storeAds, swipeProps, swipeSuppressRef, uiTheme } = ctx;
+  const { brandImages, categoryEmoji, getTopCategories, calculatePartPrice, cartSummary, currentGroup, fetchSparePartsSliceOnDemand, handleNewsletterSubscribe, heroAdIndex, i18nActive, isInitialCloudBooting, models, newsletterEmail, openSourcing, parts, pendingScrollToProductsRef, publicBrands, publicPartCountByBrandMap, publicParts, renderKaramboStrip, renderProductCard, renderRecentlyViewedStrip, renderStickyCartBar, resolvePartModelObj, setClientTab, setDetailImageIdx, setHeroAdIndex, setNewsletterEmail, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedDetailItem, setSelectedModelId, setStorePage, setStoreStockFilter, showcaseBars, siteSettings, storeAds, swipeProps, swipeSuppressRef, uiTheme } = ctx;
     const activeAds = storeAds.filter(a => a.active && adInSchedule(a));
     const heroAssignedAds = activeAds.filter(a => !a.placement || a.placement === 'hero' || a.placement === 'both');
     const promoSplitAds = activeAds.filter(a => a.placement === 'promo_split' || a.placement === 'both');
@@ -1395,7 +1395,7 @@ export function renderHomeView(ctx) {
               <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
                 {configuredBrands.map(br => {
                   const cleanBrLabel = String(br).replace(/^OR\s*-\s*/i, '').trim();
-                  const brImg = (siteSettings.brandImages && siteSettings.brandImages[br]) || OR_BRAND_IMAGES[br] || '';
+                  const brImg = (siteSettings.brandImages && siteSettings.brandImages[br]) || (brandImages && brandImages[br]) || OR_BRAND_IMAGES[br] || '';
                   const brCnt = publicPartCountByBrandMap.get(br) || 0;
                   return (
                     <button
@@ -1475,7 +1475,7 @@ export function renderHomeView(ctx) {
             getTopCategories={getTopCategories}
             categoryEmoji={categoryEmoji}
             brands={publicBrands}
-            getBrandImg={(b) => (siteSettings.brandImages && siteSettings.brandImages[b]) || OR_BRAND_IMAGES[b] || ''}
+            getBrandImg={(b) => (siteSettings.brandImages && siteSettings.brandImages[b]) || (brandImages && brandImages[b]) || OR_BRAND_IMAGES[b] || ''}
             renderProductCard={renderProductCard}
             actions={(() => {
               const go = ({ brand = 'ALL', category = 'ALL', filter = 'ALL' }) => {
