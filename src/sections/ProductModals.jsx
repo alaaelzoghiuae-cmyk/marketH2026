@@ -223,7 +223,8 @@ export function renderProductOrAdDetailModal(ctx) {
   const { calculatePartPrice, cart, cartSummary, currencies, currentGroup, detailImageIdx, getPartImagesList, getPartQualityTiers, handleShareProduct, handleWaitlistRequest, models, parts, selectedColors, selectedDetailItem, selectedQualityTiers, setCart, setCartDrawerOpen, setCartQtyDirect, setDetailImageIdx, setLightbox, setSelectedColors, setSelectedDetailItem, setSheetDrag, setSheetDragging, setSheetExpanded, sharePartViaWhatsApp, sheetDrag, sheetDragging, sheetExpanded, sheetStartYRef, showToast, siteSettings, swipeProps, swipeSuppressRef, updateCartQty } = ctx;
     if (!selectedDetailItem) return null;
     const { type, part, ad } = selectedDetailItem;
-    const targetPart = part || parts[0];
+    const targetPart = part;
+    if (!targetPart) return null;
     const baseModalPriceInfo = calculatePartPrice(targetPart, currentGroup);
     const modalQualityTiers = getPartQualityTiers(targetPart, baseModalPriceInfo.baseEgpPrice);
     const activeModalTierId = selectedQualityTiers[targetPart.id] || cart[targetPart.id]?.qualityTier || 'original';

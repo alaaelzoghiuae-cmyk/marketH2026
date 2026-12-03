@@ -1204,7 +1204,7 @@ export function renderHomeView(ctx) {
     const currentSlideIdx = heroAdIndex % heroSlides.length;
     const currentSlide = heroSlides[currentSlideIdx] || flagshipHeroSlide;
 
-    const handleOpenAdDetails = (targetAd) => {
+    const handleOpenAdDetails = async (targetAd) => {
       if (!targetAd || targetAd.isFlagship) {
         setClientTab('search');
         return;
@@ -1221,30 +1221,25 @@ export function renderHomeView(ctx) {
           return;
         }
       }
-      const linkedPart = rawLink ? parts.find(p => String(p.id) === rawLink) : null;
-      if (!rawLink && !targetAd.image) {
+      // The ad carries NO price: the sheet must show the ad's real linked
+      // product. If it is not in the loaded catalog waves yet, fetch it by id.
+      // NEVER fabricate a substitute product/price (the old fallback priced
+      // the sheet at parts[0].basePrice — an unrelated product's price).
+      if (!rawLink) {
         setClientTab('search');
         return;
       }
-      const fallbackAdPart = linkedPart || {
-        id: `ad_promo_${targetAd.id}`,
-        sku: 'PROMO',
-        name: targetAd.title || 'عرض خاص من ELZOGHBI',
-        category: targetAd.badge || 'عروض وإعلانات المتجر',
-        qualityGrade: 'عرض حصري',
-        description: targetAd.subtitle || targetAd.title || '',
-        warrantyText: 'ضمان شامل وأفضل سعر في السوق',
-        image: targetAd.image || PART_IMAGES.screen,
-        image_url: targetAd.image || PART_IMAGES.screen,
-        images: [targetAd.image || PART_IMAGES.screen],
-        basePrice: parts[0]?.basePrice || 450,
-        stock: 10,
-        lowStockThreshold: 2,
-        colors: ['قياسي'],
-        compatibleModels: ['جميع الخيارات المتاحة']
-      };
+      let linkedPart = parts.find(p => String(p.id) === rawLink) || null;
+      if (!linkedPart && ctx.fetchPartByIdOnDemand) {
+        linkedPart = await ctx.fetchPartByIdOnDemand(rawLink);
+      }
+      if (!linkedPart) {
+        if (ctx.showToast) ctx.showToast('هذا العرض غير متاح للطلب المباشر حالياً', 'warning');
+        setClientTab('search');
+        return;
+      }
       setDetailImageIdx(0);
-      setSelectedDetailItem({ type: 'ad', ad: targetAd, part: fallbackAdPart });
+      setSelectedDetailItem({ type: 'ad', ad: targetAd, part: linkedPart });
     };
 
     const bestSellerParts = publicParts.slice(0, 4);
