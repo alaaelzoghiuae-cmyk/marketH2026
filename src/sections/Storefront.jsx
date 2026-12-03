@@ -1578,9 +1578,17 @@ export function renderHomeView(ctx) {
           } else if (bar.sourceType === 'discounts') {
             barParts = publicParts.filter(p => calculatePartPrice(p, currentGroup).hasDiscount).slice(0, barLimit);
           } else {
+            // A manually curated bar is an explicit admin choice: resolve its
+            // products from ALL loaded parts, not from publicParts. publicParts
+            // hides anything whose MODEL brand is hidden (e.g. a phone case
+            // whose model is an iPhone, or a charger whose model is a Galaxy)
+            // — which made every curated bar vanish even after its products
+            // were fetched on demand. Only the admin's explicit per-part
+            // hide and a missing price keep a curated product out.
+            const hiddenIds = new Set((siteSettings.hiddenPartIds || []).map(x => String(x)));
             barParts = rawIds
-              .map(pid => publicParts.find(p => String(p.id) === String(pid)))
-              .filter(Boolean)
+              .map(pid => parts.find(p => String(p.id) === String(pid)))
+              .filter(p => p && Number(p.basePrice) > 0 && !hiddenIds.has(String(p.id)))
               .slice(0, barLimit);
           }
 
