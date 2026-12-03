@@ -10713,11 +10713,14 @@ const handlePrintInvoice = (order, effectiveMode) => {
       setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 60000);
     }, 900);
   };
-const loadScriptOnce = src =>
+const loadScriptOnce = (src, integrity) =>
     new Promise((resolve, reject) => {
       if (document.querySelector(`script[data-src="${src}"]`)) return resolve();
       const sc = document.createElement('script');
       sc.src = src;
+      // PDF audit fix (S4): Subresource Integrity for the pinned CDN builds —
+      // a swapped/tampered CDN file now fails to execute instead of running.
+      if (integrity) { sc.integrity = integrity; sc.crossOrigin = 'anonymous'; }
       sc.dataset.src = src;
       sc.onload = () => resolve();
       sc.onerror = () => reject(new Error('script load failed'));
@@ -10727,8 +10730,8 @@ const handleDownloadInvoicePdf = async (order, effectiveMode) => {
     showToast(`جاري تجهيز ملف PDF للفاتورة (${order.id})...`, 'info');
     let wrap = null;
     try {
-      if (!window.html2canvas) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-      if (!(window.jspdf && window.jspdf.jsPDF)) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      if (!window.html2canvas) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==');
+      if (!(window.jspdf && window.jspdf.jsPDF)) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==');
       const { css, body } = buildInvoiceHtml(order, effectiveMode, true);
       wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed;top:0;left:0;width:794px;background:#ffffff;z-index:-1;';
