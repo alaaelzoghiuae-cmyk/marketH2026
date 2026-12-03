@@ -15,20 +15,24 @@ const readSaved = () => {
   try { return JSON.parse(window.localStorage.getItem(LS_KROMBO_SAVED) || '[]'); } catch { return []; }
 };
 
-export default function KromboUnifiedBar({ activeService, onSelectService, lastUpdated, fallbackActive, sourceLabel, showToast }) {
+export default function KromboUnifiedBar({ activeService, onSelectService, lastUpdated, fallbackActive, sourceLabel, showToast, services }) {
+  // Only services the admin actually enabled may be searched or counted —
+  // disabled/internal services (compatibility, budget, lost phones…) must
+  // not leak into the bar's search index or its headline count.
+  const svcList = Array.isArray(services) && services.length ? services : KARAMBO_SERVICES;
   const [query, setQuery] = useState('');
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedList, setSavedList] = useState(readSaved);
 
   const activeMeta = useMemo(
-    () => KARAMBO_SERVICES.find(s => s.id === activeService) || KARAMBO_SERVICES[0],
+    () => svcList.find(s => s.id === activeService) || KARAMBO_SERVICES.find(s => s.id === activeService) || KARAMBO_SERVICES[0],
     [activeService]
   );
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return KARAMBO_SERVICES.filter(s => `${s.title} ${s.desc} ${s.id}`.toLowerCase().includes(q));
+    return svcList.filter(s => `${s.title} ${s.desc} ${s.id}`.toLowerCase().includes(q));
   }, [query]);
 
   const handleBookmarkCurrent = () => {
@@ -72,7 +76,7 @@ export default function KromboUnifiedBar({ activeService, onSelectService, lastU
                 type="text"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="تنقّل بين 14 خدمة..."
+                placeholder={`تنقّل بين ${svcList.length} خدمة...`}
                 className="bg-transparent outline-none text-xs font-bold text-fg w-32 sm:w-44"
               />
             </div>

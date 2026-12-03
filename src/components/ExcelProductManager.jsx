@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search, Check, RotateCcw, Eye, EyeOff, Plus, Layers, AlertTriangle, Save
 } from 'lucide-react';
@@ -16,8 +16,17 @@ export default function ExcelProductManager({
   onBulkUpdateParts,
   onToggleHideParts,
   onDuplicateParts,
+  onSearchServer,
   showToast
 }) {
+  // The grid only holds the catalog waves loaded so far; a text search must
+  // also ask the server, otherwise existing products look "not found".
+  useEffect(() => {
+    const q = String(query || '').trim();
+    if (q.length < 3 || typeof onSearchServer !== 'function') return undefined;
+    const timer = setTimeout(() => { onSearchServer(q); }, 600);
+    return () => clearTimeout(timer);
+  }, [query]);
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
   const [stockFilter, setStockFilter] = useState('ALL');

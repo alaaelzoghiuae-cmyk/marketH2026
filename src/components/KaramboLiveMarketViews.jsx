@@ -215,7 +215,8 @@ export function KaramboLiveAdvisorView({
                 <div className="mt-auto space-y-1.5 pt-1 border-t border-line/60">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-base font-black text-[#0066CC] dark:text-[#2997FF]">{formatMoney(it.price)}</span>
-                    {it.trend === 'down' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black"><TrendingDown className="w-3 h-3" /> نزل {it.pct ? `${it.pct}%` : ''}</span>}
+                    {it.trend === 'down' && it.source !== 'store' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black"><TrendingDown className="w-3 h-3" /> نزل {it.pct ? `${it.pct}%` : ''}</span>}
+                    {it.trend === 'down' && it.source === 'store' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#0071E3] text-white text-[9px] font-black">خصم متجر {it.pct ? `${it.pct}%` : ''}</span>}
                     {it.trend === 'up' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black"><TrendingUp className="w-3 h-3" /> طلع {it.pct ? `${it.pct}%` : ''}</span>}
                   </div>
                 </div>
@@ -290,7 +291,7 @@ export function KaramboLiveRadarView({
   }).filter(Boolean);
 
   const combined = [...radarItems, ...localMoves];
-  const drops = combined.filter(x => x.trend === 'down');
+  const drops = combined.filter(x => x.trend === 'down' && x.source !== 'store');
   const rises = combined.filter(x => x.trend === 'up');
   const visible = tab === 'down' ? drops : tab === 'up' ? rises : combined;
 
@@ -339,7 +340,8 @@ export function KaramboLiveRadarView({
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
               {visible.slice(0, 96).map(item => {
-                const isDown = item.trend === 'down';
+                const isStoreDeal = item.source === 'store' && item.trend === 'down';
+                const isDown = item.trend === 'down' && !isStoreDeal;
                 const isUp = item.trend === 'up';
                 return (
                   <div
@@ -347,9 +349,9 @@ export function KaramboLiveRadarView({
                     onClick={() => item.localPhoneId && onOpenPhone && onOpenPhone(item.localPhoneId)}
                     className={`relative aspect-square bg-surface border border-line rounded-xl p-2.5 flex flex-col transition ${item.localPhoneId ? 'cursor-pointer hover:border-slate-400' : ''}`}
                   >
-                    <span className={`absolute top-2 end-2 z-10 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black ${isDown ? 'bg-emerald-600 text-white' : isUp ? 'bg-rose-600 text-white' : 'bg-surface2 text-muted border border-line'}`}>
+                    <span className={`absolute top-2 end-2 z-10 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black ${isDown ? 'bg-emerald-600 text-white' : isUp ? 'bg-rose-600 text-white' : isStoreDeal ? 'bg-[#0071E3] text-white' : 'bg-surface2 text-muted border border-line'}`}>
                       {isDown ? <TrendingDown className="w-3 h-3" /> : isUp ? <TrendingUp className="w-3 h-3" /> : null}
-                      {isDown ? `-${item.pct > 0 ? item.pct + '%' : (item.diff ? formatMoney(Math.abs(item.diff)) : '')}` : isUp ? `+${item.pct > 0 ? item.pct + '%' : (item.diff ? formatMoney(Math.abs(item.diff)) : '')}` : 'مستقر'}
+                      {isDown ? `-${item.pct > 0 ? item.pct + '%' : (item.diff ? formatMoney(Math.abs(item.diff)) : '')}` : isUp ? `+${item.pct > 0 ? item.pct + '%' : (item.diff ? formatMoney(Math.abs(item.diff)) : '')}` : isStoreDeal ? `خصم متجر ${item.pct > 0 ? item.pct + '%' : ''}` : 'مستقر'}
                     </span>
                     <div className="flex-1 min-h-0 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden">
                       {item.image ? <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} className="max-h-full max-w-full object-contain p-1" /> : <Smartphone className="w-8 h-8 text-muted" />}

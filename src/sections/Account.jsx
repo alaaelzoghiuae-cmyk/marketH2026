@@ -165,7 +165,7 @@ export function renderClientOrdersView(ctx) {
                           <span className="text-blue-600">({totalPieces} قطع • {formatMoney(orderTotalBase)})</span>
                         </div>
                         <div className="text-muted">
-                          الحالة: <b className="text-fg">{order.status}</b> • السداد: {order.paymentMethod}
+                          الحالة: <b className="text-fg">{order.status === 'تم الاستلام' ? 'تم استلام الطلب' : order.status}</b> • السداد: {order.paymentMethod}
                         </div>
                       </div>
                     </div>

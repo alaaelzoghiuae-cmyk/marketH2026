@@ -491,6 +491,7 @@ export function renderKaramboPage(ctx) {
           activeService={page}
           onSelectService={(sid) => go(sid)}
           showToast={ctx?.showToast}
+          services={enabledServices}
         />
       </div>
 

@@ -1426,7 +1426,7 @@ export function renderAdminReturnsAndComplaints(ctx) {
 }
 
 export function renderAdminApproveRequestModal(ctx) {
- const { approvingRequestObj, clients, groups, markLocalUpsert, sbUpsert, setAccountRequests, setApprovingRequestObj, setClients, setSelectedAdminClientId, showToast } = ctx;
+ const { approvingRequestObj, clients, groups, markLocalUpsert, sbCallRpcJson, sbUpsert, setAccountRequests, setApprovingRequestObj, setClients, setSelectedAdminClientId, showToast } = ctx;
  if (!approvingRequestObj) return null;
  const { req } = approvingRequestObj;
 
@@ -1473,25 +1473,51 @@ export function renderAdminApproveRequestModal(ctx) {
  };
  const approvedReq = { ...req, status: 'approved' };
 
- const [cliOk, reqOk] = await Promise.all([
-   sbUpsert('clients', newClient),
-   sbUpsert('account_requests', approvedReq)
- ]);
- if (!cliOk || !reqOk) {
-   showToast('تعذر حفظ الحساب الجديد على السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني لحساب الإدارة (Supabase Auth) وحاول مرة أخرى.', 'error');
-   return;
+ // Server-confirmed approval (sql/28): a single atomic RPC creates the
+ // client (with its `data` copy), approves the request, and writes the
+ // audit event. Only when the RPC does not exist yet (null) do we fall
+ // back to the legacy direct upserts; a definitive server refusal
+ // (ok:false) is shown, never silently retried another way.
+ let rpcClient = null;
+ if (sbCallRpcJson) {
+   const res = await sbCallRpcJson('admin_approve_account_request', {
+     p_request_id: req.id,
+     p_group_id: approvingRequestObj.groupId || 'grp_default',
+     p_credit_limit: Number(approvingRequestObj.creditLimit) || 15000
+   });
+   if (res && res.ok && res.client) {
+     rpcClient = { ...newClient, ...res.client, password: newClient.password };
+   } else if (res && res.ok === false) {
+     const reasonMsg = res.reason === 'phone_exists' ? 'الرقم ده مسجّل أصلاً على حساب عميل تاني.'
+       : res.reason === 'already_approved' ? 'الطلب ده تمت الموافقة عليه قبل كده.'
+       : res.reason === 'forbidden' ? 'الجلسة دي مش جلسة إدارة صالحة — سجّل دخول بالإيميل وحاول تاني.'
+       : 'تعذر اعتماد الطلب على السيرفر.';
+     showToast(reasonMsg, 'error');
+     return;
+   }
+ }
+ if (!rpcClient) {
+   const [cliOk, reqOk] = await Promise.all([
+     sbUpsert('clients', newClient),
+     sbUpsert('account_requests', approvedReq)
+   ]);
+   if (!cliOk || !reqOk) {
+     showToast('تعذر حفظ الحساب الجديد على السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني لحساب الإدارة (Supabase Auth) وحاول مرة أخرى.', 'error');
+     return;
+   }
  }
 
+ const finalClient = rpcClient || newClient;
  if (markLocalUpsert) {
-   markLocalUpsert('clients', newClient);
+   markLocalUpsert('clients', finalClient);
    markLocalUpsert('accountRequests', approvedReq);
  }
- setClients(prev => [newClient, ...prev]);
+ setClients(prev => [finalClient, ...prev]);
  setAccountRequests(prev => prev.map(r => (r.id === req.id ? approvedReq : r)));
- setSelectedAdminClientId(newClientId);
+ setSelectedAdminClientId(finalClient.id);
  setApprovingRequestObj(null);
  showToast(
- `تمت الموافقة وإنشاء حساب "${newClient.name}" وحفظه في قاعدة البيانات بنجاح! ✓`,
+ `تمت الموافقة وإنشاء حساب "${finalClient.name}" وحفظه في قاعدة البيانات بنجاح! ✓`,
  'success'
  );
  };
@@ -1602,7 +1628,7 @@ export function renderAdminApproveRequestModal(ctx) {
 }
 
 export function renderAdminCreateClientModal(ctx) {
- const { adminCreateClientModalOpen, clients, directClientForm, groups, handleDirectClientAvatarUpload, markLocalUpsert, renderClientAvatar, sbUpsert, setAdminCreateClientModalOpen, setClients, setDirectClientForm, setSelectedAdminClientId, showToast } = ctx;
+ const { adminCreateClientModalOpen, clients, directClientForm, groups, handleDirectClientAvatarUpload, markLocalUpsert, renderClientAvatar, sbCallRpcJson, sbUpsert, setAdminCreateClientModalOpen, setClients, setDirectClientForm, setSelectedAdminClientId, showToast } = ctx;
  if (!adminCreateClientModalOpen) return null;
 
  const handleCreateDirectClient = async (e) => {
@@ -1647,7 +1673,18 @@ export function renderAdminCreateClientModal(ctx) {
  ]
  };
 
- const savedOk = await sbUpsert('clients', created);
+ let savedOk = false;
+ if (sbCallRpcJson) {
+   const res = await sbCallRpcJson('admin_upsert_client', { p_client: created });
+   if (res && res.ok) savedOk = true;
+   else if (res && res.ok === false) {
+     showToast(res.reason === 'phone_exists' ? 'الرقم ده مسجّل أصلاً على حساب عميل تاني.' : 'تعذر حفظ الحساب على السيرفر.', 'error');
+     return;
+   }
+ }
+ if (!savedOk) {
+   savedOk = await sbUpsert('clients', created);
+ }
  if (!savedOk) {
  showToast('تعذر حفظ الحساب الجديد على السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني للإدارة (Supabase Auth) وحاول مرة أخرى.', 'error');
  return;

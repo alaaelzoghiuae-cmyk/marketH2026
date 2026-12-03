@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Activity, ShieldCheck, Database, Search, Layers, Store, Bell, BarChart3,
   Users, Package, AlertTriangle, Download, Lock, Sliders, BellRing, Save,
@@ -52,6 +52,36 @@ export default function AdminEnterpriseSuite({ ctx }) {
   const [dbHealth, setDbHealth] = useState({ status: 'idle', latencyMs: null, summary: null, error: null });
   const [kromboHealth, setKromboHealth] = useState({});
   const [auditLogs, setAuditLogs] = useState(() => readAdminAuditLog());
+  // The audit tab reads the SERVER log (admin_audit_events) merged with the
+  // local one — an action must be visible no matter which browser/device
+  // performed it, and must never depend on one browser's localStorage.
+  const refreshAuditLogs = async () => {
+    const local = readAdminAuditLog();
+    let server = [];
+    try {
+      const cfg = ctx?.getSupabaseConfig ? ctx.getSupabaseConfig() : null;
+      if (cfg && cfg.isValid && ctx?.sbHeaders) {
+        const res = await fetch(`${cfg.sbUrl}/rest/v1/admin_audit_events?select=*&order=created_at.desc&limit=100`, { headers: ctx.sbHeaders(cfg.sbKey) });
+        if (res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows)) {
+            server = rows.map(r => ({
+              id: `srv_${r.id}`, actor: r.actor, action: r.action,
+              entityType: r.entity_type, entityId: r.entity_id || '',
+              severity: r.severity, details: r.details || {}, createdAt: r.created_at
+            }));
+          }
+        }
+      }
+    } catch {}
+    const keyOf = e => `${e.action}|${e.entityId}|${String(e.createdAt || '').slice(0, 16)}`;
+    const seen = new Set(server.map(keyOf));
+    const merged = [...server, ...local.filter(e => !seen.has(keyOf(e)))]
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      .slice(0, 300);
+    setAuditLogs(merged);
+  };
+  useEffect(() => { refreshAuditLogs(); }, []);
   const [auditSev, setAuditSev] = useState('all');
   const [globalQ, setGlobalQ] = useState('');
 
@@ -234,7 +264,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
           severity: 'warning',
           details: { count: nextParts.length, pct: bulkPct, stockDelta: bulkStockDelta }
         });
-        setAuditLogs(readAdminAuditLog());
+        refreshAuditLogs();
         setSelectedPartIds([]);
         setBulkPct(0);
         setBulkStockDelta(0);
@@ -266,7 +296,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     recordAdminAudit({ actor: ctx?.adminCredentials?.username || 'admin', action: 'export_backup', entityType: 'system', severity: 'info' });
-    setAuditLogs(readAdminAuditLog());
+    refreshAuditLogs();
     showToast('✓ تم تنزيل نسخة احتياطية نظيفة (خالية من كلمات المرور والمفاتيح)', 'success');
   };
 
