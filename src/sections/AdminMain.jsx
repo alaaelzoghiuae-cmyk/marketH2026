@@ -2379,11 +2379,12 @@ export function renderAdminOrders(ctx) {
       <div className="space-y-4">
         {filteredAdminOrders.map(order => {
           const totalRev =
-            order.items.reduce((s, i) => s + i.qty * i.unitPriceBase, 0) +
-            order.deliveryFeeBase -
-            order.discountBase;
-          const totalCost = order.items.reduce((s, i) => s + i.qty * i.costPriceBase, 0);
-          const orderProfit = totalRev - totalCost;
+            order.items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.unitPriceBase) || 0), 0) +
+            (Number(order.deliveryFeeBase) || 0) -
+            (Number(order.discountBase) || 0);
+          const hasAllCosts = order.items.every(i => i.costPriceBase !== undefined && i.costPriceBase !== null && i.costPriceBase !== '');
+          const totalCost = order.items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.costPriceBase) || 0), 0);
+          const orderProfit = hasAllCosts ? totalRev - totalCost : null;
           const totalPieces = order.items.reduce((s, i) => s + i.qty, 0);
 
           return (
@@ -2515,7 +2516,7 @@ export function renderAdminOrders(ctx) {
 
                 <div className="flex items-center gap-3">
                   <span className="px-2.5 py-1 rounded-lg bg-accent/15 text-accent-text font-extrabold border border-accent/30">
-                    صافي ربح الفاتورة: +{orderProfit.toLocaleString()} ج.م
+                    {orderProfit === null ? 'صافي الربح: تكلفة غير مسجلة لبعض الأصناف' : `صافي ربح الفاتورة: ${orderProfit.toLocaleString()} ج.م`}
                   </span>
                   <span className="text-sm font-extrabold text-fg">
                     الإجمالي: {totalRev.toLocaleString()} ج.م

@@ -567,7 +567,16 @@ export function renderWarrantyLookupModal(ctx) {
                       {(ord.items || []).map((it, idx) => {
                         const partObj = parts.find(p => String(p.id) === String(it.partId));
                         const wText = String(partObj?.warrantyText || '');
-                        const wDays = wText.includes('سنة') ? 365 : wText.includes('6 شهور') ? 180 : wText.includes('60') ? 60 : wText.includes('30') ? 30 : defaultWarrDays;
+                        const wDays = (() => {
+                          const t = String(wText || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+                          const numM = t.match(/(\d+(?:\.\d+)?)/);
+                          const num = numM ? parseFloat(numM[1]) : null;
+                          if (/سنة|سنوات|سنين|عام/.test(t)) return Math.round((num || 1) * 365) + (/ونصف|ونص/.test(t) ? 182 : 0);
+                          if (/شهر|شهور|أشهر/.test(t)) return Math.round((num || 0) * 30) || defaultWarrDays;
+                          if (num && /يوم/.test(t)) return Math.round(num);
+                          if (num && num >= 30 && num <= 120) return Math.round(num);
+                          return defaultWarrDays;
+                        })();
                         const remainingDays = Math.max(0, wDays - daysElapsed);
                         const isValidWarranty = remainingDays > 0;
                         const claimKey = `${ord.id}_${it.partId}`;

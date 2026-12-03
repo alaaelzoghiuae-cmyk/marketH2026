@@ -4702,7 +4702,7 @@ const triggerLiveSocialToastImmediate = (customOrderOrPart = null, forceInAdmin 
     }
 
     const firstItem = targetOrd?.items?.[0] || {};
-    const matchedPart = parts.find(p => String(p.id) === String(firstItem.partId)) || parts[0];
+    const matchedPart = parts.find(p => String(p.id) === String(firstItem.partId)) || null;
     if (targetOrd?.id && !forceInAdmin) {
       shownSocialOrderIdsRef.current.add(String(targetOrd.id));
     }
