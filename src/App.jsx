@@ -4308,6 +4308,22 @@ useEffect(() => {
       fetchSinglePartFullDetailsOnDemand(selectedDetailItem.part.id);
     }
   }, [selectedDetailItem?.part?.id]);
+const barFetchAttemptedRef = React.useRef(new Set());
+useEffect(() => {
+    if (!Array.isArray(showcaseBars) || showcaseBars.length === 0) return;
+    const DYNAMIC_BAR_SOURCES = ['category', 'brand', 'model', 'discounts'];
+    const loadedIds = new Set(parts.map(p => String(p.id)));
+    showcaseBars
+      .filter(b => b && b.active && !DYNAMIC_BAR_SOURCES.includes(b.sourceType))
+      .forEach(bar => {
+        (Array.isArray(bar.partIds) ? bar.partIds : []).forEach(pid => {
+          const key = String(pid || '').trim();
+          if (!key || loadedIds.has(key) || barFetchAttemptedRef.current.has(key)) return;
+          barFetchAttemptedRef.current.add(key);
+          Promise.resolve(fetchPartByIdOnDemand(key)).catch(() => {});
+        });
+      });
+  }, [showcaseBars, parts]);
 useEffect(() => {
     if (clientTab === 'search') {
       const timer = requestAnimationFrame(() => {
@@ -6654,15 +6670,19 @@ const isPartHidden = (part) => {
 const publicBrands = useMemo(
     () => brands.filter(b => {
       if (isBrandHidden(b)) return false;
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        if (!p || isPartHidden(p)) continue;
-        const bName = resolvePartModelObj(p)?.brand || p.brand;
-        if (bName === b) return true;
+      // A brand is public when it owns at least one visible MODEL. Models are
+      // loaded in full at boot, unlike parts (which arrive in waves) — deriving
+      // this from loaded parts made the brands strip collapse to whichever
+      // brands the newest wave happened to contain. Clicking a brand fetches
+      // its parts slice on demand, so listing it is always safe.
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i];
+        if (!m || isModelHidden(m)) continue;
+        if (m.brand === b) return true;
       }
       return false;
     }),
-    [brands, parts, modelByIdMap, hiddenBrandsSet, hiddenModelIdsSet, hiddenPartIdsSet, hiddenCategoriesSet, siteSettings.hideOutOfStockInStore, siteSettings.keepOutOfStockVisible]
+    [brands, models, hiddenBrandsSet, hiddenModelIdsSet]
   );
 const publicModels = useMemo(
     () => models.filter(m => !isModelHidden(m)),
