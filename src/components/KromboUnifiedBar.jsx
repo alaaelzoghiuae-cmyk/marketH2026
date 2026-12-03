@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Bookmark, Download, Clock, ShieldCheck, AlertTriangle, Sparkles, X } from 'lucide-react';
+import { Search, Bookmark, Clock, ShieldCheck, AlertTriangle, Sparkles, X } from 'lucide-react';
 import { KARAMBO_SERVICES } from '../data/karamboConfig.js';
 
 /**
@@ -44,24 +44,6 @@ export default function KromboUnifiedBar({ activeService, onSelectService, lastU
     showToast && showToast(`✓ تم حفظ خدمة "${activeMeta.title}" في مفضلة كرومبو`, 'success');
   };
 
-  const handleExportSummary = () => {
-    const payload = {
-      platform: 'ELZOGHBI Market — Krombo Services Suite',
-      service: activeMeta.title,
-      serviceId: activeMeta.id,
-      source: sourceLabel || 'مصادر كرومبو الموثّقة (GSMArena / السوق المصري)',
-      exportedAt: new Date().toISOString()
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `krombo-${activeMeta.id}-${Date.now()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast && showToast('✓ تم تصدير ملخص الخدمة بصيغة JSON', 'success');
-  };
-
   return (
     <div className="mb-4 rounded-2xl bg-surface border border-line p-3 sm:p-4 shadow-xs space-y-3" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -73,11 +55,11 @@ export default function KromboUnifiedBar({ activeService, onSelectService, lastU
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs sm:text-sm font-black text-fg">{activeMeta.title}</span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> {sourceLabel || 'بيانات موثّقة ومخزّنة مؤقتاً لتقليل الاستهلاك'}
+                <ShieldCheck className="w-3 h-3" /> {sourceLabel || 'أسعار ومواصفات محدّثة من السوق المصري'}
               </span>
             </div>
             <div className="text-[11px] text-muted flex items-center gap-2 mt-0.5">
-              <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> آخر تحديث: {lastUpdated || 'حي (مخزّن مؤقتاً 15 دقيقة)'}</span>
+              <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> آخر تحديث: {lastUpdated || 'محدّثة دورياً على مدار اليوم'}</span>
             </div>
           </div>
         </div>
@@ -115,9 +97,6 @@ export default function KromboUnifiedBar({ activeService, onSelectService, lastU
           </button>
           <button type="button" onClick={() => setSavedOpen(v => !v)} className="px-2.5 py-1.5 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-xs font-bold text-fg">
             المحفوظات ({savedList.length})
-          </button>
-          <button type="button" onClick={handleExportSummary} className="px-2.5 py-1.5 rounded-xl bg-surface2 hover:border-emerald-500 border border-line text-xs font-bold text-fg flex items-center gap-1">
-            <Download className="w-3.5 h-3.5 text-emerald-600" /> تصدير
           </button>
         </div>
       </div>
