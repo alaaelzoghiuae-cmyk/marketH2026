@@ -34,7 +34,21 @@ function localVercelApiPlugin() {
       req.query = Object.fromEntries(parsed.searchParams.entries());
       if (req.method === 'POST' || req.method === 'PUT') {
         const chunks = [];
-        for await (const ch of req) chunks.push(ch);
+        let size = 0;
+        let tooBig = false;
+        for await (const ch of req) {
+          size += ch.length;
+          // Audit fix: cap dev-server request bodies at 15MB (Vercel itself
+          // caps at 4.5MB; marketplace images are ~350KB after compression).
+          if (size > 15 * 1024 * 1024) { tooBig = true; break; }
+          chunks.push(ch);
+        }
+        if (tooBig) {
+          res.statusCode = 413;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, error: 'payload too large' }));
+          return;
+        }
         const raw = Buffer.concat(chunks).toString('utf8');
         try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
       } else {

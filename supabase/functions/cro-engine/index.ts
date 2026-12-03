@@ -6,14 +6,78 @@
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// ---------------------------------------------------------------------------
+// Security audit fix (2026-12-03): CORS was "*" — any website on the internet
+// could call this Edge Function (which runs with the SERVICE ROLE key) and
+// trigger coupon/reward logic for arbitrary users. Now we mirror the same
+// strict allowlist used by the Vercel APIs in api/_lib/cors.js.
+// ---------------------------------------------------------------------------
+const ALLOWED_ORIGINS = new Set([
+  "https://elzoghbi.market-h.com",
+  "https://www.elzoghbi.market-h.com",
+]);
+
+function trustedOrigin(req: Request): string | null {
+  const origin = (req.headers.get("origin") || "").replace(/\/+$/, "");
+  if (!origin) return null;
+  if (ALLOWED_ORIGINS.has(origin)) return origin;
+  const extra = (Deno.env.get("ALLOWED_ORIGINS") || "")
+    .split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
+  if (extra.includes(origin)) return origin;
+  try {
+    const u = new URL(origin);
+    const host = u.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") return origin;
+    const vercelUrl = (Deno.env.get("VERCEL_URL") || "").toLowerCase();
+    const vercelBranch = (Deno.env.get("VERCEL_BRANCH_URL") || "").toLowerCase();
+    if (u.protocol === "https:" && ((vercelUrl && host === vercelUrl) || (vercelBranch && host === vercelBranch))) {
+      return origin;
+    }
+  } catch { /* fallthrough */ }
+  return null;
+}
+
+function corsHeadersFor(req: Request): Record<string, string> {
+  const allowed = trustedOrigin(req) || "https://elzoghbi.market-h.com";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
+
+// Client-supplied prize arrays are sanitized before reaching the DB RPC.
+function sanitizePrizes(raw: unknown): unknown[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 24)
+    .filter((p) => p && typeof p === "object")
+    .map((p) => {
+      const o = p as Record<string, unknown>;
+      return {
+        label: String(o.label || "").slice(0, 80),
+        type: String(o.type || "discount").slice(0, 30),
+        value: Number(o.value) || 0,
+      };
+    });
+}
 
 serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ ok: false, error: "METHOD_NOT_ALLOWED" }), {
+      status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  // Reject cross-origin browser calls (same policy as the Vercel APIs)
+  if (req.headers.get("origin") && !trustedOrigin(req)) {
+    return new Response(JSON.stringify({ ok: false, error: "FORBIDDEN_ORIGIN" }), {
+      status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -43,9 +107,10 @@ serve(async (req: Request) => {
       await assertFlagEnabled("spin_to_win");
       const { userId, phoneOrEmail, prizes } = payload || {};
       const { data, error } = await supabase.rpc("rpc_spin_wheel", {
-        p_user_id: userId || "",
-        p_phone_or_email: phoneOrEmail || "",
-        p_prizes: prizes || [],
+        p_user_id: String(userId || "").slice(0, 120),
+        p_phone_or_email: String(phoneOrEmail || "").slice(0, 160),
+        // Security audit fix: never pass raw client JSON straight into the RPC
+        p_prizes: sanitizePrizes(prizes),
       });
       if (error) throw error;
       return new Response(JSON.stringify(data), {
