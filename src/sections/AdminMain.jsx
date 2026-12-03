@@ -1,3 +1,4 @@
+import AdminEnterpriseSuite from '../components/AdminEnterpriseSuite.jsx';
 import AdminLookPanel from '../components/AdminLookPanel.jsx';
 import { AdminThemeToggle } from '../components/AdminThemeGuard.jsx';
 import AdminMarketplace from './AdminMarketplace.jsx';
@@ -202,6 +203,13 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
+        id: 'enterprise_ops',
+        label: 'مركز العمليات الذكي v27',
+        icon: Activity,
+        badge: null,
+        desc: 'مراقبة Egress والأمان والتعديل الجماعي وسجل التدقيق (20 أداة)'
+      },
+      {
             id: 'bi_analytics',
             label: 'تحليلات الأعمال (BI)',
             desc: 'مبيعات فعلية، متوسط الطلب، أداء التصنيفات، وتوصيات AI',
@@ -1063,7 +1071,7 @@ export function renderAdminDashboard(ctx) {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setNotifications(prev => prev.map(n => (n.target === 'admin' ? { ...n, read: true } : n)))}
+                              onClick={() => { const ids = notifications.filter(n => n.target === 'admin' && !n.read).map(n => n.id); if (ctx.markNotificationsState) ctx.markNotificationsState(ids, 'read', 'admin'); else setNotifications(prev => prev.map(n => (n.target === 'admin' ? { ...n, read: true } : n))); }}
                               className="text-[11px] text-[#2997FF] hover:underline font-bold"
                             >
                               تحديد كمقروء
@@ -1096,7 +1104,7 @@ export function renderAdminDashboard(ctx) {
                             <div
                               key={n.id}
                               onClick={() => {
-                                setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, read: true } : x)));
+                                if (ctx.markNotificationsState) ctx.markNotificationsState([n.id], 'read', 'admin'); else setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, read: true } : x)));
                                 if (n.type === 'sourcing') {
                                   setAdminTab('sourcing');
                                   setAdminSourcingSubTab('requests');
@@ -1246,6 +1254,7 @@ export function renderAdminDashboard(ctx) {
               </div>
             )}
             {adminTab === 'overview' && renderAdminOverview()}
+              {adminTab === 'enterprise_ops' && <AdminEnterpriseSuite ctx={ctx} />}
             {adminTab === 'bi_analytics' && (
               <BusinessIntelligenceView
                 parts={parts}
@@ -2462,19 +2471,23 @@ export function renderAdminOrders(ctx) {
                       askConfirmDelete(
                         'حذف الطلب نهائياً من السيستم',
                         `هل أنت متأكد من حذف الطلب رقم #${order.id} للعميل "${order.clientName}" بشكل نهائي؟`,
-                        () => {
+                        async () => {
                           // Deleting a live order must first run the exact
                           // cancellation reversal (restore stock + refund
                           // wallet) so inventory and balances stay correct.
+                          const prevOrder = order;
                           if (order.status !== 'ملغي') {
                             handleUpdateOrderStatus(order.id, 'ملغي');
                           }
-                          if (ctx.markLocalDelete) ctx.markLocalDelete('orders', order.id);
                           setOrders(prev => prev.filter(o => o.id !== order.id));
-                          sbDelete('orders', order.id).then(ok => {
-                            if (!ok) showToast('تنبيه: لم يتم الحذف من السيرفر — تأكد من تسجيل الدخول بحساب Supabase Auth للإدارة.', 'warning');
-                          });
-                          showToast(`تم حذف الطلب #${order.id} نهائياً بنجاح.`, 'info');
+                          const ok = await sbDelete('orders', order.id);
+                          if (!ok) {
+                            setOrders(prev => [prevOrder, ...prev]);
+                            showToast('فشل حذف الطلب من قاعدة البيانات — تم التراجع. تأكد من تسجيل الدخول بحساب Supabase Auth للإدارة.', 'error');
+                            return;
+                          }
+                          if (ctx.markLocalDelete) ctx.markLocalDelete('orders', order.id);
+                          showToast(`✓ تم حذف الطلب #${order.id} نهائياً من قاعدة البيانات.`, 'success');
                         }
                       );
                     }}

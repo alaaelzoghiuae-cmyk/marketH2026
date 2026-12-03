@@ -13,6 +13,7 @@
 //   Admin (JWT or verified Owner/RBAC): admin_list · admin_history · admin_review · admin_handle_report (POST)
 // =============================================================================
 import crypto from 'node:crypto';
+import { applyCors, isSameOrAllowedOrigin } from './_lib/cors.js';
 import {
   validateListingPayload, inspectImage, decodeDataUrl, buildWhatsAppUrl, REPORT_REASONS
 } from './_lib/marketplaceValidate.js';
@@ -172,6 +173,9 @@ const removeImage = (path) => path && fetch(`${SB_URL}/storage/v1/object/marketp
 const MINE_COLS = 'id,public_id,title,brand,model,storage,condition,battery_health,screen_condition,body_condition,has_repairs,defects,description,price,city,area,contact_phone,show_contact,image_url,status,hidden_by,is_featured,reject_reason,published_at,expires_at,sold_at,created_at,updated_at';
 
 export default async function handler(req, res) {
+  applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Seller-Token');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(200).end();
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const send = (code, obj) => res.status(code).json(obj);

@@ -483,16 +483,30 @@ export function renderAdminCatalog(ctx) {
                         askConfirmDelete(
                           `حذف براند "${brandName}" بالكامل`,
                           `هل أنت متأكد من حذف براند "${brandName}" وجميع الموديلات (${models.filter(m => m.brand === brandName).length} موديل) والمنتجات (${partCountByBrandMap.get(brandName) || 0} منتج) التابعة له نهائياً؟`,
-                          () => {
+                          async () => {
                             const affectedModelIds = new Set(models.filter(m => m.brand === brandName).map(m => String(m.id)));
-                            const affectedPartIds = parts.filter(p => affectedModelIds.has(String(p.modelId))).map(p => p.id);
+                            const removedParts = parts.filter(p => affectedModelIds.has(String(p.modelId)));
+                            const removedModels = models.filter(m => m.brand === brandName);
+                            const affectedPartIds = removedParts.map(p => p.id);
                             setParts(prev => prev.filter(p => !affectedModelIds.has(String(p.modelId))));
                             setModels(prev => prev.filter(m => m.brand !== brandName));
                             setBrands(prev => prev.filter(b => b !== brandName));
-                            affectedPartIds.forEach(pid => sbDelete('spare_parts', pid));
-                            Array.from(affectedModelIds).forEach(mid => sbDelete('mobile_models', mid));
-                            sbDelete('brands', brandName);
-                            showToast(`🗑️ تم حذف براند "${brandName}" بجميع موديلاته ومنتجاته نهائياً.`, 'info');
+                            const resParts = await Promise.all(affectedPartIds.map(pid => sbDelete('spare_parts', pid)));
+                            const resModels = await Promise.all(Array.from(affectedModelIds).map(mid => sbDelete('mobile_models', mid)));
+                            const resBrand = await sbDelete('brands', brandName);
+                            if (!resBrand || resParts.some(ok => !ok) || resModels.some(ok => !ok)) {
+                              setParts(prev => [...removedParts, ...prev]);
+                              setModels(prev => [...removedModels, ...prev]);
+                              setBrands(prev => (prev.includes(brandName) ? prev : [...prev, brandName]));
+                              showToast(`فشل حذف براند "${brandName}" بالكامل من السيرفر — تم التراجع لحماية سلامة البيانات.`, 'error');
+                              return;
+                            }
+                            if (ctx.markLocalDelete) {
+                              affectedPartIds.forEach(pid => ctx.markLocalDelete('parts', pid));
+                              Array.from(affectedModelIds).forEach(mid => ctx.markLocalDelete('models', mid));
+                              ctx.markLocalDelete('brands', brandName);
+                            }
+                            showToast(`✓ تم حذف براند "${brandName}" بجميع موديلاته ومنتجاته نهائياً من قاعدة البيانات.`, 'success');
                           }
                         );
                       }}

@@ -807,6 +807,16 @@ export function renderClientHeader(ctx) {
 
               <button
                 type="button"
+                onClick={() => ctx.setSmartHubOpen && ctx.setSmartHubOpen(true)}
+                className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3] text-[#0071E3] hover:text-white border border-[#0071E3]/30 flex items-center justify-center gap-1 text-xs font-black transition"
+                title="مركز العميل الذكي (20 أداة للتسوق والمقارنة والتتبع)"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">المركز الذكي</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => changeLang(lang === 'en' ? 'ar' : 'en')}
                 className="h-9 sm:h-10 px-3 rounded-full bg-surface2 dark:bg-[#1D1D1F] hover:border-[#0071E3] border border-slate-200 dark:border-[#424245] flex items-center justify-center text-xs font-black text-fg transition"
                 title={lang === 'en' ? 'التبديل إلى العربية' : 'Switch to English'}

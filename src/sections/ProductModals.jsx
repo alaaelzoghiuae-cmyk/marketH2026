@@ -1476,7 +1476,7 @@ export function renderAddPartToModelModal(ctx) {
       showToast('تم رفع وتجهيز الصورة بنجاح ✓', 'success');
     };
 
-    const handleSaveNewPart = (e) => {
+    const handleSaveNewPart = async (e) => {
       e.preventDefault();
       const colorsArr = (addingPartToModel.colorsText || '')
         .split(',')
@@ -1548,9 +1548,12 @@ export function renderAddPartToModelModal(ctx) {
       setParts(prev => [newPart, ...prev]);
       markLocalUpsert('parts', newPart);
       if (sbUpsert) {
-        sbUpsert('spare_parts', newPart).then(ok => {
-          if (!ok) showToast('تنبيه: لم يتم حفظ المنتج الجديد في السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني للإدارة.', 'warning');
-        });
+        const okNew = await sbUpsert('spare_parts', newPart);
+        if (!okNew) {
+          setParts(prev => prev.filter(p => p.id !== newPart.id));
+          showToast('فشل حفظ المنتج الجديد في قاعدة البيانات — تم التراجع، تأكد من جلسة الأدمن.', 'error');
+          return;
+        }
       }
       saveSiteSettingsImmediate(prev => ({
         ...prev,
@@ -1951,7 +1954,7 @@ export function renderEditPartModal(ctx) {
       showToast('تم رفع وتجهيز الصورة بنجاح ✓', 'success');
     };
 
-    const handleSaveEditedPart = (e) => {
+    const handleSaveEditedPart = async (e) => {
       e.preventDefault();
       const colorsArr = (editingPartObj.colorsText || '')
         .split(',')
@@ -2023,9 +2026,11 @@ export function renderEditPartModal(ctx) {
       if (savedPartObj) {
         if (markLocalUpsert) markLocalUpsert('parts', savedPartObj);
         if (sbUpsert) {
-          sbUpsert('spare_parts', savedPartObj).then(ok => {
-            if (!ok) showToast('تنبيه: لم يتم حفظ تعديل المنتج في السيرفر — تأكد من الدخول بالبريد الإلكتروني للإدارة.', 'warning');
-          });
+          const okEdit = await sbUpsert('spare_parts', savedPartObj);
+          if (!okEdit) {
+            showToast('فشل حفظ تعديل المنتج في قاعدة البيانات — تأكد من جلسة الأدمن وحاول مجدداً.', 'error');
+            return;
+          }
         }
       }
       saveSiteSettingsImmediate(prev => {
@@ -2452,20 +2457,24 @@ export function renderEditModelModal(ctx) {
       }
     };
 
-    const handleSaveModel = (e) => {
+    const handleSaveModel = async (e) => {
       e.preventDefault();
       const updatedModel = { ...editingModelObj };
+      const prevModel = models.find(m => m.id === updatedModel.id) || null;
       setModels(prev =>
         prev.map(m => (m.id === updatedModel.id ? updatedModel : m))
       );
       if (markLocalUpsert) markLocalUpsert('models', updatedModel);
       if (sbUpsert) {
-        sbUpsert('mobile_models', updatedModel).then(ok => {
-          if (!ok) showToast('تنبيه: لم يتم حفظ تعديل الموديل في السيرفر — تأكد من الدخول بالبريد الإلكتروني للإدارة.', 'warning');
-        });
+        const ok = await sbUpsert('mobile_models', updatedModel);
+        if (!ok) {
+          if (prevModel) setModels(prev => prev.map(m => (m.id === prevModel.id ? prevModel : m)));
+          showToast('فشل حفظ تعديل الموديل في السيرفر — لم تُغلق النافذة لحفظ بياناتك، تأكد من جلسة الأدمن.', 'error');
+          return;
+        }
       }
       setEditingModelObj(null);
-      showToast('تم تحديث بيانات وصورة الموديل بنجاح!', 'success');
+      showToast('✓ تم تحديث بيانات وصورة الموديل وحفظها نهائياً!', 'success');
     };
 
     return (
