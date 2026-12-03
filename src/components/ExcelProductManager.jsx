@@ -19,14 +19,6 @@ export default function ExcelProductManager({
   onSearchServer,
   showToast
 }) {
-  // The grid only holds the catalog waves loaded so far; a text search must
-  // also ask the server, otherwise existing products look "not found".
-  useEffect(() => {
-    const q = String(query || '').trim();
-    if (q.length < 3 || typeof onSearchServer !== 'function') return undefined;
-    const timer = setTimeout(() => { onSearchServer(q); }, 600);
-    return () => clearTimeout(timer);
-  }, [query]);
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
   const [stockFilter, setStockFilter] = useState('ALL');
@@ -35,6 +27,14 @@ export default function ExcelProductManager({
   const [selectedIds, setSelectedIds] = useState([]);
   const [undoSnapshot, setUndoSnapshot] = useState(null);
   const [gridVersion, setGridVersion] = useState(0);
+  // The grid only holds the catalog waves loaded so far; a text search must
+  // also ask the server, otherwise existing products look "not found".
+  useEffect(() => {
+    const q = String(query || '').trim();
+    if (q.length < 3 || typeof onSearchServer !== 'function') return undefined;
+    const timer = setTimeout(() => { onSearchServer(q); }, 600);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // Bulk operation controls
   const [bulkMode, setBulkMode] = useState('price_pct'); // 'price_pct' | 'stock_set' | 'category'

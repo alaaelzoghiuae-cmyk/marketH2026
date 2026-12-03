@@ -201,7 +201,7 @@ export function renderFloatingSpinTrigger(ctx) {
         title="عجلة الحظ وهدايا الزوار الجدد"
       >
         <span>🎁</span>
-        <span>{spinWheelState?.spun ? `هديتك: ${spinWheelState.prize?.shortLabel}` : 'لف العجلة واكسب!'}</span>
+        <span>{spinWheelState?.spun ? `هديتك: ${spinWheelState.prize?.shortLabel || spinWheelState.prize?.label || ''}` : 'لف العجلة واكسب!'}</span>
       </button>
     );
   

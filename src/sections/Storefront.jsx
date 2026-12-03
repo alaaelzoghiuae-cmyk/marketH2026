@@ -2579,7 +2579,7 @@ export function renderCartDrawer(ctx) {
             {spinWheelState?.spun && spinWheelState?.prize && !appliedPromo && (
               <div className="p-3 rounded-2xl bg-[#0071E3]/10 border border-[#0071E3]/35 flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-fg">
-                  🎁 هديتك من العجلة جاهزة: <b>{spinWheelState.prize.shortLabel}</b>
+                  🎁 هديتك من العجلة جاهزة: <b>{spinWheelState.prize.shortLabel || spinWheelState.prize.label || ''}</b>
                 </span>
                 <button
                   type="button"

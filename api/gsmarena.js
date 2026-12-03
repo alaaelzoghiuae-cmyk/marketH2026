@@ -672,7 +672,7 @@ function featuredOrder(list) {
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type');
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
-  if (!checkGsmLimit(req)) { res.setHeader('Cache-Control', 'no-store'); return res.status(429).json({ ok: false, error: 'rate_limited' }); }
+  if (!checkRateLimit(req)) { res.setHeader('Cache-Control', 'no-store'); return res.status(429).json({ ok: false, error: 'rate_limited' }); }
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (!checkRateLimit(req)) {
