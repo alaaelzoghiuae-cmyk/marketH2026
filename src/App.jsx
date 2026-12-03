@@ -2089,6 +2089,20 @@ const markLocalDelete = (sliceKey, rawId) => {
     pendingDiffDeletesRef.current[sliceKey][id] = true;
     persistMutationMaps();
   };
+// After a DIRECT sbDelete succeeds, drop the id from the queued deletes so
+// the debounced flush never re-attempts it. The re-attempt raced the direct
+// delete (its existence check could observe the row mid-flight) and flashed
+// the red "still on the server" warning even though the delete had landed.
+const clearPendingDeletes = (sliceKey, rawIds) => {
+    const map = pendingDiffDeletesRef.current[sliceKey];
+    if (!map) return;
+    let changed = false;
+    (Array.isArray(rawIds) ? rawIds : [rawIds]).forEach(r => {
+      const id = String(r || '');
+      if (id && map[id]) { delete map[id]; changed = true; }
+    });
+    if (changed) persistMutationMaps();
+  };
 const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows, allowEmptyServer = false) => {
     const delMap = deletedIdsMapRef.current[sliceKey] || {};
     const srvDel = CATALOG_SLICES.has(sliceKey) ? serverDeletedIdsRef.current : null;
@@ -2863,17 +2877,24 @@ const sbDelete = async (tableName, id) => {
       // admin JWT the admin can read every table this helper deletes from, so
       // an existence check settles it: row absent = delete goal achieved.
       if (!getAdminJwt()) return false;
-      try {
-        const chk = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}&select=${pkCol}`, {
-          headers: sbHeaders(sbKey)
-        });
-        if (!chk.ok) return false;
-        const found = await chk.json();
-        if (Array.isArray(found) && found.length === 0) {
-          if (isCatalogTable) recordServerTombstone(id);
-          return true;
-        }
-      } catch (e) { /* fall through to failure */ }
+      // Existence check — with ONE grace re-check: a parallel direct delete
+      // of the same row may still be committing when the first check runs,
+      // so a row seen at t=0 can be legitimately gone a moment later. Only a
+      // row that is STILL there after the grace wait counts as a failure.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, 1500));
+        try {
+          const chk = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}&select=${pkCol}`, {
+            headers: sbHeaders(sbKey)
+          });
+          if (!chk.ok) return false;
+          const found = await chk.json();
+          if (Array.isArray(found) && found.length === 0) {
+            if (isCatalogTable) recordServerTombstone(id);
+            return true;
+          }
+        } catch (e) { return false; }
+      }
       return false;
     } catch (err) {}
     return false;
@@ -8789,6 +8810,7 @@ const handleDeletePart = (partObj) => {
           showToast('تنبيه: لم يتم حذف القطعة من السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
           return;
         }
+        clearPendingDeletes('parts', partObj.id);
         auditAdminAction({ actor: adminSession?.username || 'admin', action: 'delete_part', entityType: 'spare_part', entityId: String(partObj.id), severity: 'warning', details: { name: partObj.name || '', sku: partObj.sku || '' } });
         showToast(`تم حذف قطعة الغيار "${partObj.name}" من الموديل والمخزن نهائياً.`, 'info');
       }
@@ -8807,13 +8829,15 @@ const handleDeleteModel = (modelObj) => {
         setParts(prev => prev.filter(p => String(p.modelId) !== String(modelObj.id)));
         const childIds = childParts.map(cp => cp.id);
         if (childIds.length > 0) {
-          await sbDelete('spare_parts', childIds);
+          const childOk = await sbDelete('spare_parts', childIds);
+          if (childOk) clearPendingDeletes('parts', childIds);
         }
         const ok = await sbDelete('mobile_models', modelObj.id);
         if (!ok) {
           showToast('تنبيه: لم يتم حذف الموديل من السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
           return;
         }
+        clearPendingDeletes('models', modelObj.id);
         auditAdminAction({ actor: adminSession?.username || 'admin', action: 'delete_model', entityType: 'model', entityId: String(modelObj.id), severity: 'warning', details: { name: modelObj.name || '', brand: modelObj.brand || '', childParts: childCount } });
         showToast(`تم حذف موديل "${modelObj.name}" وجميع قطع الغيار التابعة له نهائياً.`, 'info');
       }
