@@ -5051,7 +5051,7 @@ const handleSpinTheWheel = async () => {
       const rem = Number(serverResp.days_remaining) || 7;
       setSpinCooldownMessage(`تقدر تلف تاني بعد ${rem} يوم`);
       if (serverResp.last_prize) {
-        setSpinWheelState({ spun: true, prize: serverResp.last_prize, spunAt: Date.now() });
+        setSpinWheelState({ spun: true, prize: { ...serverResp.last_prize, shortLabel: serverResp.last_prize.shortLabel || serverResp.last_prize.label || '' }, spunAt: Date.now() });
       }
       showToast(serverResp.message || `تقدر تلف تاني بعد ${rem} يوم!`, 'warning');
       return;
