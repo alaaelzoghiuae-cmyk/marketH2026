@@ -74,9 +74,13 @@ export default function AdminEnterpriseSuite({ ctx }) {
         }
       }
     } catch {}
-    const keyOf = e => `${e.action}|${e.entityId}|${String(e.createdAt || '').slice(0, 16)}`;
-    const seen = new Set(server.map(keyOf));
-    const merged = [...server, ...local.filter(e => !seen.has(keyOf(e)))]
+    // The same action exists twice by design: once in the server log and once
+    // in this browser's local log (auditAdminAction writes both). Their
+    // timestamps can straddle a minute boundary (DB now() vs local clock), so
+    // dedupe on action+entity within a 2-minute tolerance - an exact-minute
+    // match made one delete appear twice (seen live 2026-12-03, TEST DEL5).
+    const tsOf = e => { const t = Date.parse(e.createdAt || ''); return Number.isFinite(t) ? t : 0; };
+    const merged = [...server, ...local.filter(e => !server.some(sv => sv.action === e.action && sv.entityId === e.entityId && Math.abs(tsOf(sv) - tsOf(e)) <= 120000))]
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
       .slice(0, 300);
     setAuditLogs(merged);
