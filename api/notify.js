@@ -7,6 +7,7 @@
 //   NTFY_TOPIC           (optional private ntfy.sh channel topic)
 // =============================================================================
 
+import crypto from 'node:crypto';
 import { applyCors, isSameOrAllowedOrigin, createRateLimiter } from './_lib/cors.js';
 
 const checkLimit = createRateLimiter(20, 60_000);
@@ -19,11 +20,14 @@ export default async function handler(req, res) {
   if (!isSameOrAllowedOrigin(req)) return res.status(403).json({ ok: false, error: 'forbidden origin' });
   if (!checkLimit(req)) return res.status(429).json({ ok: false, error: 'rate limited' });
 
-  // Server-side authorization: if NOTIFY_API_KEY is configured in Vercel env, require matching X-Notify-Key
+  // Server-side authorization: if NOTIFY_API_KEY is configured in Vercel env, require matching X-Notify-Key.
+  // Security audit fix: constant-time comparison (prevents timing side-channel on the key).
   const requiredKey = String(process.env.NOTIFY_API_KEY || '').trim();
   if (requiredKey) {
     const providedKey = String(req.headers['x-notify-key'] || '').trim();
-    if (!providedKey || providedKey !== requiredKey) {
+    const a = Buffer.from(providedKey);
+    const b = Buffer.from(requiredKey);
+    if (!providedKey || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return res.status(401).json({ ok: false, error: 'unauthorized_notify_key' });
     }
   }
@@ -35,7 +39,10 @@ export default async function handler(req, res) {
 
   const title = String(payload?.title || '').slice(0, 200);
   const body = String(payload?.body || '').slice(0, 1500);
-  const link = String(payload?.link || payload?.clickUrl || '').slice(0, 300);
+  // Security audit fix: only allow http(s) links inside notifications
+  // (prevents pushing javascript:/file:/data: click-targets to Telegram/ntfy).
+  let link = String(payload?.link || payload?.clickUrl || '').trim().slice(0, 300);
+  if (link && !/^https?:\/\//i.test(link)) link = '';
   const eventType = String(payload?.eventType || 'order').slice(0, 32);
   if (!title && !body) return res.status(400).json({ ok: false, error: 'empty message' });
 

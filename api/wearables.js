@@ -117,6 +117,8 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ ok: false, error: 'عملية غير مدعومة' });
   } catch (e) {
-    return res.status(200).json({ ok: false, error: e?.message || 'تعذر جلب البيانات' });
+    // Audit fix: internal failures were returned with HTTP 200, which made
+    // upstream monitoring/retry logic treat outages as successes.
+    return res.status(502).json({ ok: false, error: 'تعذر جلب البيانات الحية حاليًا' });
   }
 }
