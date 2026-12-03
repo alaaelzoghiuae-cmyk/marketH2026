@@ -234,12 +234,6 @@ function PhoneCard(ctx, phone, opts = {}) {
   };
   return (
     <div key={phone.id} className="bg-surface border border-line rounded-3xl overflow-hidden flex flex-col hover:border-[#0071E3] transition group">
-      <KromboUnifiedBar
-        activeService={typeof activeService !== 'undefined' ? activeService : (ctx?.karamboService || 'guide')}
-        onSelectService={(sid) => { if (typeof setActiveService === 'function') setActiveService(sid); else if (ctx?.setKaramboService) ctx.setKaramboService(sid); }}
-        showToast={ctx?.showToast}
-      />
-
       <button type="button" onClick={() => go('phone', { phoneId: phone.id })} className="relative bg-white dark:bg-[#1D1D1F] aspect-[4/3] flex items-center justify-center overflow-hidden">
         {phone.images && phone.images[0] ? <img src={phone.images[0]} alt={phone.name} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300" /> : <Smartphone className="w-12 h-12 text-muted" />}
         <span className="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-[#0071E3] text-white text-[10px] font-black">{phone.brand}</span>
@@ -489,6 +483,15 @@ export function renderKaramboPage(ctx) {
             })}
           </div>
         )}
+      </div>
+
+      {/* v27 unified bar — rendered ONCE per page (was mistakenly inside every PhoneCard) */}
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 pt-5">
+        <KromboUnifiedBar
+          activeService={page}
+          onSelectService={(sid) => go(sid)}
+          showToast={ctx?.showToast}
+        />
       </div>
 
       {/* Standalone 2-Column Workspace: Sticky Korombo Sidebar + Active Service Stage */}
