@@ -672,10 +672,11 @@ function featuredOrder(list) {
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type');
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
-  if (!checkGsmLimit(req)) return res.status(429).json({ ok: false, error: 'rate_limited' });
+  if (!checkGsmLimit(req)) { res.setHeader('Cache-Control', 'no-store'); return res.status(429).json({ ok: false, error: 'rate_limited' }); }
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (!checkRateLimit(req)) {
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(429).json({ ok: false, error: 'تم تجاوز عدد الطلبات المسموح به في الدقيقة — انتظر قليلاً.' });
   }
 
@@ -763,6 +764,7 @@ export default async function handler(req, res) {
       const rawSlugs = String(req.query?.slugs || req.body?.slugs || '').trim();
       const slugs = rawSlugs.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
       if (slugs.length === 0) {
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ ok: false, error: 'أرسل جهازاً واحداً على الأقل للمقارنة.' });
       }
       const settled = await Promise.allSettled(slugs.map(s => fetchDeviceDetail(s)));
@@ -848,6 +850,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: results.length > 0, results, source: 'gsmarena' });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(400).json({ ok: false, error: 'العملية غير مدعومة. استخدم search أو device أو compare أو popular.' });
   } catch (err) {
     return res.status(200).json({ ok: false, error: err?.message || 'حدث خطأ أثناء جلب بيانات الأجهزة.' });

@@ -61,7 +61,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     try {
       const cfg = ctx?.getSupabaseConfig ? ctx.getSupabaseConfig() : null;
       if (cfg && cfg.isValid && ctx?.sbHeaders) {
-        const res = await fetch(`${cfg.sbUrl}/rest/v1/admin_audit_events?select=*&order=created_at.desc&limit=100`, { headers: ctx.sbHeaders(cfg.sbKey) });
+        const res = await fetch(`${cfg.sbUrl}/rest/v1/admin_audit_events?select=id,actor,action,entity_type,entity_id,severity,details,created_at&order=created_at.desc&limit=100`, { headers: ctx.sbHeaders(cfg.sbKey) });
         if (res.ok) {
           const rows = await res.json();
           if (Array.isArray(rows)) {

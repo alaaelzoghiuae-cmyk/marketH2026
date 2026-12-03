@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { safeHref } from '../lib/utils.jsx';
 import {
   Search, Shield, Star, CheckCircle2, AlertTriangle, MapPin, Phone, Globe,
   Scale, Plus, Share2, MessageSquare, Award, TrendingUp, TrendingDown,
@@ -788,7 +789,7 @@ export default function KaramboStoreReviewsView({
                   <div className="mt-auto pt-1 flex items-center justify-between text-[10px] font-bold text-muted">
                     <span>{er.date}</span>
                     {er.sourceUrl && (
-                      <a href={er.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#0066CC] font-black hover:underline">المصدر الأصلي ↗</a>
+                      <a href={safeHref(er.sourceUrl)} target="_blank" rel="noopener noreferrer" className="text-[#0066CC] font-black hover:underline">المصدر الأصلي ↗</a>
                     )}
                   </div>
                 </div>
@@ -1206,7 +1207,7 @@ export default function KaramboStoreReviewsView({
                       <div key={c.id} className="rounded-xl bg-surface2 border border-line p-3 space-y-1">
                         <div className="text-xs font-black text-fg line-clamp-1">{c.title}</div>
                         <p className="text-[11px] font-bold text-muted line-clamp-3">{c.text}</p>
-                        {c.sourceUrl && <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black text-[#0066CC] hover:underline">اقرأ المنشور الأصلي ↗</a>}
+                        {c.sourceUrl && <a href={safeHref(c.sourceUrl)} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black text-[#0066CC] hover:underline">اقرأ المنشور الأصلي ↗</a>}
                       </div>
                     ))}
                   </div>

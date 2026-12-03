@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Phone, Search, RefreshCw, CheckCircle2, AlertTriangle, XCircle, Info, ExternalLink } from 'lucide-react';
 import { checkTrust } from '../services/karamboLiveClient.js';
+import { safeHref } from '../lib/utils.jsx';
 
 const LEVEL = {
   good: { Icon: CheckCircle2, cls: 'text-emerald-600' },
@@ -88,7 +89,7 @@ export default function TrustCheckerPanel({ query, setQuery, localMatches = [], 
             <div className="space-y-1.5 pt-1">
               <div className="text-[11px] font-black text-muted">نتائج بحث عامة ذات صلة</div>
               {result.snippets.map((s, i) => (
-                <a key={i} href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="block rounded-lg bg-surface border border-line p-2.5 hover:border-slate-400 transition">
+                <a key={i} href={safeHref(s.url)} target="_blank" rel="noopener noreferrer nofollow" className="block rounded-lg bg-surface border border-line p-2.5 hover:border-slate-400 transition">
                   <div className="flex items-center gap-1 text-xs font-black text-fg"><ExternalLink className="w-3 h-3 shrink-0" /> <span className="truncate">{s.title}</span></div>
                   <div className="text-[11px] font-bold text-muted line-clamp-2 mt-0.5">{s.text}</div>
                 </a>

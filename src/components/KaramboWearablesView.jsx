@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Watch, Headphones, Search, Star, RefreshCw, ShoppingCart, ExternalLink, BatteryFull, Info, Plus, Minus, ChevronDown, ChevronUp, Store } from 'lucide-react';
 import { fetchWearablesList, fetchWearableLive } from '../services/karamboLiveClient.js';
+import { safeHref } from '../lib/utils.jsx';
 
 const TYPES = [
   ['all', 'الكل'],
@@ -169,7 +170,7 @@ function GlobalWearables({ formatMoney, onRequestOrder, cfg }) {
                         <ShoppingCart className="w-3.5 h-3.5" /> اطلبه لي
                       </button>
                       {price && price.url && (
-                        <a href={price.url} target="_blank" rel="noopener noreferrer nofollow" className="px-2.5 py-2 rounded-lg bg-surface2 border border-line text-fg" title="صفحة المنتج"><ExternalLink className="w-3.5 h-3.5" /></a>
+                        <a href={safeHref(price.url)} target="_blank" rel="noopener noreferrer nofollow" className="px-2.5 py-2 rounded-lg bg-surface2 border border-line text-fg" title="صفحة المنتج"><ExternalLink className="w-3.5 h-3.5" /></a>
                       )}
                     </div>
                   </div>

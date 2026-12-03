@@ -5,7 +5,7 @@ import React from 'react';
 import { DEFAULT_HOME_SHORTCUT_ICONS, ELZOGHBI_LOGO, PART_IMAGES, SHORTCUT_ICON_PRESETS } from '../data/constants.jsx';
 import { AdContent, BlurFitImage, ImageViewer } from '../components/widgets.jsx';
 import { Bidi } from '../i18n.jsx';
-import { adInSchedule, getAdTheme, getSourcingBanner } from '../lib/utils.jsx';
+import { adInSchedule, getAdTheme, getSourcingBanner, safeHref } from '../lib/utils.jsx';
 import { AppleAdMosaic } from '../components/AppleAds.jsx';
 import { AppleCardsCarousel, ClassicHeroBanner } from '../components/AdsShowcase.jsx';
 import { ADS_MODE_CLASSIC, resolveAdsMode, resolveCarouselCfg, resolveClassicCfg } from '../lib/adsDisplay.js';
@@ -375,7 +375,7 @@ export function renderSocialIconsGroup(ctx) {
   return (<div className="flex items-center gap-1.5">
       {siteSettings.whatsappUrl && (
         <a
-          href={siteSettings.whatsappUrl}
+          href={safeHref(siteSettings.whatsappUrl)}
           target="_blank"
           rel="noopener noreferrer"
           title="كلّمنا على واتساب"
@@ -388,7 +388,7 @@ export function renderSocialIconsGroup(ctx) {
       )}
       {siteSettings.facebookUrl && (
         <a
-          href={siteSettings.facebookUrl}
+          href={safeHref(siteSettings.facebookUrl)}
           target="_blank"
           rel="noopener noreferrer"
           title="صفحتنا على فيسبوك"
@@ -401,7 +401,7 @@ export function renderSocialIconsGroup(ctx) {
       )}
       {siteSettings.instagramUrl && (
         <a
-          href={siteSettings.instagramUrl}
+          href={safeHref(siteSettings.instagramUrl)}
           target="_blank"
           rel="noopener noreferrer"
           title="تابعنا على إنستجرام"
@@ -631,7 +631,7 @@ export function renderClientHeader(ctx) {
                 {hCfg.customNavEnabled && hCfg.customNavLabel && (
                   hCfg.customNavTarget === 'EXTERNAL' && hCfg.customNavExternalUrl ? (
                     <a
-                      href={hCfg.customNavExternalUrl}
+                      href={safeHref(hCfg.customNavExternalUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-full bg-[#0071E3]/15 text-[#0066CC] dark:text-[#2997FF] border border-[#0071E3]/30 text-xs font-black hover:bg-[#0071E3] hover:text-white transition"
@@ -724,7 +724,7 @@ export function renderClientHeader(ctx) {
 
               {hCfg.showWhatsappBtn && siteSettings.whatsappUrl && (
                 <a
-                  href={siteSettings.whatsappUrl}
+                  href={safeHref(siteSettings.whatsappUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-500/15 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/30 items-center justify-center transition"
@@ -999,7 +999,7 @@ export function renderCheckoutFooter(ctx) {
           </button>
           {siteSettings.whatsappUrl && (
             <a
-              href={siteSettings.whatsappUrl}
+              href={safeHref(siteSettings.whatsappUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="px-4 py-2.5 rounded-xl bg-nav-cyan hover:opacity-95 text-nav-cyan-ink text-xs font-extrabold"
@@ -3074,7 +3074,7 @@ export function renderClientFooter(ctx, isPreview = false) {
                   )}
                   {fCfg.customFooterLinkLabel && fCfg.customFooterLinkUrl && (
                     <li>
-                      <a href={fCfg.customFooterLinkUrl} target="_blank" rel="noopener noreferrer" className="text-[#0066CC] dark:text-[#2997FF] hover:underline">
+                      <a href={safeHref(fCfg.customFooterLinkUrl)} target="_blank" rel="noopener noreferrer" className="text-[#0066CC] dark:text-[#2997FF] hover:underline">
                         {fCfg.customFooterLinkLabel}
                       </a>
                     </li>

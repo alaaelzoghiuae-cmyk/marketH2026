@@ -18,7 +18,7 @@ import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY
 import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession, hasStoredAdminSession, onAdminAuthStateChange } from './lib/sbAuth.js';
 import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
 import { ensureCacheVersions } from './lib/cacheVersions.js';
-import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadPersisted, localDayKey, normalizeDigits, nowStamp, readFileAsDataUrl } from './lib/utils.jsx';
+import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadAdminCredentials, loadPersisted, localDayKey, normalizeDigits, nowStamp, persistAdminCredentials, readFileAsDataUrl, safeHref } from './lib/utils.jsx';
 import { isOrCatalogDisabledInStorage, isOrPrefixedName, mergeOrBrandsList, mergeOrModelsList, mergeOrPartsList, normalizePartCategory, readPersistedDeletedSliceMap } from './lib/catalogUtils.js';
 import { I18N_ATTRS, i18nRestoreNode, i18nTranslateNode } from './i18n.jsx';
 import { renderVvipBrandEmblem as renderVvipBrandEmblemImpl, renderRoleSwitcherBar as renderRoleSwitcherBarImpl, renderClientAvatar as renderClientAvatarImpl, renderProductCard as renderProductCardImpl, renderSocialIconsGroup as renderSocialIconsGroupImpl, renderClientHeader as renderClientHeaderImpl, renderCheckoutFooter as renderCheckoutFooterImpl, renderAnnouncements as renderAnnouncementsImpl, renderRecentlyViewedStrip as renderRecentlyViewedStripImpl, renderHomeView as renderHomeViewImpl, renderStickyCartBar as renderStickyCartBarImpl, renderStorefront as renderStorefrontImpl, renderFreeShippingProgressBar as renderFreeShippingProgressBarImpl, renderSmartCrossSellBundles as renderSmartCrossSellBundlesImpl, renderCashierImpulseShelf as renderCashierImpulseShelfImpl, renderCartDrawer as renderCartDrawerImpl, renderVipRouteView as renderVipRouteViewImpl, renderFilterSheet as renderFilterSheetImpl, renderLightbox as renderLightboxImpl, renderClientFooter as renderClientFooterImpl } from './sections/Storefront.jsx';
@@ -645,9 +645,7 @@ useEffect(() => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appPortal, adminAuthenticated]);
-const [adminCredentials, setAdminCredentials] = useState(() =>
-    loadPersisted('adminCredentials', { username: '', password: '' })
-  );
+const [adminCredentials, setAdminCredentials] = useState(() => loadAdminCredentials());
 const [adminSession, setAdminSession] = useState(() => loadPersisted('adminSession', null));
 const [teamUsers, setTeamUsers] = useState([]);
 const [teamLoading, setTeamLoading] = useState(false);
@@ -2650,6 +2648,34 @@ const ANON_INSERT_ONLY_TABLES = new Set([
   'lost_phone_sightings'
 ]);
 
+// PDF audit fix (sync): transient failures (network drop, 429, 502/503/504)
+// used to fail an idempotent write outright even though the app-level
+// mutation layer would have succeeded a moment later. sbFetchRetry retries
+// ONLY those transient cases (3 attempts, backoff + jitter, honours
+// Retry-After capped at 3s) and is applied solely to idempotent verbs
+// (upsert POST with merge-duplicates, PATCH, DELETE) — never to order
+// placement or other non-idempotent RPCs. A definitive response (2xx/4xx)
+// is returned immediately, so the column-fallback loops above it and the
+// delete existence checks behave exactly as before.
+const sbFetchRetry = async (url, opts) => {
+  const RETRY_STATUS = new Set([429, 502, 503, 504]);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res = null;
+    try {
+      res = await fetch(url, opts);
+    } catch (e) {
+      if (attempt === 2) throw e;
+    }
+    if (res && (!RETRY_STATUS.has(res.status) || attempt === 2)) return res;
+    let waitMs = 350 * Math.pow(2.6, attempt) + Math.random() * 150;
+    if (res) {
+      const raSec = Number(res.headers.get('retry-after'));
+      if (Number.isFinite(raSec) && raSec > 0) waitMs = Math.max(waitMs, raSec * 1000);
+    }
+    await new Promise(r => setTimeout(r, Math.min(waitMs, 3000)));
+  }
+  return fetch(url, opts);
+};
 const sbUpsert = async (tableName, recordOrArray) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid || !recordOrArray) return false;
@@ -2692,7 +2718,7 @@ const sbUpsert = async (tableName, recordOrArray) => {
           let subGroupsOk = true;
           let retryMissingCol = false;
           for (const subPayload of keyGroups.values()) {
-            const res = await fetch(`${sbUrl}/rest/v1/${realTable}`, {
+            const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}`, {
               method: 'POST',
               headers: sbHeaders(sbKey, {
                 Prefer: preferHeader
@@ -2807,7 +2833,7 @@ const sbUpdate = async (tableName, id, patchObj) => {
           const sk = CAMEL_TO_SNAKE_MAP[k] || k;
           if (!blocked.has(sk)) payload[sk] = v;
         }
-        const res = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
+        const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
           method: 'PATCH',
           headers: sbHeaders(sbKey, { Prefer: 'return=representation' }),
           body: JSON.stringify(payload)
@@ -2857,7 +2883,7 @@ const sbDelete = async (tableName, id) => {
       // that as success, so items "deleted" from a session without the admin
       // JWT stayed in the database forever (the recurring كسر زيرو bug).
       // return=representation makes the truth checkable: no row back = no delete.
-      const res = await fetch(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
+      const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: sbHeaders(sbKey, { Prefer: 'return=representation' })
       });
@@ -3254,7 +3280,7 @@ useEffect(() => {
       });
       safeLocalStorageSet('elzoghbi_v2_siteSettings', JSON.stringify(siteSettings));
       if (adminAuthenticated && (adminCredentials.username || '').trim()) {
-        safeLocalStorageSet('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
+        persistAdminCredentials(adminCredentials);
       }
       safeLocalStorageSet('elzoghbi_v2_currencies', JSON.stringify(currencies));
       safeLocalStorageSet('elzoghbi_v2_notifications', JSON.stringify(notifications));
@@ -3461,7 +3487,7 @@ useEffect(() => {
       if (adminAuthenticated) {
         window.localStorage.setItem('elzoghbi_v2_adminAuth', 'true');
         if ((adminCredentials.username || '').trim()) {
-          window.localStorage.setItem('elzoghbi_v2_adminCredentials', JSON.stringify(adminCredentials));
+          persistAdminCredentials(adminCredentials);
         }
       }
       window.localStorage.setItem('elzoghbi_v2_cart_v4', JSON.stringify(cart));
@@ -10687,11 +10713,14 @@ const handlePrintInvoice = (order, effectiveMode) => {
       setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 60000);
     }, 900);
   };
-const loadScriptOnce = src =>
+const loadScriptOnce = (src, integrity) =>
     new Promise((resolve, reject) => {
       if (document.querySelector(`script[data-src="${src}"]`)) return resolve();
       const sc = document.createElement('script');
       sc.src = src;
+      // PDF audit fix (S4): Subresource Integrity for the pinned CDN builds —
+      // a swapped/tampered CDN file now fails to execute instead of running.
+      if (integrity) { sc.integrity = integrity; sc.crossOrigin = 'anonymous'; }
       sc.dataset.src = src;
       sc.onload = () => resolve();
       sc.onerror = () => reject(new Error('script load failed'));
@@ -10701,8 +10730,8 @@ const handleDownloadInvoicePdf = async (order, effectiveMode) => {
     showToast(`جاري تجهيز ملف PDF للفاتورة (${order.id})...`, 'info');
     let wrap = null;
     try {
-      if (!window.html2canvas) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-      if (!(window.jspdf && window.jspdf.jsPDF)) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      if (!window.html2canvas) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==');
+      if (!(window.jspdf && window.jspdf.jsPDF)) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==');
       const { css, body } = buildInvoiceHtml(order, effectiveMode, true);
       wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed;top:0;left:0;width:794px;background:#ffffff;z-index:-1;';
@@ -11718,7 +11747,7 @@ return (
       {useFlag('spin_to_win').enabled && renderFloatingSpinTrigger()}
       {appPortal !== 'admin' && getFooterConfig(siteSettings).showFloatingWhatsapp && siteSettings.whatsappUrl && cartSummary.totalQty === 0 && clientTab !== 'checkout' && (
         <a
-          href={siteSettings.whatsappUrl}
+          href={safeHref(siteSettings.whatsappUrl)}
           target="_blank"
           rel="noopener noreferrer"
           className="fixed bottom-20 md:bottom-6 left-4 sm:left-5 z-40 px-4 py-2.5 sm:py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-[0_10px_28px_rgba(16,185,129,0.42)] border border-emerald-400/50 flex items-center gap-2 transition transform hover:scale-105"
