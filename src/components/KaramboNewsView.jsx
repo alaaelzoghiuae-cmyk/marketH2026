@@ -3,6 +3,7 @@ import {
   Megaphone, Search, X, RefreshCw, Clock, Share2, ChevronLeft, Sparkles, CheckCircle2, Award, Zap
 } from 'lucide-react';
 import { fetchLiveNewsResilient } from '../services/karamboLiveClient.js';
+import { safeHref } from '../lib/utils.jsx';
 
 /**
  * Editorial Magazine-Style "آخر الأخبار" Service (v22 — 100% White-Labeled)
@@ -93,7 +94,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
                 </span>
               )}
               {activeArticle.source && (activeArticle.sourceUrl
-                ? <a href={activeArticle.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface2 border border-line text-[11px] font-black text-fg hover:underline">المصدر: {activeArticle.source}</a>
+                ? <a href={safeHref(activeArticle.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface2 border border-line text-[11px] font-black text-fg hover:underline">المصدر: {activeArticle.source}</a>
                 : <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface2 border border-line text-[11px] font-black text-muted">المصدر: {activeArticle.source}</span>)}
               <button type="button" onClick={() => shareArticleWA(activeArticle)} className="ms-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition">
                 <Share2 className="w-3.5 h-3.5" /> مشاركة واتساب

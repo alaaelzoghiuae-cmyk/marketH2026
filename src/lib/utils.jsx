@@ -206,6 +206,49 @@ export const escapeHtml = (val) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+// PDF audit fix (S1): URLs coming from site settings or external content are
+// rendered into hrefs. Only http/https/mailto/tel and relative paths survive;
+// anything else (javascript:, data:, vbscript:, whitespace/control-char
+// smuggling like "java\tscript:") collapses to '#'.
+export const safeHref = (raw) => {
+  const s = String(raw || '').replace(/[\u0000-\u0020\u007f]+/g, '');
+  if (!s) return '#';
+  if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+  if (s.startsWith('/') || s.startsWith('#')) return s;
+  return '#';
+};
+// Same allowlist, but returns '' for a rejected URL so callers can hide the link.
+export const safeWebUrl = (raw) => {
+  const h = safeHref(raw);
+  return h === '#' ? '' : h;
+};
+
+// PDF audit fix (S2): the legacy owner password must not sit in localStorage
+// (readable by any injected script and kept for months). The username stays in
+// localStorage; the password lives in sessionStorage only (dies with the tab).
+// A legacy localStorage copy is migrated + scrubbed on first read.
+export const loadAdminCredentials = () => {
+  const base = loadPersisted('adminCredentials', { username: '', password: '' });
+  let pw = '';
+  try { pw = window.sessionStorage.getItem('elzoghbi_v2_adminCredentialsPw') || ''; } catch (e) {}
+  if (!pw && base && base.password) {
+    pw = base.password;
+    try {
+      window.sessionStorage.setItem('elzoghbi_v2_adminCredentialsPw', pw);
+      window.localStorage.setItem('elzoghbi_v2_adminCredentials', JSON.stringify({ username: base.username || '', password: '' }));
+    } catch (e) {}
+  }
+  return { username: (base && base.username) || '', password: pw };
+};
+export const persistAdminCredentials = (creds) => {
+  const username = (creds && creds.username) || '';
+  try { window.localStorage.setItem('elzoghbi_v2_adminCredentials', JSON.stringify({ username, password: '' })); } catch (e) {}
+  try {
+    if (creds && creds.password) window.sessionStorage.setItem('elzoghbi_v2_adminCredentialsPw', creds.password);
+    else window.sessionStorage.removeItem('elzoghbi_v2_adminCredentialsPw');
+  } catch (e) {}
+};
+
 export const openCleanA4PrintWindow = (docTitle, bodyHtml) => {
   const win = window.open('', '_blank', 'width=1024,height=840');
   if (!win) {
