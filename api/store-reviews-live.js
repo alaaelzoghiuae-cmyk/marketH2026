@@ -648,7 +648,9 @@ export default async function handler(req, res) {
 
   const qObj = req.query || {};
   const action = String(qObj.action || 'status');
-  const headerKey = req.headers && (req.headers['x-google-places-key'] || req.headers['X-Google-Places-Key']);
+  // Audit fix: removed dead read of client-supplied X-Google-Places-Key header.
+  // The Places key is server-side only (GOOGLE_PLACES_API_KEY env) so a client
+  // can never route requests through it or probe its quota.
   const apiKey = String(process.env.GOOGLE_PLACES_API_KEY || '').trim();
 
   if (action === 'status') {
