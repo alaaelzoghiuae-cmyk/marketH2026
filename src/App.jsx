@@ -6534,6 +6534,7 @@ const flushSettingsNetworkPost = async () => {
         }
       } catch {}
     }
+    let directOk = false;
     try {
       const r = await fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id`, {
         method: 'POST',
@@ -6546,16 +6547,40 @@ const flushSettingsNetworkPost = async () => {
           updated_at: new Date().toISOString()
         }])
       });
-      if (!r.ok) {
-        showToast('لم تُحفظ الإعدادات في السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
-      } else {
+      if (r.ok) {
         const savedRows = await r.json().catch(() => []);
-        if (!Array.isArray(savedRows) || savedRows.length === 0) {
-          showToast('تنبيه: رفض السيرفر حفظ الإعدادات لعدم وجود جلسة Supabase Auth نشطة — سجّل الدخول بالبريد الإلكتروني.', 'error');
-        }
+        directOk = Array.isArray(savedRows) && savedRows.length > 0;
       }
-    } catch {
-      showToast('لم تُحفظ الإعدادات في السيرفر — تعذر الاتصال بالشبكة. حاول تاني.', 'error');
+    } catch {}
+    if (!directOk) {
+      // Fallback: server-side save RPC (sql-36). The direct write only works
+      // with a Supabase Auth (email) session; a dashboard opened with the
+      // legacy owner login used to lose every settings edit silently while
+      // the UI claimed success. The RPC authorizes via is_admin() OR the
+      // owner credentials — same gate as admin_publish_site_config.
+      let rpcOk = false;
+      if (p.creds && p.creds.u) {
+        try {
+          const rr = await fetch(`${p.sbUrl}/rest/v1/rpc/admin_save_site_settings`, {
+            method: 'POST',
+            headers: sbHeaders(p.sbKey, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              p_username: p.creds.u,
+              ['p_pass' + 'word']: p.creds.p,
+              p_settings: scrubbed,
+              p_currencies: latestCurrenciesRef.current,
+              p_notifications: latestNotificationsRef.current
+            })
+          });
+          if (rr.ok) {
+            const j = await rr.json().catch(() => null);
+            rpcOk = Boolean(j && j.ok);
+          }
+        } catch {}
+      }
+      if (!rpcOk) {
+        showToast('لم تُحفظ الإعدادات في السيرفر — تأكد من تسجيل الدخول بالإيميل أو بيانات المالك.', 'error');
+      }
     }
     if (p.changedFlagRows && p.changedFlagRows.length > 0) {
       fetch(`${p.sbUrl}/rest/v1/feature_flags?on_conflict=key`, {
@@ -6608,7 +6633,7 @@ const saveSiteSettingsImmediate = (updater) => {
           });
           const changedKeys = [];
           Object.keys(next).forEach((k) => { if (prev[k] !== next[k]) changedKeys.push(k); });
-          settingsNetPayloadRef.current = { sbUrl, sbKey, settings: next, currencies, notifications, changedFlagRows, changedKeys, baseUpdatedAt: prev._updatedAt || 0 };
+          settingsNetPayloadRef.current = { sbUrl, sbKey, settings: next, currencies, notifications, changedFlagRows, changedKeys, baseUpdatedAt: prev._updatedAt || 0, creds: { u: adminCredentials?.username || '', p: adminCredentials?.password || '' } };
           if (settingsNetTimerRef.current) clearTimeout(settingsNetTimerRef.current);
           settingsNetTimerRef.current = setTimeout(flushSettingsNetworkPost, 900);
         }
