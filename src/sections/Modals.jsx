@@ -486,14 +486,14 @@ export function renderAdminRestockWhatsappModal(ctx) {
 }
 
 export function renderWarrantyLookupModal(ctx) {
-  const { clients, currentClient, handleRequestWarrantyReplacement, orders, parts, returnsList, setWarrantyClaimNotes, setWarrantyModalOpen, setWarrantyPhoneQuery, siteSettings, warrantyClaimNotes, warrantyModalOpen, warrantyPhoneQuery } = ctx;
+  const { clients, currentClient, handleRequestWarrantyReplacement, orders, parts, returnsList, setWarrantyClaimNotes, setWarrantyModalOpen, setWarrantyPhoneQuery, siteSettings, warrantyClaimNotes, warrantyModalOpen, warrantyPhoneQuery, warrantyServerOrders } = ctx;
     if (!warrantyModalOpen) return null;
     const cleanQ = normalizeDigits(warrantyPhoneQuery || currentClient?.phone || '').trim();
     // EXACT match only. The old substring matching meant a partial number
     // like "12345" matched every invoice whose phone merely contained it
     // (e.g. 01234512345), exposing other customers' invoices to any visitor.
     const rawQ = String(warrantyPhoneQuery || currentClient?.phone || '').trim().toLowerCase();
-    const matchedOrders = cleanQ.length >= 4
+    const localMatched = cleanQ.length >= 4
       ? orders.filter(o => {
           const cli = clients.find(c => String(c.id) === String(o.clientId));
           const phoneMatch = normalizeDigits(String(o.clientPhone || cli?.phone || '')).trim() === cleanQ;
@@ -502,6 +502,9 @@ export function renderWarrantyLookupModal(ctx) {
           return phoneMatch || idMatch;
         })
       : [];
+    // Guests have no local orders: fall back to the server lookup (sql/39),
+    // which returns rows in this same shape for an exact match only.
+    const matchedOrders = localMatched.length ? localMatched : (Array.isArray(warrantyServerOrders) ? warrantyServerOrders : []);
 
     const defaultWarrDays = Math.max(7, Number(siteSettings.defaultWarrantyDays) || 90);
 

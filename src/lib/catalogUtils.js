@@ -62,9 +62,29 @@ export const mergeOrModelsList = (baseModels, delMap = {}, disabled = false) => 
   return list;
 };
 
+// Product names carry spec text that poisons substring classification:
+// "بطارية 57 ساعة" is battery LIFE (not a smartwatch), and "باور بانك هدية"
+// is a gift clause (not the product type). Strip both before classifying.
+const nameForClassification = (partName = '') => String(partName || '')
+  .replace(/هدية[^،,+\n]*/g, ' ')
+  .replace(/\d+\s*(ساعة|ساعات|ساعه)/g, ' ')
+  .replace(/\d+\s*(مللي أمبير|mah|مم|سم|hz|هرتز|واط|gb|tb|جيجا)/gi, ' ');
+
+// Unambiguous product-type signals in the NAME. When one of these fires and
+// the stored category claims a conflicting family, the name wins — imported
+// catalog rows routinely carry the wrong bucket.
+const strongNameType = (n) => {
+  if (/(سماع|ايربود|إيربود|airpod|earbud|earphone|headphone|headset|\bbuds\b|مايك|microphone)/i.test(n)) return 'سماعات ومايكات';
+  if (/(ساعة ذكية|ساعات ذكية|smart ?watch|apple watch|سوار ذكي|fitness tracker|تراكر)/i.test(n)) return 'ساعات وأساور ذكية';
+  if (/(باور بانك|power ?bank)/i.test(n)) return 'باور بانك';
+  return '';
+};
+
 export const normalizePartCategory = (rawCat, partName = '') => {
   const cleaned = String(rawCat || '').replace(/^OR\s*-\s*/i, '').trim();
   const full = `${partName || ''} ${cleaned}`.toLowerCase();
+  const className = nameForClassification(partName).toLowerCase();
+  const nameType = strongNameType(className);
   if (!cleaned) return '';
   if (cleaned === 'ALL') return 'ALL';
 
@@ -92,7 +112,11 @@ export const normalizePartCategory = (rawCat, partName = '') => {
     'ماكينات حلاقة وعناية': 'ماكينات حلاقة وعناية',
     'إكسسوارات وعناية': 'ماكينات حلاقة وعناية'
   };
-  if (directMap[cleaned]) return directMap[cleaned];
+  if (directMap[cleaned]) {
+    const stored = directMap[cleaned];
+    if (nameType && ['سماعات ومايكات', 'ساعات وأساور ذكية', 'باور بانك'].includes(stored) && stored !== nameType) return nameType;
+    return stored;
+  }
 
   // Legacy combined categories -> smart split
   if (cleaned === 'شواحن وكابلات' || cleaned === 'شواحن وكابلات أصلية') {
@@ -100,7 +124,8 @@ export const normalizePartCategory = (rawCat, partName = '') => {
     return 'شواحن';
   }
   if (cleaned === 'سماعات وساعات ذكية') {
-    if (/(watch|ساعة|ساعات|سوار|band|strap)/i.test(full)) return 'ساعات وأساور ذكية';
+    if (nameType) return nameType;
+    if (/(watch|ساعات|سوار|strap)/i.test(className)) return 'ساعات وأساور ذكية';
     return 'سماعات ومايكات';
   }
   if (['جرابات وإكسسوارات حماية', 'جرابات واكسسوارات حماية', 'جرابات وحمايات'].includes(cleaned)) {
@@ -138,7 +163,7 @@ export const normalizePartCategory = (rawCat, partName = '') => {
   // type group (e.g. any brand's headphones land in 'سماعات ومايكات').
   const genericBuckets = ['أقسام عامة', 'اكسسوارات', '1', 'tools', 'iphone', 'macbook', 'samsung', 'xiaomi', 'huawei', 'oppo', 'realme', 'infinix', 'tecno', 'apple', 'general', 'other', 'misc', 'accessories'];
   if (genericBuckets.includes(lowerCleaned) || genericBuckets.includes(cleaned)) {
-    const n = full.replace(/[ً-ْ]/g, '');
+    const n = `${className} ${cleaned}`.replace(/[ً-ْ]/g, '');
     if (/(فلاتة|فلاتات|بورد شحن)/i.test(n)) return 'فلاتات وبورد شحن';
     if (/(اسكرين|سكرين|واقي|screen protector|tempered|lens protector|حماية عدسة|حماية كاميرا)/i.test(n)) return 'اسكرينات وحماية كاميرا';
     if (/(شاشة|شاشات|باغة|باغات|\blcd\b|\boled\b|تاتش)/i.test(n)) return 'شاشات كاملة';
@@ -146,7 +171,8 @@ export const normalizePartCategory = (rawCat, partName = '') => {
     if (/(ظهر|شاسيه|بصمة|هاوس|back glass)/i.test(n)) return 'ظهر وشاسيه وبصمة';
     if (/(سماع|ايربود|إيربود|airpod|earbud|earphone|headphone|headset|مايك|microphone|\bbuds\b)/i.test(n)) return 'سماعات ومايكات';
     if (/(سبيكر|مكبر صوت|speaker|soundbar)/i.test(n)) return 'سبيكر ومكبرات صوت';
-    if (/(ساعة|ساعات|سوار|smart ?watch|\bwatch\b|fitness tracker|تراكر|\bband\b|strap|whoop)/i.test(n)) return 'ساعات وأساور ذكية';
+    if (/(كابل|كيبل|وصلة|cable)/i.test(n) && /(ساعة|watch)/i.test(n)) return 'كابلات ومحولات';
+    if (/(ساعة ذكية|ساعات ذكية|ساعة|سوار|smart ?watch|\bwatch\b|fitness tracker|تراكر|strap|whoop)/i.test(n)) return 'ساعات وأساور ذكية';
     if (/(باور بانك|power ?bank)/i.test(n)) return 'باور بانك';
     if (/(شاحن|charger|charging)/i.test(n)) return 'شواحن';
     if (/(كابل|كيبل|وصلة|cable|otg|aux|hdmi|محول|adapter)/i.test(n)) return 'كابلات ومحولات';
@@ -184,3 +210,19 @@ export const isOrPrefixedName = v => /^OR[\s\-_]/.test(String(v || '').toUpperCa
 
 // Display-only helper: strips 'OR - ' prefix at render time without mutating DB records
 export const stripOrPrefix = (str) => String(str || '').replace(/^OR\s*-\s*/i, '').trim();
+
+// Some imported "brands" are really category phrases (Screen protector,
+// جرابات وحماية iPhone…). They pollute the brand filter; the products stay
+// reachable through categories and search.
+const CATEGORY_LIKE_BRANDS = new Set([
+  'screen protector', 'اكسسوارات', 'إلكترونيات وإكسسوارات ذكية',
+  'ساعات وأساور ذكية', 'سماعات ومايكات', 'سماعات', 'ساعة', 'سماعة',
+  'باور بانك', 'شواحن', 'كابلات ومحولات', 'جرابات الموبايل', 'بطاريات',
+  'شاشات كاملة', 'كاميرات', 'سبيكر ومكبرات صوت'
+]);
+export const isCategoryLikeBrand = (name) => {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return false;
+  if (CATEGORY_LIKE_BRANDS.has(n)) return true;
+  return /جرابات وحماية|واقي شاشة|screen protector/i.test(n);
+};

@@ -2466,8 +2466,17 @@ export function renderAdminStorefrontCms(ctx) {
  )}
 
  {(!newBarForm.sourceType || newBarForm.sourceType === 'manual') && (
+ <div className="space-y-2">
+ <input
+ value={newBarForm.pickerQuery || ''}
+ onChange={e => setNewBarForm(prev => ({ ...prev, pickerQuery: e.target.value }))}
+ placeholder="ابحث بالاسم أو الكود في كل الكتالوج…"
+ className="w-full p-2.5 rounded-xl border border-line font-bold text-sm"
+ />
  <div className="flex flex-wrap gap-1.5 p-2 bg-surface rounded-xl border border-line">
- {parts.slice(0, 60).map(pt => {
+ {(newBarForm.pickerQuery
+ ? parts.filter(pt => `${pt.name || ''} ${pt.sku || ''}`.toLowerCase().includes(String(newBarForm.pickerQuery).toLowerCase())).slice(0, 60)
+ : parts.slice(0, 60)).map(pt => {
  const selected = newBarForm.selectedPartIds.includes(pt.id);
  return (
  <button
@@ -2490,6 +2499,7 @@ export function renderAdminStorefrontCms(ctx) {
  );
  })}
  </div>
+ </div>
  )}
 
  <button type="submit" className="px-6 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-black shadow-sm">
@@ -2503,6 +2513,10 @@ export function renderAdminStorefrontCms(ctx) {
  <div>
  <div className="font-black text-fg text-sm">{bar.title}</div>
  <div className="text-[11px] text-muted">{bar.subtitle}</div>
+ {(!bar.sourceType || bar.sourceType === 'manual') && Array.isArray(bar.partIds) && (() => {
+ const avail = bar.partIds.filter(id => { const pt = parts.find(p => String(p.id) === String(id)); return pt && !pt.soldOut && Number(pt.stock || 0) > 0; }).length;
+ return <div className={`text-[11px] font-black ${avail === 0 ? 'text-rose-500' : 'text-emerald-500'}`}>{avail === 0 ? '⚠ لا توجد منتجات متاحة فعليًا — البار يظهر فارغًا للزوار، أعد اختيار المنتجات' : `${avail} منتج متاح فعليًا من ${bar.partIds.length}`}</div>;
+ })()}
  </div>
  <div className="flex items-center gap-1.5 shrink-0">
  <button
