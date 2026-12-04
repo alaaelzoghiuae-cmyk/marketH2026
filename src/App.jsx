@@ -963,13 +963,11 @@ const uploadBlobToStorage = async (blob, folder, ext, contentType) => {
       const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const uploadRes = await fetch(`${sbUrl}/storage/v1/object/product-images/${fileName}`, {
         method: 'POST',
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`,
+        headers: sbHeaders(sbKey, {
           'Content-Type': contentType,
           'x-upsert': 'true',
           'cache-control': '31536000'
-        },
+        }),
         body: blob
       });
       if (uploadRes.ok) return `${sbUrl}/storage/v1/object/public/product-images/${fileName}`;
@@ -1716,6 +1714,10 @@ const toSnakeCaseRow = (row, tableName = '', rowIndex = 0) => {
       rawSnake.low_stock_threshold = Number(rawSnake.low_stock_threshold) || 5;
       rawSnake.max_order_qty = Number(rawSnake.max_order_qty) || 10;
       rawSnake.cost_price = Number(rawSnake.cost_price) || 0;
+      // Never overwrite a real purchase cost with 0 just because costs were
+      // not loaded in this session (cost_price is a locked column; the admin
+      // cost map marks rows _costLoaded when the true cost was fetched).
+      if (!row._costLoaded && !(Number(rawSnake.cost_price) > 0)) delete rawSnake.cost_price;
       rawSnake.base_price = Number(rawSnake.base_price) || 0;
       rawSnake.waitlist_count = Number(rawSnake.waitlist_count) || 0;
       rawSnake.sold_out = Boolean(rawSnake.sold_out);
@@ -2455,7 +2457,7 @@ const sbFetchTable = async (tableName, select = null, query = null, forceNetwork
     try {
       if (Array.isArray(rows) && resolveActualTableName(tableName) === 'spare_parts' && (appPortal === 'admin' || adminAuthenticated) && getAdminJwt()) {
         const costs = await loadAdminCostMap();
-        if (costs) return rows.map(r => (r && costs[String(r.id)] !== undefined ? { ...r, costPrice: costs[String(r.id)] } : r));
+        if (costs) return rows.map(r => (r && costs[String(r.id)] !== undefined ? { ...r, costPrice: costs[String(r.id)], _costLoaded: true } : r));
       }
     } catch (e) {}
     return rows;
@@ -2468,6 +2470,20 @@ const loadAdminCostMap = async () => {
     if (adminCostCacheRef.current.map && Date.now() - adminCostCacheRef.current.ts < 300000) return adminCostCacheRef.current.map;
     try {
       const { sbUrl, sbKey } = getSupabaseConfig();
+      // Preferred: admin-only RPC (sql-37). The old spare_parts_private view
+      // does not exist on the live DB, so every call used to 404 and costs
+      // silently stayed 0 in the dashboard.
+      const rpcRes = await fetch(`${sbUrl}/rest/v1/rpc/get_admin_part_costs`, {
+        method: 'POST',
+        headers: sbHeaders(sbKey, { 'Content-Type': 'application/json' }),
+        body: '{}'
+      });
+      if (rpcRes.ok) {
+        const map = {};
+        (await rpcRes.json()).forEach(x => { map[String(x.id)] = x.cost_price; });
+        adminCostCacheRef.current = { ts: Date.now(), map, notFound: false };
+        return map;
+      }
       const r = await fetch(`${sbUrl}/rest/v1/spare_parts_private?select=part_id,cost_price&limit=5000`, { headers: sbHeaders(sbKey) });
       if (r.status === 404) {
         adminCostCacheRef.current = { ts: Date.now(), map: null, notFound: true };
@@ -2718,7 +2734,11 @@ const sbUpsert = async (tableName, recordOrArray) => {
           let subGroupsOk = true;
           let retryMissingCol = false;
           for (const subPayload of keyGroups.values()) {
-            const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}`, {
+            // site_settings.credentials and spare_parts.cost_price are locked
+            // columns: RETURNING * would fail the whole write with 42501.
+            // Ask PostgREST to return only id,updated_at for those tables.
+            const selectParam = (realTable === 'site_settings' || realTable === 'spare_parts') ? '?select=id,updated_at' : '';
+            const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}${selectParam}`, {
               method: 'POST',
               headers: sbHeaders(sbKey, {
                 Prefer: preferHeader
@@ -2883,7 +2903,8 @@ const sbDelete = async (tableName, id) => {
       // that as success, so items "deleted" from a session without the admin
       // JWT stayed in the database forever (the recurring كسر زيرو bug).
       // return=representation makes the truth checkable: no row back = no delete.
-      const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
+      const delSelect = (realTable === 'site_settings' || realTable === 'spare_parts') ? '&select=id' : '';
+      const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}${delSelect}`, {
         method: 'DELETE',
         headers: sbHeaders(sbKey, { Prefer: 'return=representation' })
       });
@@ -6536,7 +6557,7 @@ const flushSettingsNetworkPost = async () => {
     }
     let directOk = false;
     try {
-      const r = await fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id`, {
+      const r = await fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id&select=id,updated_at`, {
         method: 'POST',
         headers: sbHeaders(p.sbKey, { Prefer: 'resolution=merge-duplicates,return=representation' }),
         body: JSON.stringify([{
@@ -6559,14 +6580,14 @@ const flushSettingsNetworkPost = async () => {
       // the UI claimed success. The RPC authorizes via is_admin() OR the
       // owner credentials — same gate as admin_publish_site_config.
       let rpcOk = false;
-      if (p.creds && p.creds.u) {
+      if (getAdminJwt() || (p.creds && p.creds.u)) {
         try {
           const rr = await fetch(`${p.sbUrl}/rest/v1/rpc/admin_save_site_settings`, {
             method: 'POST',
             headers: sbHeaders(p.sbKey, { 'Content-Type': 'application/json' }),
             body: JSON.stringify({
-              p_username: p.creds.u,
-              ['p_pass' + 'word']: p.creds.p,
+              p_username: (p.creds && p.creds.u) || '',
+              ['p_pass' + 'word']: (p.creds && p.creds.p) || '',
               p_settings: scrubbed,
               p_currencies: latestCurrenciesRef.current,
               p_notifications: latestNotificationsRef.current
@@ -8320,7 +8341,7 @@ const handleResolveReturn = async (retId, decision, restockHealthy, adminNote) =
     };
     setReturnsList(prev => prev.map(r => (r.id === retId ? updatedRet : r)));
     markLocalUpsert('returnsList', updatedRet);
-    const okRetSave = await sbUpsert('returns', updatedRet);
+    const okRetSave = await sbUpsert('returns_list', updatedRet);
     if (!okRetSave) {
       setReturnsList(prev => prev.map(r => (r.id === targetRet.id ? targetRet : r)));
       markLocalUpsert('returnsList', targetRet);
@@ -9385,6 +9406,7 @@ const computeGmReportData = () => {
     let totalWalletUsedInOrdersBase = 0;
     let totalCashbackAwardedInOrdersBase = 0;
     let totalUnitsSold = 0;
+    let uncostedRevenueBase = 0;
 
     const productStatsMap = new Map();
     const categoryStatsMap = new Map();
@@ -9401,11 +9423,15 @@ const computeGmReportData = () => {
         const q = Number(it.qty) || Number(it.quantity) || 1;
         const partRef = parts.find(p => String(p.id) === String(it.partId || it.id));
         const sellP = Number(it.unitPriceBase) || Number(it.price) || Number(it.unitPrice) || Number(partRef?.basePrice) || 0;
-        const costP = Number(it.costPriceBase) || Number(partRef?.costPrice) || Math.round(sellP * 0.72);
+        // Never fabricate a cost: an unknown cost counts as 0 here and its
+        // revenue is tracked separately as uncosted (the old code invented
+        // 72% of the sale price, which made every profit report fiction).
+        const costP = Number(it.costPriceBase) || Number(partRef?.costPrice) || 0;
         const lineRev = q * sellP;
         const lineCost = q * costP;
         const lineProfit = lineRev - lineCost;
 
+        if (!costP) uncostedRevenueBase += lineRev;
         ordRevenue += lineRev;
         ordCost += lineCost;
         ordQty += q;
@@ -9588,6 +9614,7 @@ const computeGmReportData = () => {
       periodReturns,
       approvedReturnsLossBase,
       netOperatingProfitBase,
+      uncostedRevenueBase,
       profitMarginPct,
       averageOrderValueBase,
       paymentMethodsBreakdown: Array.from(paymentMethodStatsMap.values()),

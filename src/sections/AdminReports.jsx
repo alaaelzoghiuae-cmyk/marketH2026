@@ -58,7 +58,7 @@ export function renderGmReportDocumentContent(ctx, rep, forPrintModal = false) {
               </div>
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-line space-y-1">
                 <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-black">صافي الربح الفعلي للخزينة</div>
-                <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">+{formatMoney(rep.netOperatingProfitBase)}</div>
+                <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">{rep.netOperatingProfitBase < 0 ? '−' : '+'}{formatMoney(Math.abs(rep.netOperatingProfitBase))}</div>
                 <div className="text-[10px] text-emerald-600 dark:text-emerald-300 font-bold">متوسط الفاتورة (AOV): {formatMoney(rep.averageOrderValueBase)}</div>
               </div>
             </div>
