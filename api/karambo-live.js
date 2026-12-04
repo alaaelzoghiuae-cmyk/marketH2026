@@ -716,8 +716,8 @@ const NEWS_RSS_SOURCES = [
   { id: 'youm7', name: 'اليوم السابع - تكنولوجيا', url: 'https://www.youm7.com/rss/SectionRss?SectionID=332', filter: true },
   { id: 'gsmarena', name: 'GSMArena', url: 'https://www.gsmarena.com/rss-news-reviews.php3', filter: false, lang: 'en', max: 4 },
   // Google News (Arabic / Egypt edition) aggregates many Arabic outlets; each item keeps its real outlet name and links to the original article.
-  { id: 'gn_mobile', name: 'أخبار الموبايلات', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('موبايلات OR هواتف OR آيفون OR سامسونج OR شاومي when:7d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 8 },
-  { id: 'gn_tech', name: 'أخبار التقنية', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('تكنولوجيا الهواتف الذكية والذكاء الاصطناعي when:3d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 6 }
+  { id: 'gn_mobile', name: 'أخبار الموبايلات', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('موبايلات OR هواتف OR آيفون OR سامسونج OR شاومي when:7d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 4 },
+  { id: 'gn_tech', name: 'أخبار التقنية', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('تكنولوجيا الهواتف الذكية والذكاء الاصطناعي when:3d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 3 }
 ];
 const NEWS_MOBILE_RE = /موبايل|هاتف|هواتف|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|nothing|اندرويد|أندرويد|android|ios|سماعة|سماعات|ايربودز|airpods|buds|ساعة ذكية|ساعات ذكية|smartwatch|apple watch|هونر|معالج|سناب دراجون|snapdragon|ديمنسيتي|dimensity|شحن|بطارية/i;
 
@@ -851,7 +851,7 @@ function titleKey(t) {
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v30:${limit}`;
+  const ck = `news_v31:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 
@@ -903,7 +903,7 @@ async function fetchLiveNews(limit = 16) {
   // Enrich the visible head of the list from the publishers' own pages
   // (real hero photo + full body) before caching the result.
   if (articles.length > 0) {
-    const head = await mapLimit(articles.slice(0, 20), 4, enrichArticleFromPage);
+    const head = await mapLimit(articles.slice(0, 28), 4, enrichArticleFromPage);
     for (let i = 0; i < head.length; i++) if (head[i]) articles[i] = head[i];
   }
 
