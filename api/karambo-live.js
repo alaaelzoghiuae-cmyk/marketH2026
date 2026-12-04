@@ -712,7 +712,7 @@ const NEWS_RSS_SOURCES = [
   { id: 'arabhardware', name: 'عرب هاردوير', url: 'https://arabhardware.net/feed', filter: true },
   { id: 'tech-wd', name: 'تك دبليو دي', url: 'https://www.tech-wd.com/wd/feed/', filter: true },
   { id: 'aitnews', name: 'عالم التقنية', url: 'https://aitnews.com/feed/', filter: true },
-  { id: 'asharq', name: 'الشرق للأخبار', url: 'https://asharq.com/rss.xml', filter: true, max: 8 },
+  { id: 'asharq', name: 'الشرق للأخبار', url: 'https://asharq.com/rss.xml', filter: true, titleFilter: true, max: 8 },
   { id: 'youm7', name: 'اليوم السابع - تكنولوجيا', url: 'https://www.youm7.com/rss/SectionRss?SectionID=332', filter: true },
   { id: 'gsmarena', name: 'GSMArena', url: 'https://www.gsmarena.com/rss-news-reviews.php3', filter: false, lang: 'en', max: 4 },
   // Google News (Arabic / Egypt edition) aggregates many Arabic outlets; each item keeps its real outlet name and links to the original article.
@@ -743,7 +743,11 @@ export function parseRssToNews(xml, src) {
       (raw.match(/<media:content[^>]+url=["']([^"']+)["']/i) || [])[1] ||
       (html.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || '';
     const text = `${title} ${stripHtml(html)}`;
-    if (src.filter && !NEWS_MOBILE_RE.test(text)) continue;
+    // Firehose (general-news) feeds: judge relevance by the TITLE only. Long
+    // political bodies routinely contain words like «هاتفي» or «ذكاء» and were
+    // leaking politics into a mobile-news service.
+    const filterText = src.titleFilter ? title : text;
+    if (src.filter && !NEWS_MOBILE_RE.test(filterText)) continue;
     const d = pub ? new Date(pub) : null;
     const art = rewriteAndAnalyzeArticle({
       id: `news_${src.id}_${Buffer.from(link || title).toString('base64').replace(/[^a-z0-9]/gi, '').slice(-14)}`,
@@ -847,7 +851,7 @@ function titleKey(t) {
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v29:${limit}`;
+  const ck = `news_v30:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 

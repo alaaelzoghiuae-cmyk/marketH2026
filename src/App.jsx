@@ -6510,9 +6510,30 @@ const flushSettingsNetworkPost = async () => {
     settingsNetPayloadRef.current = null;
     if (!p) return;
     await ensureAdminJwtFresh();
-    const scrubbed = p.settings?.mobilePushConfig?.telegramBotToken
+    let scrubbed = p.settings?.mobilePushConfig?.telegramBotToken
       ? { ...p.settings, mobilePushConfig: { ...p.settings.mobilePushConfig, telegramBotToken: '' } }
       : p.settings;
+    // Cross-browser overwrite guard: settings are posted as ONE full snapshot,
+    // so a stale tab/browser used to wipe newer edits made elsewhere (e.g. a
+    // ticker enabled on the owner's main browser vanished after any save from
+    // a second browser). If the server copy is newer than the snapshot this
+    // client started from, apply ONLY the keys this client actually changed
+    // on top of the server's current settings instead of replacing them all.
+    if (Array.isArray(p.changedKeys) && p.changedKeys.length > 0) {
+      try {
+        const gr = await fetch(`${p.sbUrl}/rest/v1/site_settings?id=eq.main&select=settings`, { headers: sbHeaders(p.sbKey, { 'Cache-Control': 'no-cache' }) });
+        if (gr.ok) {
+          const rows = await gr.json().catch(() => []);
+          const serverSettings = Array.isArray(rows) && rows[0] ? rows[0].settings : null;
+          if (serverSettings && Number(serverSettings._updatedAt || 0) > Number(p.baseUpdatedAt || 0)) {
+            const merged = { ...serverSettings };
+            p.changedKeys.forEach((k) => { merged[k] = scrubbed[k]; });
+            merged._updatedAt = scrubbed._updatedAt;
+            scrubbed = merged;
+          }
+        }
+      } catch {}
+    }
     try {
       const r = await fetch(`${p.sbUrl}/rest/v1/site_settings?on_conflict=id`, {
         method: 'POST',
@@ -6585,7 +6606,9 @@ const saveSiteSettingsImmediate = (updater) => {
               });
             }
           });
-          settingsNetPayloadRef.current = { sbUrl, sbKey, settings: next, currencies, notifications, changedFlagRows };
+          const changedKeys = [];
+          Object.keys(next).forEach((k) => { if (prev[k] !== next[k]) changedKeys.push(k); });
+          settingsNetPayloadRef.current = { sbUrl, sbKey, settings: next, currencies, notifications, changedFlagRows, changedKeys, baseUpdatedAt: prev._updatedAt || 0 };
           if (settingsNetTimerRef.current) clearTimeout(settingsNetTimerRef.current);
           settingsNetTimerRef.current = setTimeout(flushSettingsNetworkPost, 900);
         }
