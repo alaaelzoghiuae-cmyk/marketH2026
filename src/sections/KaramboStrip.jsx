@@ -30,7 +30,7 @@ export function renderKaramboStrip(ctx) {
   const { karamboCfg, setClientTab, setKaramboUi } = ctx;
   const cfg = mergeKaramboCfg(karamboCfg);
   if (cfg.enabled === false) return null;
-  const services = getOrderedKaramboServices(cfg).filter((s) => s.enabled);
+  const services = getOrderedKaramboServices(cfg).filter((s) => s.enabled && s.id !== 'lostphones');
   if (!services.length) return null;
 
   const go = (page) => {

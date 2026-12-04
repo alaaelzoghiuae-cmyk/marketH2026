@@ -3,7 +3,7 @@ import { getPaymentMethods } from '../lib/utils.jsx';
 import { CREDIT_PAYMENT_ID } from '../data/constants.jsx';
 
 export function renderCheckoutView(ctx) {
-  const { appliedPromo, appliedReferralClient, cartSummary, checkoutAddressChoice, currentClient, customAddressText, formatMoney, handleApplyReferralCode, handlePlaceOrder, hasClientAlreadyUsedReferral, orderNotes, paymentMethod, placingOrder, promoCodeInput, promoCodes, referralCodeInput, renderCashierImpulseShelf, renderFreeShippingProgressBar, renderSmartCrossSellBundles, setAppliedPromo, setAppliedReferralClient, setCart, setCheckoutAddressChoice, setClientTab, setCustomAddressText, setLoginModalOpen, setOrderNotes, setPaymentMethod, setPromoCodeInput, setReferralCodeInput, setUseWalletBalance, showToast, siteSettings, updateCartQty, useFlag, useWalletBalance } = ctx;
+  const { appliedPromo, appliedReferralClient, cartSummary, checkoutAddressChoice, currentClient, customAddressText, formatMoney, handleApplyReferralCode, handlePlaceOrder, hasClientAlreadyUsedReferral, orderNotes, paymentMethod, placingOrder, promoCodeInput, promoCodes, referralCodeInput, renderCashierImpulseShelf, renderFreeShippingProgressBar, renderSmartCrossSellBundles, sbCallRpcJson, setAppliedPromo, setAppliedReferralClient, setCart, setCheckoutAddressChoice, setClientTab, setCustomAddressText, setLoginModalOpen, setOrderNotes, setPaymentMethod, setPromoCodeInput, setReferralCodeInput, setUseWalletBalance, showToast, siteSettings, updateCartQty, useFlag, useWalletBalance } = ctx;
     if (!currentClient) {
       return (
         <div className="max-w-xl mx-auto my-12 bg-surface p-8 rounded-2xl border border-line text-center space-y-4">
@@ -329,16 +329,32 @@ export function renderCheckoutView(ctx) {
                   />
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!currentClient) {
                         showToast('⚠️ لازم تسجّل دخول برقم تليفونك أو حسابك الأول قبل استخدام أي كوبون أو هدية!', 'warning');
                         setLoginModalOpen(true);
                         return;
                       }
                       const codeClean = promoCodeInput.trim().toUpperCase();
-                      const foundPromo = promoCodes.find(
+                      let foundPromo = promoCodes.find(
                         p => String(p?.code || '').toUpperCase() === codeClean && p.active
                       );
+                      if (!foundPromo && sbCallRpcJson) {
+                        // The promo table is no longer readable by visitors
+                        // (it leaked every code + value). Validate typed
+                        // codes against the server instead.
+                        try {
+                          const v = await sbCallRpcJson('validate_promo_code', { p_code: codeClean, p_subtotal: cartSummary.subtotalBase });
+                          if (v && v.valid) {
+                            foundPromo = {
+                              id: `rpc_${v.code}`, code: v.code, type: v.type, value: v.value,
+                              maxDiscountCap: v.max_discount_cap || 0, minOrderAmount: v.min_order_amount || 0,
+                              expiryDate: '', usedCount: 0, usageLimit: 0,
+                              description: v.description || 'كود خصم', active: true, _viaRpc: true
+                            };
+                          }
+                        } catch {}
+                      }
                       if (!foundPromo) {
                         showToast('كود الخصم مش صالح أو غير مفعّل!', 'warning');
                         return;

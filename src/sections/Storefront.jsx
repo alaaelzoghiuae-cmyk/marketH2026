@@ -445,11 +445,11 @@ export function renderClientHeader(ctx) {
       }`;
 
     const karamboNavItems = (() => {
-      if (_karamboNavMemo.cfg === ctx.karamboCfg && _karamboNavMemo.setter === ctx.setKaramboUi) return _karamboNavMemo.items;
+      if (_karamboNavMemo.cfg === ctx.karamboCfg && _karamboNavMemo.setter === ctx.setKaramboUi && _karamboNavMemo.mp === !!ctx.siteSettings?.enableMarketplace) return _karamboNavMemo.items;
       let items = [];
       try {
         const kc = mergeKaramboCfg(ctx.karamboCfg);
-        const svcs = kc.enabled === false ? [] : getOrderedKaramboServices(kc).filter(x => x.enabled);
+        const svcs = kc.enabled === false ? [] : getOrderedKaramboServices(kc).filter(x => x.enabled && (x.id !== 'lostphones' || ctx.adminAuthenticated));
         if (svcs.length) {
         const goK = (page) => {
           if (ctx.trackKaramboEvent) ctx.trackKaramboEvent('visit', page);
@@ -467,8 +467,10 @@ export function renderClientHeader(ctx) {
         }];
         }
       } catch (e) { items = []; }
-      items = [...items, { id: 'sell', label: 'بيع عندنا', emoji: '🏷️', go: () => { window.location.hash = '#/sell'; ctx.setClientTab('sell'); window.scrollTo({ top: 0 }); } }];
-      _karamboNavMemo = { cfg: ctx.karamboCfg, setter: ctx.setKaramboUi, items };
+      if (ctx.siteSettings?.enableMarketplace) {
+        items = [...items, { id: 'sell', label: 'بيع عندنا', emoji: '🏷️', go: () => { window.location.hash = '#/sell'; ctx.setClientTab('sell'); window.scrollTo({ top: 0 }); } }];
+      }
+      _karamboNavMemo = { cfg: ctx.karamboCfg, setter: ctx.setKaramboUi, mp: !!ctx.siteSettings?.enableMarketplace, items };
       return items;
     })();
 

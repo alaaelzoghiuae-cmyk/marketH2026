@@ -177,7 +177,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     orders.forEach(o => {
       const st = o.status || 'غير محدد';
       statusMap[st] = (statusMap[st] || 0) + 1;
-      if (st !== 'ملغي') totalRev += Number(o.total || 0);
+      if (st !== 'ملغي') totalRev += Number(o.totalBase ?? o.total ?? 0);
       if (st === 'تم التسليم') delivered += 1;
     });
     const aov = orders.length ? Math.round(totalRev / orders.length) : 0;
@@ -192,7 +192,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     orders.forEach(o => {
       if (o.status === 'ملغي') return;
       const cid = String(o.clientId || o.clientName || 'unknown');
-      spendByClient.set(cid, (spendByClient.get(cid) || 0) + Number(o.total || 0));
+      spendByClient.set(cid, (spendByClient.get(cid) || 0) + Number(o.totalBase ?? o.total ?? 0));
       countByClient.set(cid, (countByClient.get(cid) || 0) + 1);
     });
     const repeatClients = [...countByClient.values()].filter(c => c >= 2).length;
@@ -553,7 +553,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
           <div className="p-5 rounded-2xl bg-surface border border-line space-y-3">
             <h3 className="text-sm font-black text-fg flex items-center gap-2"><Download className="w-4 h-4 text-emerald-600" /> مركز التصدير السريع (CSV UTF-8 متوافق مع Excel)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <button type="button" onClick={() => downloadCsv('orders.csv', ['ID', 'Client', 'Status', 'Total', 'Date'], orders.map(o => [o.id, o.clientName, o.status, o.total, o.createdAt || o.created_at]))} className="p-3 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-xs font-extrabold text-fg">
+              <button type="button" onClick={() => downloadCsv('orders.csv', ['ID', 'Client', 'Status', 'Total', 'Date'], orders.map(o => [o.id, o.clientName, o.status, o.totalBase ?? o.total, o.createdAt || o.created_at]))} className="p-3 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-xs font-extrabold text-fg">
                 تصدير الطلبات ({orders.length})
               </button>
               <button type="button" onClick={() => downloadCsv('products.csv', ['ID', 'SKU', 'Name', 'Category', 'Price', 'Stock'], parts.map(p => [p.id, p.sku, p.name, p.category, p.basePrice, p.stock]))} className="p-3 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-xs font-extrabold text-fg">
