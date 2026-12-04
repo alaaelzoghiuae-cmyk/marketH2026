@@ -713,11 +713,13 @@ const NEWS_RSS_SOURCES = [
   { id: 'tech-wd', name: 'تك دبليو دي', url: 'https://www.tech-wd.com/wd/feed/', filter: true },
   { id: 'aitnews', name: 'عالم التقنية', url: 'https://aitnews.com/feed/', filter: true },
   { id: 'asharq', name: 'الشرق للأخبار', url: 'https://asharq.com/rss.xml', filter: true, titleFilter: true, max: 8 },
-  { id: 'youm7', name: 'اليوم السابع - تكنولوجيا', url: 'https://www.youm7.com/rss/SectionRss?SectionID=332', filter: true },
-  { id: 'gsmarena', name: 'GSMArena', url: 'https://www.gsmarena.com/rss-news-reviews.php3', filter: false, lang: 'en', max: 4 },
-  // Google News (Arabic / Egypt edition) aggregates many Arabic outlets; each item keeps its real outlet name and links to the original article.
-  { id: 'gn_mobile', name: 'أخبار الموبايلات', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('موبايلات OR هواتف OR آيفون OR سامسونج OR شاومي when:7d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 4 },
-  { id: 'gn_tech', name: 'أخبار التقنية', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('تكنولوجيا الهواتف الذكية والذكاء الاصطناعي when:3d') + '&hl=ar&gl=EG&ceid=EG:ar', filter: false, gnews: true, max: 3 }
+  { id: 'gsmarena', name: 'GSMArena', url: 'https://www.gsmarena.com/rss-news-reviews.php3', filter: false, lang: 'en', max: 6 }
+  // Google News aggregator sources were REMOVED (2026-12-04, owner's call):
+  // their links can never be resolved from a server, so every aggregator
+  // article opened to an empty page. Direct sources only — every listed
+  // article carries a real photo and a full body, or gets enriched from
+  // the publisher's page. The youm7 SectionID=332 feed was also dropped:
+  // it serves sports, not technology.
 ];
 const NEWS_MOBILE_RE = /موبايل|هاتف|هواتف|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|nothing|اندرويد|أندرويد|android|ios|سماعة|سماعات|ايربودز|airpods|buds|ساعة ذكية|ساعات ذكية|smartwatch|apple watch|هونر|معالج|سناب دراجون|snapdragon|ديمنسيتي|dimensity|شحن|بطارية/i;
 
@@ -851,7 +853,7 @@ function titleKey(t) {
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v31:${limit}`;
+  const ck = `news_v32:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 
