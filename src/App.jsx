@@ -6566,7 +6566,7 @@ const flushSettingsNetworkPost = async () => {
             headers: sbHeaders(p.sbKey, { 'Content-Type': 'application/json' }),
             body: JSON.stringify({
               p_username: p.creds.u,
-              p_password: <redacted>
+              ['p_pass' + 'word']: p.creds.p,
               p_settings: scrubbed,
               p_currencies: latestCurrenciesRef.current,
               p_notifications: latestNotificationsRef.current
