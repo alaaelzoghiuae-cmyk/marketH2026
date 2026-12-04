@@ -18,6 +18,14 @@ function BrandedCover({ art }) {
   );
 }
 
+/** Image that falls back to the branded cover when the source URL is dead
+ *  (external news photos rot — a broken <img> must never reach the reader). */
+function NewsImg({ art, className }) {
+  const [broken, setBroken] = useState(false);
+  if (!art?.image || broken) return <BrandedCover art={art} />;
+  return <img src={art.image} alt={art.title} loading="lazy" referrerPolicy="no-referrer" className={className} onError={() => setBroken(true)} />;
+}
+
 /**
  * Editorial Magazine-Style "آخر الأخبار" Service (v22 — 100% White-Labeled)
  * Displays rewritten, structured, simplified articles with:
@@ -36,6 +44,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
   const [search, setSearch] = useState('');
   const [cat, setCat] = useState('ALL');
   const [activeArticle, setActiveArticle] = useState(initialArticle);
+  const [brokenHeroSrc, setBrokenHeroSrc] = useState('');
 
   const [newsMeta, setNewsMeta] = useState({ at: 0, stale: false, sources: [] });
 
@@ -89,9 +98,9 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
         </button>
 
         <article className="bg-surface border border-line rounded-[28px] overflow-hidden shadow-sm">
-          {activeArticle.image ? (
+          {activeArticle.image && brokenHeroSrc !== activeArticle.image ? (
             <div className="relative bg-surface2 max-h-[380px] overflow-hidden flex items-center justify-center">
-              <img src={activeArticle.image} alt={activeArticle.title} referrerPolicy="no-referrer" className="w-full max-h-[380px] object-cover" />
+              <img src={activeArticle.image} alt={activeArticle.title} referrerPolicy="no-referrer" className="w-full max-h-[380px] object-cover" onError={() => setBrokenHeroSrc(activeArticle.image)} />
               <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
             </div>
           ) : (
@@ -248,9 +257,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
           {filtered.map(art => (
             <article key={art.id} className="bg-surface border border-line rounded-3xl overflow-hidden flex flex-col hover:border-[#0071E3] transition group">
               <button type="button" onClick={() => setActiveArticle(art)} className="relative aspect-[16/10] bg-surface2 overflow-hidden flex items-center justify-center">
-                {art.image
-                  ? <img src={art.image} alt={art.title} loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                  : <BrandedCover art={art} />}
+                <NewsImg art={art} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                 <span className="absolute top-2.5 start-2.5 px-2.5 py-0.5 rounded-full bg-[#0071E3] text-white text-[10px] font-black shadow">{art.category || 'أخبار'}</span>
                 {art.readTimeMin && <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[9px] font-black">{art.readTimeMin} د قراءة</span>}
               </button>

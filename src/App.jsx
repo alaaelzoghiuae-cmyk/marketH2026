@@ -513,6 +513,15 @@ const [appPortal, setAppPortal] = useState(() => {
   });
 const [activeRole, setActiveRole] = useState(() => loadPersisted('activeClientRole', 'guest'));
 const [clientTab, setClientTab] = useState('home');
+// Leaving the marketplace tab must clear its #/sell hash — otherwise the
+// URL (and the lazy marketplace host) stay stuck on "sell" forever.
+useEffect(() => {
+    try {
+      if (clientTab !== 'sell' && String(window.location.hash || '').startsWith('#/sell')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+      }
+    } catch {}
+  }, [clientTab]);
 useEffect(() => {
     if (clientTab === 'search' && pendingScrollToProductsRef.current) {
       pendingScrollToProductsRef.current = false;
@@ -591,9 +600,31 @@ useEffect(() => {
           read: false,
           orderId: o.id
         }));
-      return missing.length ? [...missing, ...prev] : prev;
+      return missing.length ? mergeNotificationsSafely(missing, prev) : prev;
     });
   }, [adminAuthenticated, orders]);
+  // Hydrate read/archived/deleted states from the server once per admin
+  // session — this function existed in reliabilityEngine but was never
+  // called, so notification states never synced across devices/browsers
+  // and read notifications kept resurrecting as unread.
+  const notifHydratedRef = useRef(false);
+  useEffect(() => {
+    if (!adminAuthenticated || notifHydratedRef.current) return;
+    notifHydratedRef.current = true;
+    (async () => {
+      try {
+        const actorIds = ['admin'];
+        const legacyUser = (adminCredentials?.username || '').trim();
+        if (legacyUser && legacyUser !== 'admin') actorIds.push(legacyUser);
+        for (const aid of actorIds) {
+          const m = await sbCallRpcJson('get_notification_states', { p_actor_type: 'admin', p_actor_id: aid });
+          if (m && typeof m === 'object') hydrateServerNotificationStates(m, 'admin');
+        }
+        // Re-apply states to whatever is already in the list.
+        setNotifications(prev => mergeNotificationsSafely([], prev));
+      } catch {}
+    })();
+  }, [adminAuthenticated]);
 const [adminReqPwMap, setAdminReqPwMap] = useState({});
 useEffect(() => {
     if (!adminAuthenticated) return;
@@ -4208,7 +4239,7 @@ useEffect(() => {
                   }
                 } catch (e) {}
                 const notif = {
-                  id: `ntf_rt_${Date.now()}`,
+                  id: `ntf_ord_${camelRow.id}`,
                   target: 'admin',
                   type: 'new_order',
                   title: `⚡ أوردر جديد فوري (${camelRow.id})`,
@@ -4217,7 +4248,7 @@ useEffect(() => {
                   read: false,
                   orderId: camelRow.id
                 };
-                setNotifications(prev => [notif, ...prev]);
+                setNotifications(prev => (prev.some(n => n && (n.id === notif.id || n.orderId === camelRow.id)) ? prev : [notif, ...prev]));
                 if (appPortal === 'admin' || adminAuthenticated) {
                   showToast(`⚡ وصل أوردر جديد الآن: ${camelRow.id} (${camelRow.clientName || ''})`, 'success');
                 }
@@ -4321,7 +4352,7 @@ useEffect(() => {
                 playNotificationSound();
                 brandNew.forEach(bo => {
                   const notif = {
-                    id: `ntf_poll_${bo.id}_${Date.now()}`,
+                    id: `ntf_ord_${bo.id}`,
                     target: 'admin',
                     type: 'new_order',
                     title: `🔔 طلبية جديدة #${bo.id} (${bo.clientName || 'عميل'})`,
@@ -6983,9 +7014,9 @@ const partPassesStoreFilters = (part, ignoreCategory = false) => {
     }
     if (!ignoreCategory && selectedCategory !== 'ALL' && normalizePartCategory(part.category, part.name) !== normalizePartCategory(selectedCategory)) return false;
 
-    if (storeStockFilter === 'IN_STOCK' && part.stock <= 0) return false;
-    if (storeStockFilter === 'LOW_STOCK' && (part.stock <= 0 || part.stock > part.lowStockThreshold)) return false;
-    if (storeStockFilter === 'OUT_OF_STOCK' && part.stock > 0) return false;
+    if (storeStockFilter === 'IN_STOCK' && (part.stock <= 0 || part.soldOut)) return false;
+    if (storeStockFilter === 'LOW_STOCK' && (part.stock <= 0 || part.soldOut || part.stock > part.lowStockThreshold)) return false;
+    if (storeStockFilter === 'OUT_OF_STOCK' && part.stock > 0 && !part.soldOut) return false;
     if (storeStockFilter === 'FAVORITES' && !favoritePartIds.includes(String(part.id))) return false;
     if (storeStockFilter === 'DISCOUNTS' && !calculatePartPrice(part, currentGroup).hasDiscount) return false;
 
@@ -7362,9 +7393,24 @@ const placeOrderInner = async () => {
     // used at apply time: active, expiry, total usage limit, assigned user,
     // and per-user uses up to maxUsesPerUser.
     if (appliedPromo) {
-      const freshPromo = promoCodes.find(
+      let freshPromo = promoCodes.find(
         pc => String(pc.code || '').trim().toUpperCase() === String(appliedPromo.code || '').trim().toUpperCase()
       );
+      if (!freshPromo && appliedPromo.code) {
+        // Visitors no longer hold the promo table locally — revalidate
+        // against the server (validate_promo_code) instead of rejecting.
+        try {
+          const v = await sbCallRpcJson('validate_promo_code', { p_code: String(appliedPromo.code || ''), p_subtotal: cartSummary.subtotalBase });
+          if (v && v.valid) {
+            freshPromo = {
+              code: v.code, type: v.type, value: v.value,
+              maxDiscountCap: v.max_discount_cap || 0, minOrderAmount: v.min_order_amount || 0,
+              expiryDate: '', usedCount: 0, usageLimit: 0,
+              description: v.description || '', active: true, _viaRpc: true
+            };
+          }
+        } catch {}
+      }
       if (!freshPromo || freshPromo.active === false) {
         setAppliedPromo(null);
         showToast(`تم رفض الكوبون (${appliedPromo.code}) عند إنشاء الطلب لأنه لم يعد مفعّلاً.`, 'error');
@@ -8906,6 +8952,12 @@ const handleDeletePart = (partObj) => {
           return;
         }
         clearPendingDeletes('parts', partObj.id);
+        // Remove the deleted part from every showcase bar — dead ids used to
+        // linger forever, leaving bars that render 0 products while the
+        // dashboard badge still claimed they were fine.
+        setShowcaseBars(prev => (prev || []).map(b => (b && Array.isArray(b.partIds) && b.partIds.some(id => String(id) === String(partObj.id)))
+          ? { ...b, partIds: b.partIds.filter(id => String(id) !== String(partObj.id)) }
+          : b));
         auditAdminAction({ actor: adminSession?.username || 'admin', action: 'delete_part', entityType: 'spare_part', entityId: String(partObj.id), severity: 'warning', details: { name: partObj.name || '', sku: partObj.sku || '' } });
         showToast(`تم حذف قطعة الغيار "${partObj.name}" من الموديل والمخزن نهائياً.`, 'info');
       }
@@ -11363,7 +11415,7 @@ const searchActiveNow = clientTab === 'search';
     if (ids.length === 0) return { ok: true, updated: 0 };
     const isAdminActorNow = Boolean(adminAuthenticated && appPortal === 'admin') && scopeTarget !== 'client';
     const actorType = isAdminActorNow ? 'admin' : 'client';
-    const actorId = isAdminActorNow ? (adminCredentials?.username || 'admin') : String(activeRole || 'guest');
+    const actorId = isAdminActorNow ? 'admin' : String(activeRole || 'guest');
     const actorKey = getNotifActorKey(isAdminActorNow, activeRole);
 
     // 1. Persist locally IMMEDIATELY so even an instant refresh preserves read/archived/deleted state

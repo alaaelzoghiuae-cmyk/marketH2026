@@ -573,9 +573,16 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
+  // Live store scraping (Amazon/Noon) can hang 6s+ behind WAF block pages.
+  // The reference price comes from the fast path; live offers only enrich it,
+  // so they get a hard 1.6s budget instead of blocking the whole answer.
+  const liveWithBudget = Promise.race([
+    liveStoreOffers(region, cleanQ, { minPrice: meta.minPrice, maxPrice: meta.maxPrice }).catch(() => []),
+    new Promise(resolve => setTimeout(() => resolve([]), 1600))
+  ]);
   const [base, live] = await Promise.all([
     fetchSmartRegionPrice(rawQuery, region),
-    liveStoreOffers(region, cleanQ, { minPrice: meta.minPrice, maxPrice: meta.maxPrice }).catch(() => [])
+    liveWithBudget
   ]);
 
   const offers = (live || []).map(o => ({ store: o.storeLabel, price: o.price, currency: o.currency, url: o.url, rating: o.rating || 0, reviews: o.reviews || 0, title: o.name, image: o.image }));
@@ -722,6 +729,10 @@ const NEWS_RSS_SOURCES = [
   // it serves sports, not technology.
 ];
 const NEWS_MOBILE_RE = /موبايل|هاتف|هواتف|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|nothing|اندرويد|أندرويد|android|ios|سماعة|سماعات|ايربودز|airpods|buds|ساعة ذكية|ساعات ذكية|smartwatch|apple watch|هونر|معالج|سناب دراجون|snapdragon|ديمنسيتي|dimensity|شحن|بطارية/i;
+// Hard off-topic guard, applied to TITLES of every source: general tech
+// feeds (ArabHardware especially) run server/PC/gaming stories whose bodies
+// incidentally mention «معالج» or «بطارية» and slip past the mobile filter.
+const NEWS_EXCLUDE_RE = /سيرفر|خوادم|مركز بيانات|\baws\b|\bec2\b|mini\s*pc|ميني\s*(بي\s*سي|كمبيوتر)|steam|playstation|بلايستيشن|\bxbox\b|subnautica|بيتكوين|عملات مشفرة|تداول الأسهم|بورصة/i;
 
 function rssTag(block, tag) {
   const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
@@ -749,6 +760,7 @@ export function parseRssToNews(xml, src) {
     // political bodies routinely contain words like «هاتفي» or «ذكاء» and were
     // leaking politics into a mobile-news service.
     const filterText = src.titleFilter ? title : text;
+    if (NEWS_EXCLUDE_RE.test(title)) continue;
     if (src.filter && !NEWS_MOBILE_RE.test(filterText)) continue;
     const d = pub ? new Date(pub) : null;
     const art = rewriteAndAnalyzeArticle({
@@ -806,9 +818,20 @@ function extractMetaImage(html, baseUrl) {
 }
 
 function extractArticleRegion(html) {
-  const arts = [...html.matchAll(/<article[\s>][\s\S]*?<\/article>/gi)].map(x => x[0]);
+  const cleaned = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|nav|header|footer|aside|form|noscript)[\s>][\s\S]*?<\/\1>/gi, ' ');
+  const arts = [...cleaned.matchAll(/<article[\s>][\s\S]*?<\/article>/gi)].map(x => x[0]);
   if (arts.length) return arts.sort((a, b) => b.length - a.length)[0];
-  return html;
+  // GSMArena and many publishers have no <article> tag: the body lives in a
+  // classed container. The old fallback returned the WHOLE page, so login
+  // forms and nav text were published as the article body. Slice from the
+  // container start instead, and refuse the page when no container exists.
+  const containerStart = cleaned.search(/<div[^>]+class=["'][^"']*(review-body|entry-content|article-content|post-content|article_body)[^"']*["']/i);
+  if (containerStart >= 0) return cleaned.slice(containerStart, containerStart + 60000);
+  const main = cleaned.match(/<main[\s>][\s\S]*?<\/main>/i);
+  if (main) return main[0];
+  return '';
 }
 
 function articleBodyChars(art) {
@@ -853,7 +876,7 @@ function titleKey(t) {
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v32:${limit}`;
+  const ck = `news_v33:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 

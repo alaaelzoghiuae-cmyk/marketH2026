@@ -568,6 +568,11 @@ export function renderKaramboPage(ctx) {
   if (page !== 'phone' && page !== 'hub' && svc && !svcEnabled(cfg, page)) {
     return wrapKoromboPortal(<div className="bg-surface border border-line rounded-3xl p-10 text-center text-muted font-bold">الخدمة دي متوقفة مؤقتًا من الإدارة</div>);
   }
+  // Lost Phones rollout gate on DIRECT page access too (deep links, stale
+  // tabs): visibility filters alone are not a boundary.
+  if (page === 'lostphones' && !lpAccess.allowed) {
+    return wrapKoromboPortal(<div className="bg-surface border border-line rounded-3xl p-10 text-center text-muted font-bold">خدمة الهواتف المفقودة في مرحلة اختبار داخلي ولسه ما اتفتحتش للزوار</div>);
+  }
 
   // ---------- 0. HUB OVERVIEW (ALL 11 SERVICES VISUAL GRID) ----------
   if (page === 'hub') {

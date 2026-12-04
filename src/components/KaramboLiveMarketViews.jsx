@@ -291,7 +291,10 @@ export function KaramboLiveRadarView({
   }).filter(Boolean);
 
   const combined = [...radarItems, ...localMoves];
-  const drops = combined.filter(x => x.trend === 'down' && x.source !== 'store');
+  // Store-sourced radar items ARE price drops too — excluding them (the old
+  // filter) zeroed every counter whenever the feed was store-based. The
+  // store's own discounted catalog parts live in the separate storeDeals tab.
+  const drops = combined.filter(x => x.trend === 'down');
   const rises = combined.filter(x => x.trend === 'up');
   const visible = tab === 'down' ? drops : tab === 'up' ? rises : combined;
 

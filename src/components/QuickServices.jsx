@@ -39,7 +39,7 @@ export function QuickServicesBar({ ctx, cfg, services, icons, renderEmbedded }) 
   const [closed, setClosed] = useState({});
   if (!q.enabled) return null;
   const byId = new Map(services.map((s) => [s.id, s]));
-  const visible = q.items.filter((it) => it.enabled !== false && (byId.get(it.serviceId) || it.serviceId === 'sell'));
+  const visible = q.items.filter((it) => it.enabled !== false && (byId.get(it.serviceId) || (it.serviceId === 'sell' && ctx.siteSettings?.enableMarketplace)));
   if (!visible.length) return null;
   const svcOf = (it) => byId.get(it.serviceId) || { id: 'sell', title: 'بيع عندنا', desc: 'موبايلات مستعملة من مستخدمين — بعد مراجعة الإدارة', icon: 'Tag', color: 'bg-emerald-600' };
   const open = (it) => {
