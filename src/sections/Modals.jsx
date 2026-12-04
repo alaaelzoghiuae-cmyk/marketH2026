@@ -191,18 +191,28 @@ export function renderSpinToWinModal(ctx) {
 }
 
 export function renderFloatingSpinTrigger(ctx) {
-  const { appPortal, setSpinModalOpen, siteSettings, spinWheelState } = ctx;
-    if (appPortal === 'admin' || siteSettings.enableSpinToWin === false) return null;
+  const { appPortal, setSpinModalOpen, setSpinTriggerDismissed, siteSettings, spinTriggerDismissed, spinWheelState } = ctx;
+    if (appPortal === 'admin' || siteSettings.enableSpinToWin === false || spinTriggerDismissed) return null;
     return (
-      <button
-        type="button"
-        onClick={() => setSpinModalOpen(true)}
-        className="fixed bottom-20 md:bottom-6 right-4 sm:right-5 z-40 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#1D1D1F] via-[#0077ED] to-[#0071E3] text-white font-semibold text-xs shadow-xl border border-[#2997FF]/50 flex items-center gap-2 hover:scale-105 transition"
-        title="عجلة الحظ وهدايا الزوار الجدد"
-      >
-        <span>🎁</span>
-        <span>{spinWheelState?.spun ? `هديتك: ${spinWheelState.prize?.shortLabel || spinWheelState.prize?.label || ''}` : 'لف العجلة واكسب!'}</span>
-      </button>
+      <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-5 z-40">
+        <button
+          type="button"
+          onClick={() => setSpinModalOpen(true)}
+          className="px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#1D1D1F] via-[#0077ED] to-[#0071E3] text-white font-semibold text-xs shadow-xl border border-[#2997FF]/50 flex items-center gap-2 hover:scale-105 transition"
+          title="عجلة الحظ وهدايا الزوار الجدد"
+        >
+          <span>🎁</span>
+          <span>{spinWheelState?.spun ? `هديتك: ${spinWheelState.prize?.shortLabel || spinWheelState.prize?.label || ''}` : 'لف العجلة واكسب!'}</span>
+        </button>
+        <button
+          type="button"
+          aria-label="إخفاء زر العجلة"
+          onClick={(e) => { e.stopPropagation(); setSpinTriggerDismissed(true); }}
+          className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-surface border border-line text-muted text-[10px] font-black flex items-center justify-center shadow"
+        >
+          ✕
+        </button>
+      </div>
     );
   
 }

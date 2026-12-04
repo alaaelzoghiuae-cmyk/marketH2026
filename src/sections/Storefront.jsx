@@ -22,13 +22,13 @@ export function renderVvipBrandEmblem(ctx, size = 'md', forceLightText = false) 
     return (
       <div className="flex items-center gap-3 select-none group">
         {hCfg.logoMode !== 'text_only' && (
-          <div className={`relative ${isLg ? 'w-13 h-13 rounded-2xl' : 'w-11 h-11 rounded-xl'} bg-[#1D1D1F] p-1 shadow-[0_6px_22px_rgba(37,99,235,0.38)] flex items-center justify-center shrink-0 border border-[#2997FF]/45 overflow-hidden group-hover:scale-105 transition duration-300`}>
+          <div className={`relative ${isLg ? 'w-13 h-13 rounded-2xl' : 'w-9 h-9 sm:w-11 sm:h-11 rounded-xl'} bg-[#1D1D1F] p-1 shadow-[0_6px_22px_rgba(37,99,235,0.38)] flex items-center justify-center shrink-0 border border-[#2997FF]/45 overflow-hidden group-hover:scale-105 transition duration-300`}>
             {hCfg.logoMode === 'custom_image' && hCfg.customLogoUrl ? (
               <img src={hCfg.customLogoUrl} alt={titleTxt} className="w-full h-full object-contain rounded-lg" />
             ) : hCfg.logoMode === 'emblem_webp' ? (
               <img src="/elzoghbi-emblem.webp" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = ELZOGHBI_LOGO; }} alt={titleTxt} className="w-full h-full object-cover rounded-lg" />
             ) : (
-              <svg viewBox="0 0 120 120" className={`${isLg ? 'w-9 h-9' : 'w-8 h-8'}`} fill="none">
+              <svg viewBox="0 0 120 120" className={`${isLg ? 'w-9 h-9' : 'w-7 h-7 sm:w-8 sm:h-8'}`} fill="none">
                 <defs>
                   <linearGradient id="elzGeoBlue" x1="15" y1="15" x2="105" y2="105" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#1E4E8C" />
@@ -50,8 +50,8 @@ export function renderVvipBrandEmblem(ctx, size = 'md', forceLightText = false) 
             )}
           </div>
         )}
-        <div className="leading-none text-right">
-          <div className={`${isLg ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'} font-black tracking-wider ${forceLightText ? 'text-white' : 'text-fg'} uppercase flex items-center gap-1`}>
+        <div className="leading-none text-right min-w-0">
+          <div className={`${isLg ? 'text-xl sm:text-2xl' : 'text-[15px] sm:text-lg'} font-black tracking-wider ${forceLightText ? 'text-white' : 'text-fg'} uppercase flex items-center gap-1 truncate`}>
             <span>{titleTxt}</span>
             <span className="w-1.5 h-1.5 rounded-full bg-[#2997FF] inline-block shadow-[0_0_8px_#7FB0E8]" />
           </div>
@@ -2614,7 +2614,7 @@ export function renderCartDrawer(ctx) {
                     />
                     <div className="text-xs min-w-0 flex-1">
                       <div className="font-semibold text-fg flex items-center gap-1.5 flex-wrap">
-                        <span className="truncate">{stripOrPrefix(item.part.name)}</span>
+                        <span dir="auto" className="truncate">{stripOrPrefix(item.part.name)}</span>
                         {item.qualityTierLabel && (
                           <span className="px-2 py-0.5 rounded-full bg-surface text-accent-text border border-line text-[9px] font-black">
                             {item.qualityTierLabel}
