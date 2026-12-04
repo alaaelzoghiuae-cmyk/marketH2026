@@ -178,6 +178,14 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
               })}
             </div>
 
+            {/* Thin aggregator items: honest pointer to the full story at the source */}
+            {sections.length === 0 && activeArticle.sourceUrl && (
+              <div className="rounded-3xl bg-surface2 border border-line p-4 sm:p-5 space-y-3 text-center">
+                <p className="text-xs sm:text-sm font-bold text-muted leading-relaxed">وصلنا هذا الخبر عبر خدمة تجميع أخبار لا توفّر المتن الكامل — التفاصيل الكاملة متاحة عند المصدر الأصلي.</p>
+                <a href={safeHref(activeArticle.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex px-5 py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-black transition">اقرأ الخبر كاملًا عند المصدر</a>
+              </div>
+            )}
+
             {/* Karambo Buyer Analysis Verdict Card */}
             {activeArticle.karamboAnalysis && (
               <div className="rounded-3xl bg-gradient-to-l from-[#0077ED]/15 via-[#0071E3]/10 to-emerald-500/10 border border-[#0071E3]/30 p-4 sm:p-5 flex items-start gap-3">
