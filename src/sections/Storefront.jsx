@@ -2720,6 +2720,7 @@ export function renderCartDrawer(ctx) {
               <span className="text-lg font-black text-[#0066CC] dark:text-[#2997FF] font-mono">{formatMoney(cartSummary.subtotalBase)}</span>
             </div>
             <button
+              disabled={!(cartSummary.items || []).length}
               onClick={() => {
                 setCartDrawerOpen(false);
                 if (!currentClient) {
@@ -2728,7 +2729,7 @@ export function renderCartDrawer(ctx) {
                   setClientTab('checkout');
                 }
               }}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#0071E3] to-[#0077ED] hover:from-[#0071E3] hover:to-[#0071E3] text-white text-xs sm:text-sm font-black shadow-[0_8px_22px_rgba(37,99,235,0.38)] transition"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#0071E3] to-[#0077ED] hover:from-[#0071E3] hover:to-[#0071E3] text-white text-xs sm:text-sm font-black shadow-[0_8px_22px_rgba(37,99,235,0.38)] transition disabled:opacity-40 disabled:pointer-events-none"
             >
               إتمام الطلب والدفع ←
             </button>

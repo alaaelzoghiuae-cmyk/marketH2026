@@ -66,15 +66,32 @@ const SMART_FAQ_ITEMS = [
 export default function CustomerSmartSuite({ ctx, open, onClose }) {
   const parts = Array.isArray(ctx?.parts) ? ctx.parts : [];
   const orders = Array.isArray(ctx?.orders) ? ctx.orders : [];
-  const cart = Array.isArray(ctx?.cart) ? ctx.cart : [];
+  // The app cart is an id->entry map, not an array; cartSummary.items is the
+  // array shape this suite expects (the raw ctx.cart read was always []).
+  const cart = Array.isArray(ctx?.cart) ? ctx.cart
+    : (Array.isArray(ctx?.cartSummary?.items)
+      ? ctx.cartSummary.items.map(i => ({ partId: i.part?.id, id: i.part?.id, name: i.part?.name || '', qty: i.qty || 1, unitPriceBase: Number(i.priceInfo?.baseEgpPrice ?? i.part?.basePrice ?? 0), basePrice: Number(i.part?.basePrice ?? 0) }))
+      : []);
   const models = Array.isArray(ctx?.models) ? ctx.models : [];
   const notifications = Array.isArray(ctx?.notifications) ? ctx.notifications : [];
   const currentClient = ctx?.currentClient || null;
-  const favorites = Array.isArray(ctx?.favorites) ? ctx.favorites : [];
+  // The app exposes favorites as favoritePartIds (the old ctx.favorites key
+  // never existed, so the favorites counter was permanently 0).
+  const favorites = Array.isArray(ctx?.favorites) ? ctx.favorites
+    : (Array.isArray(ctx?.favoritePartIds) ? ctx.favoritePartIds : []);
   const showToast = ctx?.showToast || (() => {});
 
   const [tab, setTab] = useState('dashboard');
-  const [recentItems, setRecentItems] = useState(() => readJson(LS_RECENT, []));
+  const [localRecent] = useState(() => readJson(LS_RECENT, []));
+  const [recentCleared, setRecentCleared] = useState(false);
+  // trackCustomerProductView was never wired into the product page, so the
+  // local list stayed empty; fall back to the app's own recently-viewed ids.
+  const recentItems = recentCleared ? [] : (localRecent.length ? localRecent
+    : (Array.isArray(ctx?.recentlyViewedIds) ? ctx.recentlyViewedIds : [])
+        .map(id => parts.find(p => String(p.id) === String(id)))
+        .filter(Boolean)
+        .map(p => ({ id: p.id, name: p.name || '', sku: p.sku || '', category: p.category || '', image: p.image || '', basePrice: Number(p.basePrice ?? 0), stock: Number(p.stock ?? 0), viewedAt: 0 }))
+        .slice(0, 16));
   const [compareIds, setCompareIds] = useState(() => readJson(LS_COMPARE, []));
   const [activityLog, setActivityLog] = useState(() => readJson(LS_HISTORY, []));
   const [priceAlerts, setPriceAlerts] = useState(() => readJson(LS_ALERTS, []));
@@ -415,7 +432,7 @@ export default function CustomerSmartSuite({ ctx, open, onClose }) {
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-black text-fg flex items-center gap-1.5"><Clock className="w-4 h-4 text-[#0071E3]" /> شاهدتها مؤخراً ({recentItems.length})</h4>
                     {recentItems.length > 0 && (
-                      <button type="button" onClick={() => { setRecentItems([]); writeJson(LS_RECENT, []); }} className="text-[11px] text-rose-500 font-bold hover:underline">مسح</button>
+                      <button type="button" onClick={() => { setRecentCleared(true); writeJson(LS_RECENT, []); }} className="text-[11px] text-rose-500 font-bold hover:underline">مسح</button>
                     )}
                   </div>
                   {recentItems.length === 0 ? (

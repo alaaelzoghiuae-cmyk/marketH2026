@@ -208,7 +208,17 @@ export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
     const normTitle = `${rawTitle} ${translateArabicPhoneQuery(rawTitle)}`.toLowerCase();
     const qNums = coreTokens.filter(t => /^\d+$/.test(t));
     if (qNums.length > 0) {
-      const allNumsMatch = qNums.every(n => new RegExp(`(?:^|[^0-9])${n}(?:[^0-9]|$)`).test(normTitle));
+      const allNumsMatch = qNums.every(n => {
+        // Storage sizes legitimately glue to their unit (256GB). Model
+        // numbers must NOT glue to a variant letter: "iPhone 16e" is a
+        // different, cheaper phone than "iPhone 16" and poisoned the
+        // reference price when it slipped through the old boundary.
+        const isStorage = ['64', '128', '256', '512', '1024', '2048'].includes(n);
+        const re = isStorage
+          ? new RegExp(`(?:^|[^0-9])${n}(?:[^0-9]|$)`)
+          : new RegExp(`(?:^|[^0-9a-z])${n}(?:[^0-9a-z]|$)`);
+        return re.test(normTitle);
+      });
       if (!allNumsMatch) continue;
     }
 
@@ -478,7 +488,7 @@ async function fetchSmartRegionPrice(rawQuery, region = 'eg') {
 
   if (!cleanQ || cleanQ.length < 2) return { found: false, price: 0, currency: meta.currency, region: meta.label };
 
-  const ck = `price_v25:${region}:${cleanQ.toLowerCase()}`;
+  const ck = `price_v26:${region}:${cleanQ.toLowerCase()}`;
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
