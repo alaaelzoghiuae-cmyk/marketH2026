@@ -4695,7 +4695,7 @@ useEffect(() => {
         meta.setAttribute('name', 'viewport');
         document.head.appendChild(meta);
       }
-      meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+      meta.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
     } catch (e) {}
   }, []);
 const [termsBoxOpen, setTermsBoxOpen] = useState(false);
