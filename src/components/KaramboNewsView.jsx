@@ -186,8 +186,9 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
               </div>
             )}
 
-            {/* Karambo Buyer Analysis Verdict Card */}
-            {activeArticle.karamboAnalysis && (
+            {/* Karambo Buyer Analysis Verdict Card — hidden for no-body aggregator
+                items: a template verdict under a bare headline reads as filler */}
+            {activeArticle.karamboAnalysis && sections.length > 0 && (
               <div className="rounded-3xl bg-gradient-to-l from-[#0077ED]/15 via-[#0071E3]/10 to-emerald-500/10 border border-[#0071E3]/30 p-4 sm:p-5 flex items-start gap-3">
                 <Award className="w-6 h-6 text-[#0066CC] shrink-0 mt-0.5" />
                 <div className="space-y-1">
