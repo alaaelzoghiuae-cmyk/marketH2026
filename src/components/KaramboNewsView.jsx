@@ -5,6 +5,19 @@ import {
 import { fetchLiveNewsResilient } from '../services/karamboLiveClient.js';
 import { safeHref } from '../lib/utils.jsx';
 
+/** Branded cover shown when a source article has no photo — ELZOGHBI identity instead of an empty placeholder. */
+function BrandedCover({ art }) {
+  return (
+    <div className="absolute inset-0 bg-gradient-to-bl from-[#0071E3] via-[#0A3D75] to-[#050F1F] text-white flex flex-col items-center justify-center gap-1 overflow-hidden">
+      <div className="absolute -top-8 -start-8 w-36 h-36 rounded-full bg-white/10 blur-2xl" />
+      <div className="absolute -bottom-10 -end-6 w-40 h-40 rounded-full bg-sky-400/20 blur-2xl" />
+      <div className="relative text-2xl font-black tracking-tight">كرومبو <span className="text-sky-300">الشغلانة</span></div>
+      <div className="relative text-[10px] font-black tracking-[0.3em] text-white/70">ELZOGHBI MARKET</div>
+      {art?.category && <div className="relative mt-1.5 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-black">{art.category}</div>}
+    </div>
+  );
+}
+
 /**
  * Editorial Magazine-Style "آخر الأخبار" Service (v22 — 100% White-Labeled)
  * Displays rewritten, structured, simplified articles with:
@@ -76,10 +89,14 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
         </button>
 
         <article className="bg-surface border border-line rounded-[28px] overflow-hidden shadow-sm">
-          {activeArticle.image && (
+          {activeArticle.image ? (
             <div className="relative bg-surface2 max-h-[380px] overflow-hidden flex items-center justify-center">
               <img src={activeArticle.image} alt={activeArticle.title} referrerPolicy="no-referrer" className="w-full max-h-[380px] object-cover" />
               <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+            </div>
+          ) : (
+            <div className="relative h-36 sm:h-44 overflow-hidden">
+              <BrandedCover art={activeArticle} />
             </div>
           )}
 
@@ -224,7 +241,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
               <button type="button" onClick={() => setActiveArticle(art)} className="relative aspect-[16/10] bg-surface2 overflow-hidden flex items-center justify-center">
                 {art.image
                   ? <img src={art.image} alt={art.title} loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                  : <Megaphone className="w-12 h-12 text-muted" />}
+                  : <BrandedCover art={art} />}
                 <span className="absolute top-2.5 start-2.5 px-2.5 py-0.5 rounded-full bg-[#0071E3] text-white text-[10px] font-black shadow">{art.category || 'أخبار'}</span>
                 {art.readTimeMin && <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[9px] font-black">{art.readTimeMin} د قراءة</span>}
               </button>

@@ -712,6 +712,7 @@ const NEWS_RSS_SOURCES = [
   { id: 'arabhardware', name: 'عرب هاردوير', url: 'https://arabhardware.net/feed', filter: true },
   { id: 'tech-wd', name: 'تك دبليو دي', url: 'https://www.tech-wd.com/wd/feed/', filter: true },
   { id: 'aitnews', name: 'عالم التقنية', url: 'https://aitnews.com/feed/', filter: true },
+  { id: 'asharq', name: 'الشرق للأخبار', url: 'https://asharq.com/rss.xml', filter: true, max: 8 },
   { id: 'youm7', name: 'اليوم السابع - تكنولوجيا', url: 'https://www.youm7.com/rss/SectionRss?SectionID=332', filter: true },
   { id: 'gsmarena', name: 'GSMArena', url: 'https://www.gsmarena.com/rss-news-reviews.php3', filter: false, lang: 'en', max: 4 },
   // Google News (Arabic / Egypt edition) aggregates many Arabic outlets; each item keeps its real outlet name and links to the original article.
@@ -780,13 +781,71 @@ async function fetchRssSource(src) {
   } catch { return []; }
 }
 
+// ---------- Article-page enrichment ----------
+// Some feeds (notably GSMArena's RSS) ship a photo but an empty body, and some
+// ship a one-line body. For items with a DIRECT publisher link we fetch the
+// article page itself and rebuild the body + hero image from it. Aggregator
+// (Google News) links are skipped on purpose: Google serves them through a
+// scripted interstitial that datacenter IPs cannot resolve reliably, so those
+// items keep the branded-cover treatment on the client instead.
+function extractMetaImage(html, baseUrl) {
+  const m =
+    html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+    html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+  if (!m) return '';
+  try { return new URL(m[1].trim(), baseUrl).toString(); } catch { return ''; }
+}
+
+function extractArticleRegion(html) {
+  const arts = [...html.matchAll(/<article[\s>][\s\S]*?<\/article>/gi)].map(x => x[0]);
+  if (arts.length) return arts.sort((a, b) => b.length - a.length)[0];
+  return html;
+}
+
+function articleBodyChars(art) {
+  return (art.sections || []).reduce((n, s) => n + String(s.text || '').length, 0);
+}
+
+export async function enrichArticleFromPage(art) {
+  if (!art || !art.sourceUrl || art.sourceUrl.includes('news.google.com')) return art;
+  const thin = (art.sections || []).length < 3 || articleBodyChars(art) < 420;
+  if (art.image && !thin) return art;
+  try {
+    const r = await httpGet(art.sourceUrl, { timeout: 6000, headers: { 'User-Agent': DESKTOP_UA, Accept: 'text/html,application/xhtml+xml,*/*' } });
+    if (r.status !== 200 || !r.body || r.body.length < 2000) return art;
+    const og = extractMetaImage(r.body, art.sourceUrl);
+    const rebuilt = rewriteAndAnalyzeArticle({
+      id: art.id,
+      rawTitle: art.title,
+      rawExcerpt: '',
+      rawHtml: extractArticleRegion(r.body),
+      image: og || art.image || '',
+      category: art.category,
+      date: art.date
+    });
+    if (!rebuilt) return og && !art.image ? { ...art, image: og } : art;
+    const richer = (rebuilt.sections || []).length > (art.sections || []).length;
+    return {
+      ...art,
+      image: art.image || rebuilt.image || og || '',
+      sections: richer ? rebuilt.sections : art.sections,
+      keyPoints: richer && rebuilt.keyPoints && rebuilt.keyPoints.length ? rebuilt.keyPoints : art.keyPoints,
+      highlights: rebuilt.highlights && rebuilt.highlights.length ? rebuilt.highlights : art.highlights,
+      excerpt: richer ? rebuilt.excerpt : art.excerpt,
+      readTimeMin: richer ? rebuilt.readTimeMin : art.readTimeMin,
+      karamboAnalysis: richer ? rebuilt.karamboAnalysis : art.karamboAnalysis
+    };
+  } catch { return art; }
+}
+
 function titleKey(t) {
   return String(t || '').toLowerCase().replace(/[^\u0600-\u06FFa-z0-9 ]/g, '').split(/\s+/).filter(w => w.length > 2).slice(0, 7).join(' ');
 }
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v27:${limit}`;
+  const ck = `news_v28:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 
@@ -815,8 +874,11 @@ async function fetchLiveNews(limit = 16) {
     seen.add(k);
     uniq.push(a);
   }
-  // newest first, Arabic sources first on ties, but keep every source represented
-  const rank = (a) => (a.ts || 0) - (a.lang === 'en' ? 18 * 3600 * 1000 : 0);
+  // newest first, Arabic sources first on ties, but keep every source represented.
+  // Rich items (real photo + full body) get a small recency boost so the grid is
+  // not dominated by thin aggregator items that carry neither.
+  const richBoost = (a) => ((a.image ? 1 : 0) + ((a.sections || []).length >= 3 ? 1 : 0)) * 2 * 3600 * 1000;
+  const rank = (a) => (a.ts || 0) - (a.lang === 'en' ? 18 * 3600 * 1000 : 0) + richBoost(a);
   uniq.sort((a, b) => rank(b) - rank(a));
   // Guarantee every source (mobizil included) is represented, then fill by recency
   const articles = [];
@@ -831,6 +893,13 @@ async function fetchLiveNews(limit = 16) {
     if (!taken.has(a.id)) { articles.push(a); taken.add(a.id); }
   }
   articles.sort((a, b) => rank(b) - rank(a));
+
+  // Enrich the visible head of the list from the publishers' own pages
+  // (real hero photo + full body) before caching the result.
+  if (articles.length > 0) {
+    const head = await mapLimit(articles.slice(0, 16), 4, enrichArticleFromPage);
+    for (let i = 0; i < head.length; i++) if (head[i]) articles[i] = head[i];
+  }
 
   if (articles.length > 0) {
     lastGoodNews = articles;
