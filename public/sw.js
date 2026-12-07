@@ -1,12 +1,28 @@
-// ELZOGHBI MARKET — Lightweight PWA Service Worker (v1)
+// ELZOGHBI MARKET — Lightweight PWA Service Worker (v2)
 // Strategy:
-//  - /assets/* and /images/* (immutable/hashed static assets): Cache-First
+//  - /assets/* (immutable hashed Vite assets): Cache-First, size-capped
+//  - /images/* (default images, same URL can change): Stale-While-Revalidate
 //  - /api/* or external Supabase/third-party endpoints: Network-Only (never cached here)
 //  - Navigation HTML: Network-First with safe cached shell fallback
+// Bump CACHE_VERSION whenever this file's strategy changes; activate()
+// deletes every cache that is not the current version.
 
-const STATIC_CACHE = 'elzoghbi-static-v1';
-const SHELL_CACHE = 'elzoghbi-shell-v1';
+const CACHE_VERSION = 'v2';
+const STATIC_CACHE = `elzoghbi-static-${CACHE_VERSION}`;
+const SHELL_CACHE = `elzoghbi-shell-${CACHE_VERSION}`;
 const SHELL_URLS = ['/', '/manifest.json', '/favicon.svg', '/elzoghbi-emblem.webp'];
+const STATIC_CACHE_MAX_ENTRIES = 120;
+
+async function pruneCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    // Cache keys come back in insertion order: drop the oldest first so
+    // hashed assets from previous deploys don't grow the cache forever.
+    await Promise.all(keys.slice(0, keys.length - maxEntries).map((k) => cache.delete(k)));
+  } catch (e) { /* pruning is best-effort */ }
+}
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -23,7 +39,8 @@ self.addEventListener('activate', (event) => {
           .filter((k) => k !== STATIC_CACHE && k !== SHELL_CACHE)
           .map((k) => caches.delete(k))
       )
-    ).then(() => self.clients.claim())
+    ).then(() => pruneCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES))
+     .then(() => self.clients.claim())
   );
 });
 
@@ -37,17 +54,39 @@ self.addEventListener('fetch', (event) => {
   // Never cache dynamic API endpoints
   if (url.pathname.startsWith('/api/')) return;
 
-  // Immutable hashed Vite assets and static default images: Cache-First
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/')) {
+  // Immutable hashed Vite assets: Cache-First (URL changes when content does)
+  if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const hit = await cache.match(req);
         if (hit) return hit;
         const res = await fetch(req);
         if (res && res.status === 200 && res.type === 'basic') {
-          cache.put(req, res.clone()).catch(() => {});
+          cache.put(req, res.clone())
+            .then(() => pruneCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES))
+            .catch(() => {});
         }
         return res;
+      })
+    );
+    return;
+  }
+
+  // Default images keep the same URL when replaced: serve cached instantly,
+  // refresh in the background so a changed image reaches customers.
+  if (url.pathname.startsWith('/images/')) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const hit = await cache.match(req);
+        const network = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200 && res.type === 'basic') {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => hit);
+        return hit || network;
       })
     );
     return;

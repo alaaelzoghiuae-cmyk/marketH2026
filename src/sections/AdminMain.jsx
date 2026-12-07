@@ -220,6 +220,15 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
+            id: 'ops_intelligence',
+            label: 'ذكاء التشغيل والأمان',
+            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، مسودة طلب المورد، سجل التدقيق',
+            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل audit risk segments heatmap',
+            icon: Shield,
+            badge: null,
+            urgent: false
+          },
+          {
             id: 'reports',
             label: 'تقارير المدير العام',
             desc: 'بناء وطباعة تقارير A4 PDF وتصدير Excel',
@@ -1262,6 +1271,17 @@ export function renderAdminDashboard(ctx) {
                 orders={orders}
                 clients={clients}
                 normalizePartCategory={normalizePartCategory}
+              />
+            )}
+            {adminTab === 'ops_intelligence' && canAdmin('ops_intelligence') && (
+              <AdminOpsIntelligencePanel
+                orders={orders}
+                parts={parts}
+                clients={clients}
+                returnsList={returnsList}
+                sbCallRpcJson={ctx.sbCallRpcJson}
+                readAdminAuditLog={ctx.readAdminAuditLog}
+                showToast={showToast}
               />
             )}
             {adminTab === 'order_workflow' && (

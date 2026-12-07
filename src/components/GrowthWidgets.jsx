@@ -41,10 +41,14 @@ export function OrderTrackingModal({ open, onClose, sbCallRpcJson, localOrders =
       } else if (rpcRes && rpcRes.reason === 'rate_limited') {
         setErrorMsg('تم تجاوز عدد محاولات الاستعلام — حاول مرة أخرى بعد دقائق.');
       } else {
-        // Fallback for logged-in client viewing their own already-loaded orders if SQL 44 is pending
-        const localHit = (localOrders || []).find(
-          o => String(o.id || '').toLowerCase() === cleanId.toLowerCase()
-        );
+        // Fallback for a logged-in client viewing their own already-loaded
+        // orders if SQL 44 is pending — phone must still match the order,
+        // exactly like the server RPC. Knowing an invoice number is not enough.
+        const localHit = (localOrders || []).find(o => {
+          if (String(o.id || '').toLowerCase() !== cleanId.toLowerCase()) return false;
+          const orderPhone = String(o.clientPhone || o.client_phone || o.phone || '').replace(/[^0-9]/g, '');
+          return orderPhone.length >= 10 && orderPhone === cleanPhone;
+        });
         if (localHit) {
           setResult({
             id: localHit.id,
@@ -87,7 +91,7 @@ export function OrderTrackingModal({ open, onClose, sbCallRpcJson, localOrders =
               type="text"
               value={orderId}
               onChange={e => setOrderId(e.target.value)}
-              placeholder="مثال: ORD-123456"
+              placeholder="مثال: INV-123456"
               className="w-full px-3.5 py-2.5 rounded-xl border border-line bg-surface2 text-fg text-sm font-bold"
               required
             />
@@ -173,6 +177,7 @@ export function InstallmentPreviewBox({ priceEgp }) {
         </button>
       </div>
       {expanded && (
+        <>
         <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {plans.map(p => (
             <div key={p.id} className="rounded-xl border border-line bg-surface p-2.5 text-xs flex items-center justify-between">
@@ -186,6 +191,10 @@ export function InstallmentPreviewBox({ priceEgp }) {
             </div>
           ))}
         </div>
+        <div className="mt-2 text-[10px] text-muted">
+          الأقساط تقديرية بقسمة السعر على عدد الشهور فقط، والمبلغ النهائي بيختلف حسب البنك أو شركة التقسيط وشروطها.
+        </div>
+        </>
       )}
     </div>
   );
@@ -207,7 +216,7 @@ export function PriceDropAlertBox({ part, currentPrice, currentClient, sbCallRpc
     e.preventDefault();
     const cleanPhone = phone.replace(/[^0-9]/g, '');
     if (cleanPhone.length < 10) {
-      showToast && showToast('اكتب رقم موبايل صحيح (11 رقم) لتصلك رسالة عند نزول السعر.', 'warning');
+      showToast && showToast('اكتب رقم موبايل صحيح (11 رقم) عشان نسجل اهتمامك بالمنتج.', 'warning');
       return;
     }
     setSaving(true);
@@ -222,11 +231,11 @@ export function PriceDropAlertBox({ part, currentPrice, currentClient, sbCallRpc
         : null;
       if (res && res.ok) {
         setSaved(true);
-        showToast && showToast(res.already_registered ? 'رقمك مسجل بالفعل لتنبيه نزول سعر هذا المنتج.' : '🔔 تم تسجيل تنبيه نزول السعر على السيرفر بنجاح!', 'success');
+        showToast && showToast(res.already_registered ? 'رقمك مسجل بالفعل لمتابعة سعر هذا المنتج.' : '🔔 تم تسجيل اهتمامك بسعر المنتج بنجاح!', 'success');
       } else if (res && res.reason === 'rate_limited') {
         showToast && showToast('تم تجاوز عدد المحاولات المسموح — حاول لاحقاً.', 'warning');
       } else {
-        showToast && showToast('تعذر تسجيل التنبيه حالياً — تأكد من تنفيذ SQL 45 في قاعدة البيانات.', 'error');
+        showToast && showToast('تعذر تسجيل الطلب حالياً — حاول مرة أخرى بعد قليل.', 'error');
       }
     } finally {
       setSaving(false);
@@ -236,7 +245,7 @@ export function PriceDropAlertBox({ part, currentPrice, currentClient, sbCallRpc
   if (saved) {
     return (
       <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-        ✅ سنرسل لك تنبيهاً فور نزول سعر "{part.name}".
+        ✅ سجلنا اهتمامك بـ"{part.name}" — تابع سعر المنتج على المتجر أو كلمنا واتساب لأحدث سعر.
       </div>
     );
   }
@@ -250,7 +259,7 @@ export function PriceDropAlertBox({ part, currentPrice, currentClient, sbCallRpc
           className="text-xs font-bold text-muted hover:text-[#0071E3] dark:hover:text-[#2997FF] transition flex items-center gap-1.5"
         >
           <span>📉</span>
-          <span>نبّهني لو سعر المنتج نزل</span>
+          <span>سجّل اهتمامي لو سعر المنتج نزل</span>
         </button>
       ) : (
         <form onSubmit={handleSubmit} className="p-3 rounded-2xl border border-line bg-surface2/70 space-y-2">
@@ -275,7 +284,7 @@ export function PriceDropAlertBox({ part, currentPrice, currentClient, sbCallRpc
           </div>
           <div className="flex items-center gap-2">
             <button type="submit" disabled={saving} className="px-3.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-extrabold">
-              {saving ? 'جاري الحفظ...' : 'تفعيل التنبيه'}
+              {saving ? 'جاري الحفظ...' : 'تسجيل الاهتمام'}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-xl text-xs font-bold text-muted">
               إلغاء

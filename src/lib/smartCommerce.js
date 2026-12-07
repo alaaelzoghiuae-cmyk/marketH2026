@@ -68,22 +68,24 @@ export function matchesSmartArabicQuery(haystackText, query) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Egyptian Installment Calculator (Idea #6)
+// 2. Installment estimate (Idea #6 — generic, no fabricated providers/rates)
 // ---------------------------------------------------------------------------
 export function computeInstallmentPlans(priceEgp, { minAmount = 500 } = {}) {
   const price = Number(priceEgp) || 0;
   if (price < minAmount) return [];
-  const providers = [
-    { id: 'sympl', name: 'Sympl (بدون فوائد)', months: 5, monthlyRate: 0, note: '5 دفعات' },
-    { id: 'bank6', name: 'تقسيط بنكي 6 شهور', months: 6, monthlyRate: 0.015, note: 'تقديري' },
-    { id: 'valu12', name: 'valU — 12 شهر', months: 12, monthlyRate: 0.022, note: 'تقديري' },
-    { id: 'souhoola12', name: 'سهولة / أمان — 12 شهر', months: 12, monthlyRate: 0.024, note: 'تقديري' }
-  ];
-  return providers.map(p => {
-    const total = Math.round(price * (1 + p.monthlyRate * p.months));
-    const monthly = Math.ceil(total / p.months);
-    return { ...p, monthly, total };
-  });
+  // Honest generic estimate only: price split over the term, NO provider
+  // names and NO invented interest rates. Real provider terms are an owner
+  // decision; until then the UI labels every figure "تقديري" (estimate)
+  // and the final amount depends on the customer's bank/provider.
+  const terms = [3, 6, 12];
+  return terms.map(months => ({
+    id: `term${months}`,
+    name: `تقسيط على ${months} شهور`,
+    months,
+    note: 'قسط شهري تقديري — بدون فوائد محسوبة',
+    monthly: Math.ceil(price / months),
+    total: price
+  }));
 }
 
 // ---------------------------------------------------------------------------
