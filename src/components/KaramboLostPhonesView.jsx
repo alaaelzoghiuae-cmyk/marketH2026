@@ -218,7 +218,7 @@ export default function KaramboLostPhonesView({ currentClient = null, isAdmin = 
     const note = window.prompt(`طلب استعادة للبلاغ ${listing.report_code}\nاكتب دليلك إن الجهاز معاك أو عندك معلومة موثوقة (مكان الشراء، الفاتورة، إلخ). البيانات دي خاصة وبتوصل للإدارة وصاحب البلاغ عبر المنصة فقط:`);
     if (note === null) return;
     try {
-      const res = await rpc('lost_phone_submit_claim', { p_report_code: listing.report_code, p_claimant_client_id: currentClient.id, p_evidence_note: note });
+      const res = await rpc('lost_phone_submit_claim', { p_report_code: listing.report_code, p_claimant_client_id: currentClient.id, p_evidence_note: note, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' });
       showToast && showToast(res.ok ? 'تم تقديم طلب الاستعادة — الإدارة هتراجعه' : (res.message || 'تعذر تقديم الطلب'));
     } catch (e) { showToast && showToast('حصلت مشكلة في الاتصال — حاول تاني'); }
   }
@@ -227,7 +227,7 @@ export default function KaramboLostPhonesView({ currentClient = null, isAdmin = 
     if (msg === null) return;
     if (/\d{7,}/.test(msg.replace(/\s/g, ''))) { showToast && showToast('الرسالة فيها رقم — شيل الأرقام حفاظاً على أمانك'); return; }
     try {
-      const res = await rpc('lost_phone_contact_request', { p_report_code: listing.report_code, p_from_client_id: currentClient.id, p_message: msg });
+      const res = await rpc('lost_phone_contact_request', { p_report_code: listing.report_code, p_from_client_id: currentClient.id, p_message: msg, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' });
       showToast && showToast(res.ok ? 'تم إرسال طلب التواصل للمراجعة' : (res.message || 'تعذر إرسال الطلب'));
     } catch (e) { showToast && showToast('حصلت مشكلة في الاتصال — حاول تاني'); }
   }
@@ -259,7 +259,7 @@ function ReportForm({ sbReady, rpc, currentClient, requireLogin, showToast }) {
       const res = await rpc('lost_phone_submit_report', {
         p_owner_client_id: currentClient.id, p_brand: f.brand, p_model: f.model, p_variant: f.variant, p_color: f.color,
         p_description: f.description, p_marks: f.marks, p_imei: f.imei, p_serial: f.serial,
-        p_incident_type: f.incident_type, p_incident_date: f.incident_date || null, p_area: f.area, p_evidence_note: f.evidence,
+        p_incident_type: f.incident_type, p_incident_date: f.incident_date || null, p_area: f.area, p_evidence_note: f.evidence, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '',
       });
       if (res.ok) { setDone(res.report_code); logExecution({ serviceId: 'lostphones', sourceId: 'supabase_lost_phones', ok: true, extracted: 1 }); }
       else showToast && showToast(res.message || 'تعذر تسجيل البلاغ');
@@ -352,7 +352,7 @@ function MyItems({ sbReady, rpc, currentClient, requireLogin, onRequireAuth }) {
     if (!currentClient?.id || !sbReady) { setState('idle'); return; }
     setState('loading');
     try {
-      const [r, c] = await Promise.all([rpc('lost_phone_my_reports', { p_owner_client_id: currentClient.id }), rpc('lost_phone_my_claims', { p_claimant_client_id: currentClient.id })]);
+      const [r, c] = await Promise.all([rpc('lost_phone_my_reports', { p_owner_client_id: currentClient.id, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' }), rpc('lost_phone_my_claims', { p_claimant_client_id: currentClient.id, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' })]);
       setReports(r.reports || []); setClaims(c.claims || []); setState('ready');
     } catch { setState('error'); }
   };
@@ -393,14 +393,14 @@ function ShopMode({ sbReady, rpc, currentClient, requireLogin, showToast }) {
   const [f, setF] = useState({ name: '', area: '', license: '' });
   const load = async () => {
     if (!currentClient?.id || !sbReady) return;
-    try { const r = await rpc('lost_phone_my_shop', { p_owner_client_id: currentClient.id }); setShop(r.shop || null); } catch { setShop(null); }
+    try { const r = await rpc('lost_phone_my_shop', { p_owner_client_id: currentClient.id, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' }); setShop(r.shop || null); } catch { setShop(null); }
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [currentClient?.id]);
   const apply = async () => {
     if (!requireLogin()) return;
     if (!f.name.trim()) { showToast && showToast('اكتب اسم المحل'); return; }
     try {
-      const res = await rpc('lost_phone_apply_shop', { p_owner_client_id: currentClient.id, p_shop_name: f.name, p_area: f.area, p_license_note: f.license });
+      const res = await rpc('lost_phone_apply_shop', { p_owner_client_id: currentClient.id, p_shop_name: f.name, p_area: f.area, p_license_note: f.license, p_client_phone: currentClient.phone || '', p_client_password: currentClient.password || '' });
       showToast && showToast(res.ok ? 'تم استلام طلب تسجيل المحل — هيتراجع من الإدارة' : (res.message || 'تعذر التقديم'));
       load();
     } catch { showToast && showToast('حصلت مشكلة في الاتصال'); }

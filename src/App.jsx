@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'rea
 import { mergeNotificationsSafely, setLocalNotificationStates, hydrateServerNotificationStates, getNotifActorKey, runReliableMutation, recordAdminAudit, getEgressTelemetry, resetEgressTelemetry, optimizeSupabaseImageUrl, readAdminAuditLog } from './lib/reliabilityEngine.js';
 import { ChunkErrorBoundary, PageSkeleton, AdminSkeleton } from './components/ChunkErrorBoundary.jsx';
 import { Toaster } from './components/ui/sonner.jsx';
+import { matchesSmartArabicQuery } from './lib/smartCommerce.js';
+import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
+import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
@@ -5901,7 +5904,7 @@ const openCustomerRestockModal = (partObj) => {
     setRestockVisitorPhone(currentClient?.phone || '');
     setRestockNotifyModalPart(partObj);
   };
-const handleSubmitCustomerRestockNotify = (e) => {
+const handleSubmitCustomerRestockNotify = async (e) => {
     if (e) e.preventDefault();
     if (!restockNotifyModalPart) return;
     const pid = String(restockNotifyModalPart.id);
@@ -5942,13 +5945,27 @@ const handleSubmitCustomerRestockNotify = (e) => {
     const nextWaitlist = [newEntry, ...existingList];
     const uniquePartWaitCount = nextWaitlist.filter(w => String(w.partId) === pid).length;
 
+    // Server-first hardened RPC (sql/44): persists restock waitlist even when spare_parts/site_settings are RLS-locked to admin
+    let serverWaitlistCount = uniquePartWaitCount;
+    try {
+      const rpcRestock = await sbCallRpcJson('submit_restock_notify', {
+        p_part_id: pid,
+        p_phone: cleanPhone,
+        p_name: cleanName
+      });
+      if (rpcRestock && rpcRestock.reason === 'rate_limited') {
+        showToast('تم تجاوز عدد محاولات تسجيل التنبيه — حاول مرة أخرى بعد دقائق.', 'warning');
+        return;
+      }
+      if (rpcRestock && rpcRestock.ok && typeof rpcRestock.waitlist_count === 'number') {
+        serverWaitlistCount = rpcRestock.waitlist_count;
+      }
+    } catch {}
+
     setParts(prev =>
       prev.map(p => {
         if (String(p.id) !== pid) return p;
-        const updatedP = { ...p, waitlistCount: uniquePartWaitCount };
-        markLocalUpsert('parts', updatedP);
-        sbUpsert('spare_parts', updatedP);
-        return updatedP;
+        return { ...p, waitlistCount: serverWaitlistCount };
       })
     );
 
@@ -6123,6 +6140,7 @@ const handleRemoveFamilyDevice = (devId, targetClientId = null) => {
     }
   };
 const [warrantyModalOpen, setWarrantyModalOpen] = useState(false);
+const [orderTrackingOpen, setOrderTrackingOpen] = useState(false);
 const [warrantyPhoneQuery, setWarrantyPhoneQuery] = useState('');
 const [warrantyServerOrders, setWarrantyServerOrders] = useState([]);
 useEffect(() => {
@@ -6137,7 +6155,7 @@ useEffect(() => {
     setWarrantyServerOrders(Array.isArray(rows) ? rows : []);
   }, 450);
   return () => clearTimeout(t);
-}, [warrantyModalOpen, warrantyPhoneQuery, currentClient?.phone]);
+}, [orderTrackingOpen, setOrderTrackingOpen, warrantyModalOpen, warrantyPhoneQuery, currentClient?.phone]);
 const [warrantyClaimNotes, setWarrantyClaimNotes] = useState({});
 const handleRequestWarrantyReplacement = async (orderObj, itemObj) => {
     if (!orderObj || !itemObj || submittingCustomerActionRef.current) return;
@@ -6164,7 +6182,27 @@ const handleRequestWarrantyReplacement = async (orderObj, itemObj) => {
       adminResponse: '',
       createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
     };
-    const savedOk = await sbUpsert('returns_list', newRet);
+    // Server-first hardened RPC (sql/44) with fallback to direct upsert
+    let savedOk = false;
+    try {
+      const rpcWar = await sbCallRpcJson('submit_warranty_replacement', {
+        p_order_id: String(orderObj.id || ''),
+        p_part_id: String(itemObj.partId || ''),
+        p_part_name: String(itemObj.name || ''),
+        p_phone: String(orderObj.clientPhone || currentClient?.phone || warrantyPhoneQuery || ''),
+        p_reason: noteText
+      });
+      if (rpcWar && rpcWar.ok) {
+        savedOk = true;
+        if (rpcWar.return_id) newRet.id = rpcWar.return_id;
+      } else if (rpcWar && rpcWar.reason === 'rate_limited') {
+        showToast('تم تجاوز عدد محاولات طلب الضمان — حاول مرة أخرى لاحقاً.', 'warning');
+        return;
+      }
+    } catch {}
+    if (!savedOk) {
+      savedOk = await sbUpsert('returns_list', newRet);
+    }
     if (!savedOk) {
       showToast('معلش، طلب الاستبدال ماوصلش للسيرفر. اتأكد من النت وجرّب تاني.', 'error');
       return;
@@ -6702,9 +6740,25 @@ const saveSiteSettingsImmediate = (updater) => {
               });
             }
           });
-          const changedKeys = [];
-          Object.keys(next).forEach((k) => { if (prev[k] !== next[k]) changedKeys.push(k); });
-          settingsNetPayloadRef.current = { sbUrl, sbKey, settings: next, currencies, notifications, changedFlagRows, changedKeys, baseUpdatedAt: prev._updatedAt || 0, creds: { u: adminCredentials?.username || '', p: adminCredentials?.password || '' } };
+          const prevPending = settingsNetPayloadRef.current;
+          const mergedChangedSet = new Set(Array.isArray(prevPending?.changedKeys) ? prevPending.changedKeys : []);
+          Object.keys(next).forEach((k) => { if (prev[k] !== next[k]) mergedChangedSet.add(k); });
+          const mergedFlagsMap = new Map((prevPending?.changedFlagRows || []).map(r => [r.key, r]));
+          changedFlagRows.forEach(r => mergedFlagsMap.set(r.key, r));
+          const earliestBaseTs = prevPending && typeof prevPending.baseUpdatedAt === 'number'
+            ? prevPending.baseUpdatedAt
+            : (prev._updatedAt || 0);
+          settingsNetPayloadRef.current = {
+            sbUrl,
+            sbKey,
+            settings: next,
+            currencies,
+            notifications,
+            changedFlagRows: Array.from(mergedFlagsMap.values()),
+            changedKeys: Array.from(mergedChangedSet),
+            baseUpdatedAt: earliestBaseTs,
+            creds: { u: adminCredentials?.username || '', p: adminCredentials?.password || '' }
+          };
           if (settingsNetTimerRef.current) clearTimeout(settingsNetTimerRef.current);
           settingsNetTimerRef.current = setTimeout(flushSettingsNetworkPost, 900);
         }
@@ -7058,9 +7112,7 @@ const partPassesStoreFilters = (part, ignoreCategory = false) => {
         part._cachedNormHaystack = haystack;
         part._cachedNameRef = part.name;
       }
-      for (let i = 0; i < parsedSearchWords.length; i++) {
-        if (!haystack.includes(parsedSearchWords[i])) return false;
-      }
+      if (!matchesSmartArabicQuery(haystack, deferredSearchQuery)) return false;
     }
     return true;
   };
@@ -9930,8 +9982,8 @@ const handleForgotPasswordSubmit = async (e) => {
 
     if (rpcReset) {
       if (!rpcReset.ok) {
-        if (rpcReset.reason === 'not_found') {
-          showToast('مفيش حساب مسجّل برقم الموبايل ده! اتأكد من الرقم أو اطلب فتح حساب جديد.', 'error');
+        if (rpcReset.reason === 'rate_limited') {
+          showToast(rpcReset.message || 'تم تجاوز عدد محاولات الاستعادة — حاول مرة أخرى بعد 15 دقيقة.', 'warning');
         } else {
           showToast('تعذّر إتمام الطلب — تحقق من صحة رقم الموبايل وكلمة المرور الجديدة (6 خانات على الأقل).', 'error');
         }
@@ -11473,7 +11525,9 @@ const searchActiveNow = clientTab === 'search';
         p_notif_ids: ids,
         p_state: state,
         p_actor_type: actorType,
-        p_actor_id: actorId
+        p_actor_id: actorId,
+        p_client_phone: actorType === 'client' ? (currentClient?.phone || '') : null,
+        p_client_password: actorType === 'client' ? (currentClient?.password || '') : null
       });
     } catch {}
 
@@ -11987,6 +12041,13 @@ return (
       {useFlag('out_of_stock_notify').enabled && renderCustomerRestockNotifyModal()}
       {renderAdminRestockWhatsappModal()}
       {useFlag('warranty_lookup').enabled && renderWarrantyLookupModal()}
+      <OrderTrackingModal
+        open={orderTrackingOpen}
+        onClose={() => setOrderTrackingOpen(false)}
+        sbCallRpcJson={sbCallRpcJson}
+        localOrders={orders}
+        showToast={showToast}
+      />
       {useFlag('family_saved_devices').enabled && renderFamilyDevicesModal()}
       {renderConfettiOverlay()}
     </div>

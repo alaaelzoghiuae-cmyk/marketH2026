@@ -1,7 +1,7 @@
 import React from 'react';
 import { readAdminSession } from '@/lib/sbAuth.js';
 import { AdminThemeGuard } from '@/components/AdminThemeGuard.jsx';
-import { AdminCommandPalette } from '@/components/AdminCommandPalette.jsx';
+import { SectionErrorBoundary } from '@/components/SectionErrorBoundary.jsx';
 import {
   renderAdminDashboard as renderAdminDashboardImpl,
   renderAdminSubTabBar as renderAdminSubTabBarImpl,
@@ -98,15 +98,15 @@ export default function LazyAdminPortal({ ctx }) {
             ⚠️ تنبيه مهم: إنت داخل بلوحة التحكم من غير جلسة بريد إلكتروني مؤكدة — أي موافقة أو تعديل أو حذف هنا مش هيتحفظ على السيرفر وهيختفي أول ما تعمل تحديث للصفحة. سجّل خروج وادخل بالإيميل وكلمة المرور عشان شغلك يتحفظ فعلاً.
           </div>
         )}
-        {renderAdminDashboardImpl(adminCtx)}
+        <SectionErrorBoundary sectionName="admin-dashboard" title="تعذّر تحميل هذا القسم من لوحة التحكم">
+          {renderAdminDashboardImpl(adminCtx)}
+        </SectionErrorBoundary>
       </main>
       {adminCtx.renderGmReportPrintModal()}
       {adminCtx.renderAdminApproveRequestModal()}
       {adminCtx.renderAdminCreateClientModal()}
       {adminCtx.renderAdminSecurityModal()}
-      {adminCtx.adminAuthenticated && (
-        <AdminCommandPalette setAdminTab={adminCtx.setAdminTab} currentTab={adminCtx.adminTab} />
-      )}
+
     </>
   );
 }

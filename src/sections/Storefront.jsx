@@ -418,7 +418,7 @@ export function renderSocialIconsGroup(ctx) {
 let _karamboNavMemo = { cfg: undefined, setter: null, items: [] };
 
 export function renderClientHeader(ctx) {
-  const { brandImages, categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
+  const { brandImages, categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setOrderTrackingOpen, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
     const hCfg = getHeaderConfig(siteSettings);
     const clientTarget = currentClient ? currentClient.id : 'guest';
     const myNotifs = notifications.filter(n => n.target === clientTarget);
@@ -573,6 +573,14 @@ export function renderClientHeader(ctx) {
                           className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
                         >
                           <span>🏷️ العروض والخصومات</span>
+                          <ChevronLeft className="w-3.5 h-3.5 text-muted" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOrderTrackingOpen && setOrderTrackingOpen(true)}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
+                        >
+                          <span className="flex items-center gap-2"><span>📦</span> <span>تتبع حالة طلبك</span></span>
                           <ChevronLeft className="w-3.5 h-3.5 text-muted" />
                         </button>
                         {siteSettings.enableWarrantyLookup !== false && (
