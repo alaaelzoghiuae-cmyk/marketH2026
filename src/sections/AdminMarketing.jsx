@@ -385,16 +385,19 @@ export function renderAdminRestockAlertsView(ctx) {
  {pObj && (
  <button
  type="button"
- onClick={() => {
- const nextStock = (Number(pObj.stock) || 0) + 10;
- setParts(prev => prev.map(x => {
- if (String(x.id) !== String(pObj.id)) return x;
- const up = { ...x, stock: nextStock, soldOut: false };
+ onClick={async () => {
+ const prevStock = Number(pObj.stock) || 0;
+ const nextStock = prevStock + 10;
+ const up = { ...pObj, stock: nextStock, soldOut: false };
+ setParts(prev => prev.map(x => (String(x.id) === String(pObj.id) ? up : x)));
+ const savedOk = await sbUpsert('spare_parts', up);
+ if (!savedOk) {
+   setParts(prev => prev.map(x => (String(x.id) === String(pObj.id) ? { ...x, stock: prevStock } : x)));
+   showToast(`⚠️ فشل تحديث مخزون "${pObj.name}" على السيرفر — تم التراجع.`, 'error');
+   return;
+ }
  markLocalUpsert('parts', up);
- sbUpsert('spare_parts', up);
- return up;
- }));
- showToast(`✅ تم تزويد رصيد "${pObj.name}" بـ +10 قطع (الرصيد الآن: ${nextStock})! يمكنك الآن إرسال واتساب للمنتظرين.`, 'success');
+ showToast(`✅ تم حفظ تزويد رصيد "${pObj.name}" بـ +10 قطع على السيرفر (الرصيد الآن: ${nextStock})!`, 'success');
  }}
  className="px-3 py-2 rounded-xl bg-accent text-accent-ink font-black text-[11px]"
  >

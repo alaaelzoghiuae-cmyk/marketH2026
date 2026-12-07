@@ -1,0 +1,27 @@
+{
+  "name": "ELZOGHBI MARKET — الزغبي ماركت",
+  "short_name": "الزغبي ماركت",
+  "description": "متجر ELZOGHBI MARKET للإلكترونيات وإكسسوارات الموبايل — سماعات وشواحن وساعات ذكية وأكثر، بأسعار الجملة والقطاعي مع شحن سريع وضمان معتمد.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/elzoghbi-emblem.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}

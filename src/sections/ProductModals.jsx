@@ -1,3 +1,4 @@
+import { InstallmentPreviewBox, PriceDropAlertBox } from '../components/GrowthWidgets.jsx';
 import { X, Download, Printer, Share2, Search, Shield, Bell, Minus, Plus, ShoppingCart, AlertTriangle, Trash2, Layers, Smartphone, Upload, Sparkles } from 'lucide-react';
 import { ELZOGHBI_LOGO, PART_IMAGES, QUALITY_GRADE_SUGGESTIONS } from '../data/constants.jsx';
 import { Edit3, generateAiProductDetails, getAdTheme } from '../lib/utils.jsx';
@@ -571,6 +572,14 @@ export function renderProductOrAdDetailModal(ctx) {
                 <Shield className="w-4 h-4 text-[#0071E3] shrink-0" />
                 <span>{targetPart.warrantyText} • معاينة وفحص كامل قبل الاستلام</span>
               </div>
+              <InstallmentPreviewBox priceEgp={Number(priceInfo?.displayPrice || targetPart.basePrice || 0)} />
+              <PriceDropAlertBox
+                part={targetPart}
+                currentPrice={Number(priceInfo?.displayPrice || targetPart.basePrice || 0)}
+                currentClient={ctx.currentClient}
+                sbCallRpcJson={ctx.sbCallRpcJson}
+                showToast={showToast}
+              />
 
             </div>
           </div>

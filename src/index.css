@@ -970,3 +970,62 @@ table tbody tr {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   ELZOGHBI MARKET v9.1 — Unified Motion System & Responsive Guards
+   ========================================================================== */
+@keyframes elzFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes elzModalPop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes elzMicroPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.elz-page-enter {
+  animation: elzFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.elz-modal-enter {
+  animation: elzModalPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.elz-card-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease;
+}
+.elz-card-lift:hover {
+  transform: translateY(-2px);
+}
+
+.elz-pop:active {
+  animation: elzMicroPop 180ms ease;
+}
+
+/* Guarantee mobile bottom navigation dock NEVER appears on desktop (>= 768px) */
+@media (min-width: 768px) {
+  nav[aria-label="شريط التنقل السفلي"] {
+    display: none !important;
+  }
+}
+
+/* Respect accessibility preference for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .elz-page-enter,
+  .elz-modal-enter,
+  .elz-pop:active,
+  .elz-card-lift {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

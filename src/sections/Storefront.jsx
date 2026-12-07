@@ -134,7 +134,7 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
           setDetailImageIdx(currentImgIdx);
           setSelectedDetailItem({ type: 'part', part });
         }}
-        className={`hm-card elz-pcard group bg-surface text-fg rounded-[26px] p-3.5 sm:p-5 border transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
+        className={`hm-card elz-pcard elz-card-lift group bg-surface text-fg rounded-[26px] p-3.5 sm:p-5 border transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
           inCartQty > 0
             ? 'ring-2 ring-[#0071E3] border-[#0071E3]/50'
             : 'border-line/65 hover:border-[#0071E3]/35 hover:shadow-[0_16px_42px_-14px_rgba(0,0,0,0.16)]'
@@ -326,7 +326,7 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
                 e.stopPropagation();
                 updateCartQty(part.id, 1);
               }}
-              className="w-full py-2.5 px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] active:scale-[0.98] text-white text-[13px] sm:text-sm font-medium flex items-center justify-center gap-2 transition"
+              className="elz-pop w-full py-2.5 px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] active:scale-[0.98] text-white text-[13px] sm:text-sm font-medium flex items-center justify-center gap-2 transition"
             >
               <ShoppingCart className="w-4 h-4" />
               <span>أضف إلى السلة</span>
@@ -418,7 +418,7 @@ export function renderSocialIconsGroup(ctx) {
 let _karamboNavMemo = { cfg: undefined, setter: null, items: [] };
 
 export function renderClientHeader(ctx) {
-  const { brandImages, categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
+  const { brandImages, categoryEmoji, fetchSparePartsSliceOnDemand, getTopCategories, publicBrands, publicModels, publicParts, publicPartCountByModelIdMap, resolvePartModelObj, selectedBrand, selectedCategory, setStorePage, activeFamilyDevices, cartSummary, changeLang, clientTab, currentClient, favoritePartIds, getHeaderConfig, headerInnerRef, lang, notifications, pendingScrollToProductsRef, renderVvipBrandEmblem, searchQuery, setAccountSubTab, setAuthModalTab, setCartDrawerOpen, setClientTab, setFamilyModalOpen, setLoginModalOpen, setSearchQuery, setSelectedBrand, setSelectedCategory, setSelectedModelId, setSourcingFormOpen, setStoreStockFilter, setOrderTrackingOpen, setWarrantyModalOpen, siteSettings, storeStockFilter, toggleUiTheme, uiTheme, vipLinkUnlocked } = ctx;
     const hCfg = getHeaderConfig(siteSettings);
     const clientTarget = currentClient ? currentClient.id : 'guest';
     const myNotifs = notifications.filter(n => n.target === clientTarget);
@@ -573,6 +573,14 @@ export function renderClientHeader(ctx) {
                           className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
                         >
                           <span>🏷️ العروض والخصومات</span>
+                          <ChevronLeft className="w-3.5 h-3.5 text-muted" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOrderTrackingOpen && setOrderTrackingOpen(true)}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
+                        >
+                          <span className="flex items-center gap-2"><span>📦</span> <span>تتبع حالة طلبك</span></span>
                           <ChevronLeft className="w-3.5 h-3.5 text-muted" />
                         </button>
                         {siteSettings.enableWarrantyLookup !== false && (
@@ -1248,7 +1256,7 @@ export function renderHomeView(ctx) {
     const currentHeroTheme = getAdTheme(currentSlide);
 
     return (
-      <div className="elz-home max-w-[1380px] mx-auto px-4 sm:px-8 py-3 sm:py-6 space-y-5 sm:space-y-16 w-full max-w-[100vw] overflow-x-hidden min-w-0">
+      <div className="elz-home elz-page-enter max-w-[1380px] mx-auto px-4 sm:px-8 py-3 sm:py-6 space-y-5 sm:space-y-16 w-full max-w-[100vw] overflow-x-hidden min-w-0">
         {/* 1. APPLE-STYLE HERO CAMPAIGN + TRUST VALUE PROPOSITION STRIP */}
         <div data-home-sec="hero_ads" className="empty:hidden space-y-4">
         {siteSettings.showHomeHeroAds !== false && siteSettings.showHomeAds !== false && (

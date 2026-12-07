@@ -38,8 +38,6 @@ function localVercelApiPlugin() {
         let tooBig = false;
         for await (const ch of req) {
           size += ch.length;
-          // Audit fix: cap dev-server request bodies at 15MB (Vercel itself
-          // caps at 4.5MB; marketplace images are ~350KB after compression).
           if (size > 15 * 1024 * 1024) { tooBig = true; break; }
           chunks.push(ch);
         }
@@ -98,7 +96,7 @@ export default defineConfig({
             if (id.includes('html2canvas') || id.includes('jspdf') || id.includes('dompurify')) return 'vendor-pdf';
             return 'vendor-libs';
           }
-          // Keep shared runtime/config/data/widgets in core so Rollup NEVER hoists shared UI helpers into chunk-admin or chunk-karambo!
+          // Shared lightweight runtime/config/data/widgets in core
           if (
             id.includes('/src/data/karamboConfig') ||
             id.includes('/src/data/constants') ||
@@ -112,24 +110,60 @@ export default defineConfig({
             id.includes('/src/components/AppleStore') ||
             id.includes('/src/components/ui/') ||
             id.includes('/src/components/ChunkErrorBoundary') ||
+            id.includes('/src/components/SectionErrorBoundary') ||
             (id.includes('/src/lib/') && !id.includes('kromboPlatform'))
           ) {
             return 'chunk-core';
           }
-          // Strictly isolate Admin Dashboard & Admin-only editors into separate lazy chunks
+          // Split Admin Dashboard into parallel sub-chunks so visitors NEVER load admin
+          // and admins load faster without >600kB monoliths.
           if (
-            id.includes('/src/sections/Admin') ||
-            id.includes('/src/sections/KaramboAdmin') ||
-            id.includes('/src/sections/lazy/LazyAdminPortal') ||
-            id.includes('/src/components/Admin') ||
             id.includes('/src/components/AiProductSourcingAgent') ||
+            id.includes('/src/components/AiCommandCenter') ||
+            id.includes('/src/services/aiSourcingEngine') ||
             id.includes('/src/components/BulkProductImporter') ||
-            id.includes('/src/components/ExcelProductManager') ||
-            id.includes('/src/components/SmartPricingEngine') ||
-            id.includes('/src/components/OrderWorkflowAndBI') ||
+            id.includes('/src/components/ExcelProductManager')
+          ) {
+            return 'chunk-admin-ai';
+          }
+          if (
+            id.includes('/src/sections/AdminCms') ||
+            id.includes('/src/components/AdminSiteControl') ||
+            id.includes('/src/components/AdminThemeEditor') ||
+            id.includes('/src/components/AdminVisualEditor') ||
+            id.includes('/src/components/AdminPageSectionBuilder') ||
+            id.includes('/src/components/AdminLookPanel') ||
+            id.includes('/src/components/AdminDashboardCustomizer') ||
+            id.includes('/src/components/AdminVersionAndRbac') ||
             id.includes('/src/components/AdsAdminPanels')
           ) {
-            return 'chunk-admin';
+            return 'chunk-admin-cms';
+          }
+          if (
+            id.includes('/src/sections/AdminCatalog') ||
+            id.includes('/src/sections/AdminMarketing') ||
+            id.includes('/src/components/SmartPricingEngine') ||
+            id.includes('/src/components/ProductQualityAndImages')
+          ) {
+            return 'chunk-admin-catalog';
+          }
+          if (
+            id.includes('/src/sections/AdminClients') ||
+            id.includes('/src/sections/AdminReports') ||
+            id.includes('/src/sections/KaramboAdmin') ||
+            id.includes('/src/sections/AdminKromboPlatform') ||
+            id.includes('/src/sections/AdminLostPhones') ||
+            id.includes('/src/components/AdminEnterpriseSuite')
+          ) {
+            return 'chunk-admin-ops';
+          }
+          if (
+            id.includes('/src/sections/Admin') ||
+            id.includes('/src/sections/lazy/LazyAdminPortal') ||
+            id.includes('/src/components/Admin') ||
+            id.includes('/src/components/OrderWorkflowAndBI')
+          ) {
+            return 'chunk-admin-main';
           }
           if (
             (id.includes('/src/sections/Karambo') && !id.includes('KaramboStrip')) ||

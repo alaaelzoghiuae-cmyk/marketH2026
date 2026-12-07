@@ -143,12 +143,10 @@ await test('Egress Optimization: cachedQuery deduplicates concurrent calls and s
   assert.equal(c.length, 2);
 });
 
-await test('Egress Optimization: optimizeSupabaseImageUrl converts Supabase storage URLs to WebP thumbnails', async () => {
+await test('Egress Optimization: optimizeSupabaseImageUrl preserves URLs cleanly without 403 /render/image/ rewrite', async () => {
   const sbImg = 'https://pomuumsgsujcgvamaxmr.supabase.co/storage/v1/object/public/parts/screen.png';
   const out = optimizeSupabaseImageUrl(sbImg, { width: 320, quality: 75 });
-  assert.ok(out.includes('/storage/v1/render/image/public/'));
-  assert.ok(out.includes('width=320'));
-  assert.ok(out.includes('format=webp'));
+  assert.equal(out, sbImg, 'Must not rewrite to /storage/v1/render/image/public/ (returns 403 on current plan)');
 
   const extImg = 'https://cdn.example.com/phone.jpg';
   assert.equal(optimizeSupabaseImageUrl(extImg), extImg, 'External CDN URLs remain untouched');

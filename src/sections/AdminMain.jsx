@@ -11,6 +11,7 @@ import AdminDashboardCustomizer from '../components/AdminDashboardCustomizer.jsx
 import { GLOBAL_CONTROL_SEARCH_INDEX, readVersionHistory } from '../lib/adminControlCenter.js';
 import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal, Download } from 'lucide-react';
 import { BusinessIntelligenceView, OrderWorkflowBoard, AdminCommandPalette, SmartNotificationsPopover } from '../components/OrderWorkflowAndBI';
+import { AdminOpsIntelligencePanel } from '../components/GrowthWidgets.jsx';
 import ExcelProductManager from '../components/ExcelProductManager';
 import SmartPricingEngine from '../components/SmartPricingEngine';
 import AiProductSourcingAgent from '../components/AiProductSourcingAgent';
@@ -216,6 +217,15 @@ export function renderAdminDashboard(ctx) {
             keywords: 'تحليلات bi ارباح مبيعات احصائيات ذكاء اصطناعي',
             icon: TrendingUp,
             badge: 'BI',
+            urgent: false
+          },
+          {
+            id: 'ops_intelligence',
+            label: 'ذكاء التشغيل والأمان',
+            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، مسودة طلب المورد، سجل التدقيق',
+            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل audit risk segments heatmap',
+            icon: Shield,
+            badge: null,
             urgent: false
           },
           {
@@ -1263,6 +1273,17 @@ export function renderAdminDashboard(ctx) {
                 normalizePartCategory={normalizePartCategory}
               />
             )}
+            {adminTab === 'ops_intelligence' && canAdmin('ops_intelligence') && (
+              <AdminOpsIntelligencePanel
+                orders={orders}
+                parts={parts}
+                clients={clients}
+                returnsList={returnsList}
+                sbCallRpcJson={ctx.sbCallRpcJson}
+                readAdminAuditLog={ctx.readAdminAuditLog}
+                showToast={showToast}
+              />
+            )}
             {adminTab === 'order_workflow' && (
               <OrderWorkflowBoard
                 orders={orders}
@@ -1967,13 +1988,34 @@ export function renderAdminOverview(ctx) {
                     متبقي {p.stock} فقط
                   </span>
                   <button
-                    onClick={() => {
-                      setParts(prev =>
-                        prev.map(item => (item.id === p.id ? { ...item, stock: item.stock + 10 } : item))
-                      );
-                      showToast(`تمت إضافة 10 قطع إلى رصيد "${p.name}" بنجاح!`, 'success');
+                    type="button"
+                    onClick={async () => {
+                      const prevStock = Number(p.stock || 0);
+                      const nextStock = prevStock + 10;
+                      const updatedPart = { ...p, stock: nextStock, soldOut: false };
+                      const runMut = ctx.runReliableMutation;
+                      const doCommit = async () => {
+                        setParts(prev => prev.map(item => (item.id === p.id ? updatedPart : item)));
+                        const ok = await ctx.sbUpsert('spare_parts', updatedPart);
+                        if (!ok) {
+                          setParts(prev => prev.map(item => (item.id === p.id ? { ...item, stock: prevStock } : item)));
+                          showToast(`⚠️ فشل حفظ +10 للمخزون على السيرفر للصنف "${p.name}" — تم التراجع.`, 'error');
+                          return false;
+                        }
+                        if (ctx.markLocalUpsert) ctx.markLocalUpsert('parts', updatedPart);
+                        if (ctx.recordAdminAudit) {
+                          ctx.recordAdminAudit({ action: 'quick_restock_plus10', entityType: 'spare_parts', entityId: String(p.id), details: { prevStock, nextStock } });
+                        }
+                        showToast(`✅ تم حفظ +10 قطع لرصيد "${p.name}" على السيرفر (الرصيد الآن: ${nextStock}).`, 'success');
+                        return true;
+                      };
+                      if (typeof runMut === 'function') {
+                        await runMut({ key: `quick_stock_${p.id}`, mutateFn: doCommit });
+                      } else {
+                        await doCommit();
+                      }
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-nav2 text-white font-bold"
+                    className="px-2.5 py-1 rounded-lg bg-nav2 hover:bg-[#0071E3] text-white font-bold transition"
                   >
                     +10 للمخزن
                   </button>
