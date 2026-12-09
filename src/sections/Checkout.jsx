@@ -1,3 +1,4 @@
+import { ClientAddressBookPanel, ShareCartButton, GovernorateShippingEstimator } from '../components/StorefrontFeaturesSuite.jsx';
 import { Lock, ChevronLeft, MapPin, Wallet, CreditCard, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import { getPaymentMethods } from '../lib/utils.jsx';
 import { CREDIT_PAYMENT_ID } from '../data/constants.jsx';
@@ -101,6 +102,23 @@ export function renderCheckoutView(ctx) {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-line text-xs"
                 />
               )}
+              {(() => {
+                const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+                return (
+                  <ClientAddressBookPanel
+                    sbUrl={sc.sbUrl}
+                    sbKey={sc.sbKey}
+                    currentClient={currentClient}
+                    compact
+                    onSelectAddress={(addr) => {
+                      setCheckoutAddressChoice('custom');
+                      setCustomAddressText(addr);
+                      showToast('تم اختيار العنوان المحفوظ ✓', 'success');
+                    }}
+                    showToast={showToast}
+                  />
+                );
+              })()}
             </div>
 
             {/* 2. Wallet & Credit Limit Status */}
@@ -249,6 +267,25 @@ export function renderCheckoutView(ctx) {
               </h3>
 
               {renderFreeShippingProgressBar()}
+              {(() => {
+                const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+                return (
+                  <div className="space-y-2.5">
+                    <GovernorateShippingEstimator
+                      siteSettings={siteSettings}
+                      subtotalBase={Number(cartSummary?.subtotalBase || 0)}
+                      formatMoney={formatMoney}
+                    />
+                    <ShareCartButton
+                      sbUrl={sc.sbUrl}
+                      sbKey={sc.sbKey}
+                      cart={ctx.cart || []}
+                      currentClient={currentClient}
+                      showToast={showToast}
+                    />
+                  </div>
+                );
+              })()}
 
               <div className="space-y-2.5 max-h-60 overflow-y-auto ps-1">
                 {cartSummary.items.map(item => (

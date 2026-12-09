@@ -1,6 +1,7 @@
 // ===================== Korombo Shared Config & Defaults (11 Services — 100% White-Labeled) =====================
 
 export const KARAMBO_SERVICES = [
+  { id: 'parts_compat', title: 'التوافقات', desc: 'إيه اللي يركّب على جهازك؟ دليل توافق قطع الغيار بين الموديلات والشركات (معلومات فقط)', icon: 'Layers', color: 'bg-[#0071E3]', badge: 'معلوماتي' },
   { id: 'guide', title: 'دليل الموبايلات', desc: 'كل موديلات العالم بمواصفاتها وأسعارها في مصر', icon: 'Smartphone', color: 'bg-slate-700', badge: 'شامل' },
   { id: 'compare', title: 'قارن بنفسك', desc: 'قارن أي موبايل في العالم بالتفصيل', icon: 'Scale', color: 'bg-slate-700', badge: 'مباشر' },
   { id: 'reviews', title: 'تحريات كرومبو: تقييم المحلات', desc: 'اعرف تجارب الناس مع المحلات والمنصات قبل ما تشتري', icon: 'Shield', color: 'bg-slate-700', badge: 'جديد' },
@@ -47,10 +48,7 @@ export const KARAMBO_COLOR_OPTIONS = [
 ];
 
 export const DEFAULT_INSTALLMENT_PLANS = [
-  { id: 'store_0', name: 'تقسيط بدون فوائد (6 شهور)', annualRatePct: 0, adminFeePct: 3, minDownPct: 20, months: [6] },
-  { id: 'valu', name: 'فاليو (valU)', annualRatePct: 24, adminFeePct: 5, minDownPct: 0, months: [6, 12, 18, 24, 36] },
-  { id: 'aman', name: 'أمان / سهولة', annualRatePct: 26, adminFeePct: 4, minDownPct: 10, months: [6, 12, 18, 24, 36] },
-  { id: 'bank', name: 'تقسيط بنكي (بطاقة ائتمان)', annualRatePct: 18, adminFeePct: 2, minDownPct: 0, months: [6, 12, 18, 24, 36] }
+  { id: 'est_equal', name: 'قسط شهري تقديري عام (بدون فوائد مفترضة — تقديري)', annualRatePct: 0, adminFeePct: 0, minDownPct: 0, months: [3, 6, 9, 12, 18, 24] }
 ];
 
 export const DEFAULT_QUICK_COMPARISONS = [

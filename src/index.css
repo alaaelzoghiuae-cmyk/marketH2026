@@ -1029,3 +1029,40 @@ table tbody tr {
     transform: none !important;
   }
 }
+
+
+/* ELZOGHBI MARKET v9.2 — Visual Polish, Smooth Motion & Reduced-Motion Compliance */
+@keyframes elzChipPop {
+  0% { opacity: 0; transform: scale(0.95) translateY(4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.elz-chip-pop {
+  animation: elzChipPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.elz-card-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 200ms ease;
+}
+.elz-card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px -12px rgba(0, 113, 227, 0.18);
+}
+
+.dark .elz-card-lift:hover {
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elz-page-enter,
+  .elz-modal-enter,
+  .elz-card-lift,
+  .elz-pop,
+  .elz-chip-pop {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

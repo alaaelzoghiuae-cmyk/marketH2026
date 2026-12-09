@@ -87,7 +87,11 @@ export default function AdminKromboPlatform({ ctx }) {
   const refresh = () => { setFlags(loadFlags()); setLogs(loadExecLogs()); setAudit(lsGet(LS_AUDIT, [])); };
 
   const pushFlagToServer = async (flag) => {
-    if (!sbReady) { setSyncNote('الحفظ محلي فقط — Supabase غير مهيأ'); return; }
+    if (!sbReady) {
+      const msg = 'فشل الحفظ: Supabase غير مهيأ — لا يمكن الاعتماد على المتصفح فقط.';
+      setSyncNote(msg);
+      return { ok: false, error: msg };
+    }
     try {
       const headers = await sbAdminHeaders();
       const row = {
@@ -98,17 +102,38 @@ export default function AdminKromboPlatform({ ctx }) {
         ends_at: flag.endsAt ? new Date(flag.endsAt).toISOString() : null,
         updated_by: actor, reason: flag.reason || null, updated_at: new Date().toISOString(),
       };
-      const r = await fetch(`${sbCfg.sbUrl}/rest/v1/krombo_feature_flags`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(row) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      setSyncNote('تمت المزامنة مع السيرفر ✓');
+      const r = await fetch(`${sbCfg.sbUrl}/rest/v1/krombo_feature_flags`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(row)
+      });
+      if (!r.ok) {
+        const errTxt = await r.text().catch(() => '');
+        throw new Error(errTxt || ('HTTP ' + r.status));
+      }
+      const savedRows = await r.json().catch(() => []);
+      if (!Array.isArray(savedRows) || savedRows.length === 0) {
+        throw new Error('لم يؤكد السيرفر حفظ السجل — تحقق من صلاحيات الأدمن.');
+      }
+      setSyncNote('تم الحفظ والمزامنة على السيرفر ✓');
+      return { ok: true };
     } catch (e) {
-      setSyncNote('الحفظ محلي — المزامنة مع السيرفر فشلت (غالباً ملف sql/19 لسه ما اتشغّلش)');
+      const msg = `فشل الحفظ على السيرفر (${e?.message || 'خطأ شبكة'}) — تم التراجع عن التعديل.`;
+      setSyncNote(msg);
+      return { ok: false, error: msg };
     }
   };
 
   const applyFlag = async (flag, reason) => {
     const prev = flags[flag.flagId];
     const next = { ...flag, updatedBy: actor, updatedAt: Date.now(), reason: reason ?? flag.reason ?? '' };
+    const serverRes = await pushFlagToServer(next);
+    if (!serverRes.ok) {
+      if (prev) saveFlag(prev);
+      refresh();
+      showToast(serverRes.error || 'فشل حفظ إعدادات الخدمة على السيرفر.', 'error');
+      return;
+    }
     saveFlag(next);
     const entry = { ts: Date.now(), flagId: flag.flagId, serviceId: flag.serviceId, actor, reason: next.reason, old: prev ? { stage: prev.stage, rolloutPct: prev.rolloutPct, enabled: prev.enabled, killSwitch: prev.killSwitch } : null, next: { stage: next.stage, rolloutPct: next.rolloutPct, enabled: next.enabled, killSwitch: next.killSwitch } };
     const newAudit = [entry, ...audit].slice(0, 300);
@@ -119,9 +144,8 @@ export default function AdminKromboPlatform({ ctx }) {
         await fetch(`${sbCfg.sbUrl}/rest/v1/krombo_rollout_audit`, { method: 'POST', headers, body: JSON.stringify({ flag_id: flag.flagId, service_id: flag.serviceId, old_value: entry.old, new_value: entry.next, actor, reason: next.reason }) });
       } catch {}
     }
-    await pushFlagToServer(next);
     refresh();
-    showToast('تم حفظ إعدادات ' + flag.flagId);
+    showToast('تم حفظ إعدادات ' + flag.flagId + ' على السيرفر ✓', 'success');
   };
 
   const healthMap = useMemo(() => {
