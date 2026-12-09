@@ -26,6 +26,9 @@ import { isCategoryLikeBrand, isOrCatalogDisabledInStorage, isOrPrefixedName, me
 import { I18N_ATTRS, i18nRestoreNode, i18nTranslateNode } from './i18n.jsx';
 import { renderVvipBrandEmblem as renderVvipBrandEmblemImpl, renderRoleSwitcherBar as renderRoleSwitcherBarImpl, renderClientAvatar as renderClientAvatarImpl, renderProductCard as renderProductCardImpl, renderSocialIconsGroup as renderSocialIconsGroupImpl, renderClientHeader as renderClientHeaderImpl, renderCheckoutFooter as renderCheckoutFooterImpl, renderAnnouncements as renderAnnouncementsImpl, renderRecentlyViewedStrip as renderRecentlyViewedStripImpl, renderHomeView as renderHomeViewImpl, renderStickyCartBar as renderStickyCartBarImpl, renderStorefront as renderStorefrontImpl, renderFreeShippingProgressBar as renderFreeShippingProgressBarImpl, renderSmartCrossSellBundles as renderSmartCrossSellBundlesImpl, renderCashierImpulseShelf as renderCashierImpulseShelfImpl, renderCartDrawer as renderCartDrawerImpl, renderVipRouteView as renderVipRouteViewImpl, renderFilterSheet as renderFilterSheetImpl, renderLightbox as renderLightboxImpl, renderClientFooter as renderClientFooterImpl } from './sections/Storefront.jsx';
 import { renderKaramboStrip as renderKaramboStripImpl, computeValueScore } from './sections/KaramboStrip.jsx';
+import { recordCacheHit as recordLiveCacheHit, recordNetworkEgress as recordLiveNetworkEgress, estimateJsonBytes as estimateLiveJsonBytes } from './lib/egressTelemetry.js';
+import { parseCompatDeepLink, buildCompatDeepLink } from './lib/compatibilityEngine.js';
+import { fetchSharedCartByCode, fetchClientWishlistFromServer, syncClientWishlistToServer } from './components/StorefrontFeaturesSuite.jsx';
 import { mergeKaramboCfg } from './data/karamboConfig.js';
 import { renderConfirmDialogModal as renderConfirmDialogModalImpl, renderSpinToWinModal as renderSpinToWinModalImpl, renderFloatingSpinTrigger as renderFloatingSpinTriggerImpl, renderLiveSocialProofToast as renderLiveSocialProofToastImpl, renderExitIntentModal as renderExitIntentModalImpl, renderCustomerRestockNotifyModal as renderCustomerRestockNotifyModalImpl, renderAdminRestockWhatsappModal as renderAdminRestockWhatsappModalImpl, renderWarrantyLookupModal as renderWarrantyLookupModalImpl, renderFamilyDevicesModal as renderFamilyDevicesModalImpl, renderConfettiOverlay as renderConfettiOverlayImpl, renderLoginModal as renderLoginModalImpl, renderReturnRequestModal as renderReturnRequestModalImpl } from './sections/Modals.jsx';
 import { renderSrcChat as renderSrcChatImpl, renderSourcingBanner as renderSourcingBannerImpl, renderSourcingFormModal as renderSourcingFormModalImpl, renderClientSourcingSection as renderClientSourcingSectionImpl, renderAdminSourcing as renderAdminSourcingImpl } from './sections/Sourcing.jsx';
@@ -520,7 +523,11 @@ const [clientTab, setClientTab] = useState('home');
 // URL (and the lazy marketplace host) stay stuck on "sell" forever.
 useEffect(() => {
     try {
-      if (clientTab !== 'sell' && String(window.location.hash || '').startsWith('#/sell')) {
+      const h = String(window.location.hash || '').toLowerCase();
+      if (clientTab !== 'sell' && h.startsWith('#/sell')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+      }
+      if (clientTab !== 'karambo' && h.startsWith('#/compatibility')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
       }
     } catch {}
@@ -2415,6 +2422,7 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
     // 2. Deduplicate identical concurrent or back-to-back requests within 5 seconds
     const existingInFlight = inFlightRequestsMapRef.current.get(cacheKey);
     if (existingInFlight && (Date.now() - existingInFlight.ts < 5000)) {
+      recordLiveCacheHit(realTable, 'dedup');
       return existingInFlight.promise;
     }
 
@@ -2438,6 +2446,7 @@ const sbFetchTableBase = async (tableName, select = null, query = null, forceNet
 
           if (res.ok) {
             let rows = await res.json();
+            recordLiveNetworkEgress(fetchTable, estimateLiveJsonBytes(rows));
             if (Array.isArray(rows)) {
               const mapped = rows.map(toCamelCaseRow);
               if (STATIC_SESSION_TABLES.has(realTable)) {
@@ -3767,7 +3776,7 @@ const pullFromSupabaseCloud = async (silent = false) => {
         sbFetchTable('showcase_bars', null, '&order=sort_order.asc&limit=30', forceRefresh),
         sbFetchTable('brands', null, '&order=sort_order.asc&limit=200', forceRefresh),
         sbFetchTable('pricing_groups', null, '&limit=50', forceRefresh),
-        sbFetchTable('promo_codes', null, '&limit=100', forceRefresh)
+        sbFetchTable('promo_codes', null, isAdmin ? '&limit=100' : '&active=eq.true&limit=15', forceRefresh)
       ]).then(([settingsRows, adsRows, barsRows, brandsRows, groupsRows, promosRows]) => {
         markIncomingWindow();
 
@@ -3985,7 +3994,7 @@ const pullFromSupabaseCloud = async (silent = false) => {
           // the full 650 desc wave stay admin-only; deeper catalog still loads
           // on demand via fetchSparePartsSliceOnDemand.
           const [moreCustomDate, moreAsc] = await Promise.all([
-            isAdmin ? sbFetchTable('spare_parts', null, '&order=created_at.desc&limit=240&offset=48', false) : sbFetchTable('spare_parts', null, '&order=created_at.desc&limit=120&offset=48', false),
+            isAdmin ? sbFetchTable('spare_parts', null, '&order=created_at.desc&limit=240&offset=48', false) : sbFetchTable('spare_parts', null, '&order=created_at.desc&limit=60&offset=48', false),
             Promise.resolve([])
           ]);
           const moreCustomSku = [];
@@ -5189,6 +5198,15 @@ const handleSpinTheWheel = async () => {
 const [bundleDiscountPartIds, setBundleDiscountPartIds] = useState(() => {
     try {
       const raw = window.sessionStorage.getItem('elzoghbi_bundle_disc_ids');
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  });
+// Server-backed bundles shelf (product_bundles) discount % per partId — always
+// applied as a percentage so the charged price matches the shelf display.
+const [serverBundleDiscountPartIds, setServerBundleDiscountPartIds] = useState(() => {
+    try {
+      const raw = window.sessionStorage.getItem('elzoghbi_server_bundle_disc_ids');
       if (raw) return JSON.parse(raw) || {};
     } catch (e) {}
     return {};
@@ -7192,8 +7210,11 @@ const cartSummary = useMemo(() => {
 
       // 1. Smart Cross-Sell Bundle Discount (Supports % or Fixed EGP + Max Cap)
       const bundlePct = Number(bundleDiscountPartIds[String(part.id)]) || 0;
+      const serverBundlePct = Math.max(0, Math.min(70, Number(serverBundleDiscountPartIds[String(part.id)]) || 0));
       let unitAfterBundleBase = rawUnitBase;
-      if (bundlePct > 0) {
+      if (serverBundlePct > 0) {
+        unitAfterBundleBase = Math.max(1, Math.round(rawUnitBase * (1 - serverBundlePct / 100)));
+      } else if (bundlePct > 0) {
         if (crossSellType === 'fixed') {
           unitAfterBundleBase = Math.max(1, rawUnitBase - crossSellFixedVal);
         } else {
@@ -7392,7 +7413,7 @@ const cartSummary = useMemo(() => {
       remainingCreditLimitBase,
       canOrderOnCredit
     };
-  }, [cart, parts, currentGroup, appliedPromo, deliveryFeeBase, currentClient, useWalletBalance, bundleDiscountPartIds, selectedQualityTiers, clientLoyaltyInfo, siteSettings]);
+  }, [cart, parts, currentGroup, appliedPromo, deliveryFeeBase, currentClient, useWalletBalance, bundleDiscountPartIds, serverBundleDiscountPartIds, selectedQualityTiers, clientLoyaltyInfo, siteSettings]);
 const prevFreeShipUnlockedRef = useRef(false);
 useEffect(() => {
     if (cartSummary.isFreeShippingUnlocked && !prevFreeShipUnlockedRef.current) {
@@ -11601,7 +11622,186 @@ const searchActiveNow = clientTab === 'search';
     });
   };
 
-ctxBag = { adminAuthChecking, smartHubOpen, setSmartHubOpen, markNotificationsState, rejectAccountRequest, runReliableMutation, recordAdminAudit: auditAdminAction, readAdminAuditLog, getEgressTelemetry, resetEgressTelemetry, optimizeSupabaseImageUrl, sbCallRpcJson, loadAdminCostMap, loadNextCatalogWave, catalogHasMore, storeReviewEntities, storeReviewEntries, storeReviewQuestions, ensureStoreEntity, submitStoreReview, voteReviewHelpful, moderateStoreReview, deleteStoreReview, submitStoreEntity, updateStoreEntity, deleteStoreEntity, submitStoreQuestion, submitStoreAnswer, APPEND_ONLY_SLICES, CAMEL_TO_SNAKE_MAP, CATEGORY_GRADS, FLAG_KEY_TO_SETTING_KEY, NUMERIC_CAMEL_FIELDS, SESSION_CACHE_PREFIX, SESSION_CACHE_TTL, SNAKE_TO_CAMEL_MAP, SPIN_STORAGE_KEY, STATIC_SESSION_TABLES, TABLE_ALLOWED_COLUMNS, TABLE_DEFAULT_QUERY, TABLE_LIGHT_COLUMNS, accountRequests, accountSubTab, activeBirthdayOrSeasonalBanner, activeCatalogPricingGroupId, activeFamilyDevices, activeRole, activeSpinPrizes, adEditorOpen, adForm, adPreviewDevice, addingPartToModel, adminAddPartId, adminAuthenticated, adminCatalogBrand, adminCatalogSearch, adminCatalogSort, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminCmsSubTab, adminCreateClientModalOpen, adminCredentials, adminEditClientForm, adminFamilyModelId, adminFamilyOwnerLabel, adminFamilyTargetClientId, adminFlagsSubTab, adminGroupSearch, adminKpis, adminLoginPass, adminLoginUser, adminMenuOpen, adminNewPassword, adminNewUsername, adminNotifPanelOpen, adminNotify, adminOrFilterMode, adminOrderSearch, adminOrderSort, adminOrderStatusFilter, adminPwMap, adminReqPwMap, adminRestockWhatsappPart, adminReturnsSubTab, adminSaveSrcPrice, adminSecurityModalOpen, adminSelectedModelId, adminSetDeposit, adminSetSrcStatus, adminSettingsSubTab, adminSidebarCollapsed, adminSidebarMode, adminSidebarSearch, adminSourcingSubTab, adminStockFilter, adminTab, adminToggleSrcImages, aiCommandOpen, announceBoxOpen, appPortal, appliedPromo, appliedReferralClient, applySpinPrizePromo, approvingRequestObj, askConfirmDelete, authModalTab, autoGenerateParts, autoTemplates, backAction, backActionRef, backCandidates, bannerClosedText, blankAdForm, blankSrcForm, brandDeleteProtectionModal, brandImages, brandManagerOpen, brands, browserNotifPermission, buildInvoiceHtml, bulkPriceMode, bulkPriceRound5, bulkPriceToolOpen, bulkPriceValue, bundleDiscountPartIds, calculatePartPrice, callServerCroRpc, canGoBackInApp, canTriggerExitIntentNow, cancelSourcingByClient, cardImageIdx, cart, cartDrawerOpen, cartSummary, categoryEmoji, changeCols, changeLang, checkoutAddressChoice, clientCompletedOrderCount, clientFollowupText, clientLoginIdentifier, clientLoginPassword, clientLoyaltyInfo, clientNotify, clientOrdersSearch, clientOrdersSort, clientOrdersStatusFilter, clientTab, clients, cloudSourcingUpdate, cloudSyncStatus, cmdPaletteOpen, collapsedAdminModels, commitCustomerCloudTransaction, complaintReplies, complaints, compressImageDataUrl, computeGmReportData, confettiActive, confirmDialog, currencies, currentClient, currentCurrency, currentGroup, currentPeriodTotalSalesEgp, customAddressText, dataUrlToBlob, deepLinkOpenedRef, deferredSearchQuery, deletedIdsMapRef, deliveryFeeBase, detailImageIdx, diffFlushTimerRef, directClientForm, downloadImage, duplicateAd, editingBrandIdx, editingBrandImageFor, editingBrandText, editingModelObj, editingOrder, editingPartObj, enqueueLiveSocialProofOrder, estimateDataUrlBytes, exitIntentContactInput, exitIntentModalOpen, expandedAdminBrands, expandedAdminModels, expandedClientOrders, externalizeBase64Deep, extractEgyptianCityFromAddress, familyModalOpen, favoritePartIds, fetchPartByIdOnDemand, fetchSinglePartFullDetailsOnDemand, fetchSingleSourcingDetailsOnDemand, fetchSparePartsSliceOnDemand, fetchVisiblePartImagesOnDemand, fetchedModelPartsSetRef, fetchedPartDetailsSetRef, fetchedPartImagesSetRef, fetchedStorePagesSetRef, filterFetchDebounceRef, filterSheet, filterSheetQuery, filteredAdminOrders, filteredParts, floatingBottomMenuOpen, flushPendingDiffsToSupabase, forgotConfirmPassword, forgotIdentityVerify, forgotNewPassword, forgotOtpCode, forgotPhone, forgotStepStatus, formatMoney, formatSyncHttpError, generateTemplatePartsForModel, getCashierImpulseItems, getCategoryFallbackImg, getClientLoyaltyStatus, getFirstLetterMaskedName, getFooterConfig, getHeaderConfig, getMobilePushConfig, getPartCashbackPct, getPartImagesList, getPartQualityTiers, getPartWaitlistEntries, getSmartCrossSellSuggestions, getSpinCooldownInfoForUser, getSupabaseConfig, getTopCategories, gmReportCustomNotes, gmReportDateFrom, gmReportDateTo, gmReportOrderFilter, gmReportPreset, gmReportPrintPreviewOpen, gmReportSections, gridLimit, groupDrafts, groupModalSearchQuery, groups, guessAdTheme, guestFamilyDevices, handleAdImageUpload, handleAddCrossSellBundleItem, handleAddFamilyDevice, handleAdminAddClientFamilyDevice, handleAdminLoginSubmit, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleApplyExitIntentOffer, handleApplyGroupModifier, handleApplyReferralCode, handleBulkDisableExpensiveCashback, handleBulkEnableAffordableCashback, handleChangeClientPassword, handleClientAvatarFileUpload, handleClientLoginSubmit, handleCloudSyncOrCatalog, handleCreateGroup, handleCreateModelWithTemplate, handleCreatePromoCode, handleDeleteModel, handleDeletePart, handleDirectClientAvatarUpload, handleDownloadInvoicePdf, handleExportGmReportCsv, handleForgotPasswordSubmit, handleInjectMissingTemplatesIntoModel, handleLiveFetchMoreOrProducts, handleMigrateAllBase64ImagesToStorage, handleNewAdImageUpload, handleNewModelImageFileUpload, handleNewsletterSubscribe, handleOptimizeAllSiteImagesToWebP, handlePlaceOrder, handlePrintInvoice, handleQuickReorder, handleRemoveFamilyDevice, handleRequestWarrantyReplacement, handleResolveReturn, handleSaveClientProfile, handleSaveLiveInvoiceEdit, handleSelectGmReportPreset, handleShareProduct, handleSpinTheWheel, handleSrcFormImage, handleSubmitCustomerRestockNotify, handleSubmitRegistrationRequest, handleSwitchRole, handleToggleSoundAndRequestPermission, handleToggleTargetedAdModel, handleToggleTargetedAdPart, handleUpdateOrderStatus, handleWaitlistRequest, hasAdminTablesPulledRef, hasBackSentinelRef, hasClientAlreadyUsedReferral, hasCloudInitialPullCompletedRef, hasCompletedOrderInSessionRef, hasCustomerRegisteredRestock, hasInitialBootPullRanRef, hasInteractedWithCartRef, hasRestoredLegacyFallbackRef, headerCompact, headerCompactRef, headerFullH, headerInnerRef, heroAdIndex, hiddenBrandsSet, hiddenCategoriesSet, hiddenModelIdsSet, hiddenPartIdsSet, homeActiveNow, homeElRef, i18nActive, inFlightRequestsMapRef, incomingSyncUntilRef, invalidateSessionTableCache, invoicePartSearchQuery, isBrandHidden, isCategoryHidden, isCurrentClientVip, isCustomerMutatingCloudRef, isFirstFilterRenderRef, isIncomingSyncRef, isInitialCloudBooting, isModelHidden, isPartCashbackEnabled, isPartFavorited, isPartHidden, isPartPinnedToCashier, isPartVipOnly, isSavingRef, isSpinningWheel, lang, lastBulkPriceSnapshot, lastKnownRemoteTimestampMsRef, lastKnownRemoteUpdatedAtRef, lastKnownTableTimestampsRef, lastLocalMutationAtRef, lastSavedPayloadRef, lastSeenOrderCountRef, lastSeenReqCountRef, lastSocialToastTsRef, lightbox, liveSocialQueueRef, liveSocialToast, loadScriptOnce, loadSessionMap, loadVisitStats, localModifiedMapRef, loginModalOpen, manualPayAmount, manualPayNote, markExitIntentTriggered24h, markLocalDelete, markLocalUpsert, markSrcRead, mergeServerWithLocal, migratingImages, migrationProgress, mobileCols, mobileFiltersExpanded, modelByIdMap, models, moveAd, myTabId, newAdForm, newBarForm, newBrandInput, newComplaintMsg, newComplaintSubject, newComplaintType, newFamilyModelId, newFamilyOwnerLabel, newGroupCurrency, newGroupDeliveryFee, newGroupModType, newGroupModVal, newGroupName, newModelAliases, newModelBrand, newModelImage, newModelModalOpen, newModelName, newPartModalOpen, newPromoForm, newTplBasePrice, newTplCategory, newTplCost, newTplImageKey, newTplNamePattern, newTplQuality, newTplSkuPrefix, newTplStock, newsletterEmail, nlBody, nlPromoCode, nlSubject, normalizeArabicSearch, notifDropdownOpen, notifInitializedRef, notifications, notifiedPartIds, openAdminCards, openCmsSections, openCustomerRestockModal, openEditAd, openFeatureSections, openNewAd, openOrderStatusWhatsApp, openSidebarGroups, openSourcing, orCloudSyncState, orLiveFetchState, orderNotes, orders, ordersRef, pageLoadedAtRef, parsedSearchWords, partCountByBrandMap, partCountByModelIdMap, partGroupPricesModalPart, partPassesStoreFilters, parts, passwordForm, paymentBoxOpen, paymentMethod, pendingDiffDeletesRef, pendingDiffUpsertsRef, pendingReflushRef, pendingSaveBundleRef, pendingScrollToProductsRef, pendingSourcingOpen, persistMutationMaps, pickSrcImages, pickSrcPdf, placeOrderInner, placedOrderInfo, placingOrder, playAppNotificationSound, playNotificationSound, prevFreeShipUnlockedRef, prevSlicesRef, printModalOrder, processAndUploadImage, productsGridAnchorRef, profileForm, promoCodeInput, promoCodes, publicBrands, publicModels, publicPartCountByBrandMap, publicPartCountByModelIdMap, publicParts, pullFromSupabaseCloud, pushToSupabaseCloud, quickStockBrand, quickStockCat, quickStockModel, quickStockPage, quickStockSearch, quickStockSort, readSessionTableCache, realtimeConnected, recentlyViewedIds, recordRecentlyViewedPart, recordRecoveredCartEvent, referralCodeInput, refreshServerFeatureFlags, regErrors, regForm, renderAdSeg, renderAdToggle, renderAddPartToModelModal, renderAdminApproveRequestModal, renderAdminCatalog, renderAdminClients, renderAdminCreateClientModal, renderAdminDashboard, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminRestockWhatsappModal, renderAdminReturnsAndComplaints, renderAdminSecurityModal, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, renderAdminSubTabBar, renderAnnouncements, renderBrandImageModal, renderBrandManagerModal, renderCartDrawer, renderCashierImpulseShelf, renderCheckoutFooter, renderCheckoutView, renderClientAccountPortal, renderClientAvatar, renderClientComplaintsView, renderClientFooter, renderClientHeader, renderClientLedgerView, renderClientOrdersView, renderClientProfileSettingsView, renderClientReturnsView, renderClientSourcingSection, renderCmsAccordionHeader, renderConfettiOverlay, renderConfirmDialogModal, renderCustomerRestockNotifyModal, renderEditModelModal, renderEditPartModal, renderExitIntentModal, renderFamilyDevicesModal, renderFilterSheet, renderFloatingSpinTrigger, renderFreeShippingProgressBar, renderGmReportDocumentContent, renderGmReportPrintModal, renderHomeView, renderLightbox, renderLiveSocialProofToast, renderLoginModal, renderPartGroupPricesModal, renderPrecisionImageControls, renderPrintModal, renderProductCard, renderProductOrAdDetailModal, renderProfitProtectionShieldCard, renderRecentlyViewedStrip, renderReturnRequestModal, renderRoleSwitcherBar, renderSmartCrossSellBundles, renderSocialIconsGroup, renderSourcingBanner, renderSourcingFormModal, renderSpinToWinModal, renderSrcChat, renderStickyCartBar, renderStorefront, renderTemplateManagerModal, renderVipRouteView, renderVisitorStats, renderVvipBrandEmblem, renderWarrantyLookupModal, repurchaseShowAllMode, reqAllImages, resolveActualTableName, resolvePartModelObj, restockNotifyModalPart, restockVisitorName, restockVisitorPhone, retPartId, retPhotos, retReason, returnAdminNotes, returnModalOrder, returnsList, rootRef, runSiteImagesAudit, saveAdForm, saveDebounceTimerRef, saveSiteSettingsImmediate, sbDelete, sbFetchTable, sbHeaders, sbUpdate, sbUpsert, searchActiveNow, searchElRef, searchQuery, seenNotifIdsRef, selectedAdminClient, selectedAdminClientId, selectedBrand, selectedCategory, selectedColors, selectedDetailItem, selectedModelId, selectedQualityTiers, selectedTargetModelName, sendAdminRestockWhatsappToEntry, sendMobileOrderPushAlert, sendSourcingMessage, serverFeatureFlags, setAccountRequests, setAccountSubTab, setActiveCatalogPricingGroupId, setActiveRole, setAdEditorOpen, setAdForm, setAdPreviewDevice, setAddingPartToModel, setAdminAddPartId, setAdminAuthenticated, setAdminCatalogBrand, setAdminCatalogSearch, setAdminCatalogSort, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCmsSubTab, setAdminCreateClientModalOpen, setAdminCredentials, setAdminEditClientForm, setAdminFamilyModelId, setAdminFamilyOwnerLabel, setAdminFamilyTargetClientId, setAdminFlagsSubTab, setAdminGroupSearch, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminOrFilterMode, setAdminOrderSearch, setAdminOrderSort, setAdminOrderStatusFilter, setAdminPwMap, setAdminReqPwMap, setAdminRestockWhatsappPart, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSelectedModelId, setAdminSettingsSubTab, setAdminSidebarCollapsed, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminStockFilter, setAdminTab, setAiCommandOpen, setAnnounceBoxOpen, setAppPortal, setAppliedPromo, setAppliedReferralClient, setApprovingRequestObj, setAuthModalTab, setAutoGenerateParts, setAutoTemplates, setBannerClosedText, setBrandDeleteProtectionModal, setBrandImages, setBrandManagerOpen, setBrands, setBrowserNotifPermission, setBulkPriceMode, setBulkPriceRound5, setBulkPriceToolOpen, setBulkPriceValue, setBundleDiscountPartIds, setCardImageIdx, setCart, setCartDrawerOpen, setCartQtyDirect, setCheckoutAddressChoice, setClientFollowupText, setClientLoginIdentifier, setClientLoginPassword, setClientOrdersSearch, setClientOrdersSort, setClientOrdersStatusFilter, setClientTab, setClients, setCloudSyncStatus, setCmdPaletteOpen, setCollapsedAdminModels, setComplaintReplies, setComplaints, setConfettiActive, setConfirmDialog, setCurrencies, setCustomAddressText, setDetailImageIdx, setDirectClientForm, setEditingBrandIdx, setEditingBrandImageFor, setEditingBrandText, setEditingModelObj, setEditingOrder, setEditingPartObj, setExitIntentContactInput, setExitIntentModalOpen, setExpandedAdminBrands, setExpandedAdminModels, setExpandedClientOrders, setFamilyModalOpen, setFavoritePartIds, setFilterSheet, setFilterSheetQuery, setFloatingBottomMenuOpen, setForgotConfirmPassword, setForgotIdentityVerify, setForgotNewPassword, setForgotOtpCode, setForgotPhone, setForgotStepStatus, setGmReportCustomNotes, setGmReportDateFrom, setGmReportDateTo, setGmReportOrderFilter, setGmReportPreset, setGmReportPrintPreviewOpen, setGmReportSections, setGridLimit, setGroupDrafts, setGroupModalSearchQuery, setGroups, setGuestFamilyDevices, setHeaderCompact, setHeaderFullH, setHeroAdIndex, setInvoicePartSearchQuery, setIsInitialCloudBooting, setIsSpinningWheel, setLang, setLastBulkPriceSnapshot, setLightbox, setLiveSocialToast, setLoginModalOpen, setManualPayAmount, setManualPayNote, setMigratingImages, setMigrationProgress, setMobileCols, setMobileFiltersExpanded, setModels, setNewAdForm, setNewBarForm, setNewBrandInput, setNewComplaintMsg, setNewComplaintSubject, setNewComplaintType, setNewFamilyModelId, setNewFamilyOwnerLabel, setNewGroupCurrency, setNewGroupDeliveryFee, setNewGroupModType, setNewGroupModVal, setNewGroupName, setNewModelAliases, setNewModelBrand, setNewModelImage, setNewModelModalOpen, setNewModelName, setNewPartModalOpen, setNewPromoForm, setNewTplBasePrice, setNewTplCategory, setNewTplCost, setNewTplImageKey, setNewTplNamePattern, setNewTplQuality, setNewTplSkuPrefix, setNewTplStock, setNewsletterEmail, setNlBody, setNlPromoCode, setNlSubject, setNotifDropdownOpen, setNotifications, setNotifiedPartIds, setOpenAdminCards, setOpenCmsSections, setOpenFeatureSections, setOpenSidebarGroups, setOrCloudSyncState, setOrLiveFetchState, setOrderNotes, setOrders, setPartGroupPricesModalPart, setParts, setPasswordForm, setPaymentBoxOpen, setPaymentMethod, setPendingSourcingOpen, setPlacedOrderInfo, setPlacingOrder, setPrintModalOrder, setProfileForm, setPromoCodeInput, setPromoCodes, setQuickStockBrand, setQuickStockCat, setQuickStockModel, setQuickStockPage, setQuickStockSearch, setQuickStockSort, setRealtimeConnected, setRecentlyViewedIds, setReferralCodeInput, setRegErrors, setRegForm, setRepurchaseShowAllMode, setRestockNotifyModalPart, setRestockVisitorName, setRestockVisitorPhone, setRetPartId, setRetPhotos, setRetReason, setReturnAdminNotes, setReturnModalOrder, setReturnsList, setSearchQuery, setSelectedAdminClientId, setSelectedBrand, setSelectedCategory, setSelectedColors, setSelectedDetailItem, setSelectedModelId, setSelectedQualityTiers, setServerFeatureFlags, setSheetDrag, setSheetDragging, setSheetExpanded, setShowClosedItems, setShowScrollTopBtn, setShowcaseBars, setSiteImageAuditStats, setSiteSettings, setSmartNotifsOpen, setSoundAlertsEnabled, setSourcingFormOpen, setSourcingRequests, setSpinContactInput, setSpinCooldownMessage, setSpinModalOpen, setSpinRotationDeg, setSpinWheelState, setSrcDraftImgs, setSrcDraftPdf, setSrcDrafts, setSrcFilter, setSrcForm, setSrcPriceDraft, setSrcSettingsOpen, setSrcSheetDrag, setSrcSheetDragging, setSrcSheetExp, setStoreAds, setStoreExtraEightShown, setStorePage, setStorePriceRangeFilter, setStoreQualityFilter, setStoreSortBy, setStoreStockFilter, setTemplateManagerOpen, setTermsBoxOpen, setToast, setUiTheme, setUseWalletBalance, setVipAdminPreviewUnlocked, setVipLinkUnlocked, setVisibilityBoxOpen, setVisitInfo, setVisitStats, setWalletActionNote, setWalletActionType, setWalletInputAmount, setWalletManageClient, setWarrantyClaimNotes, setWarrantyModalOpen, setWarrantyPhoneQuery, sharePartViaWhatsApp, sheetDrag, sheetDragging, sheetExpanded, sheetStartYRef, showClosedItems, showScrollTopBtn, showToast, showcaseBars, shownSocialOrderIdsRef, siteImageAuditStats, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingFormOpen, sourcingRequests, spinContactInput, spinCooldownMessage, spinModalOpen, spinRotationDeg, spinTriggerDismissed, setSpinTriggerDismissed, spinWheelState, srcDraftImgs, srcDraftPdf, srcDrafts, srcFilter, srcForm, srcPriceDraft, srcSettingsOpen, srcSheetDrag, srcSheetDragging, srcSheetExp, srcSheetStartRef, storeAds, storeExtraEightShown, storeGridTopRef, storePage, storePriceRangeFilter, storeQualityFilter, storeSortBy, storeStockFilter, submitRegistrationRequestInner, submitSourcingRequest, submittingCustomerActionRef, swipeProps, swipeStartRef, swipeSuppressRef, switchPortal, templateManagerOpen, termsBoxOpen, toCamelCaseRow, toSnakeCaseRow, toast, todayIsoDate, toggleAdminCard, toggleCmsSection, toggleFavoritePart, toggleFeatureSection, toggleHideBrand, toggleHideCategory, toggleHideModel, toggleHidePart, toggleModelCollapse, togglePartCashback, togglePartCashierPin, togglePartSoldOut, togglePartVipOnly, toggleUiTheme, triggerBrowserAndSoundNotification, triggerConfettiCelebration, triggerLiveSocialToastImmediate, uiTheme, unsupportedColumnsRef, updateCartQty, updatePaymentMethods, uploadBlobToStorage, useFlag, useWalletBalance, validateRegistration, vipAdminPreviewUnlocked, vipCatalogParts, vipLinkUnlocked, vipMinOrders, vipRequiredSpentEgp, visibilityBoxOpen, visitInfo, visitSbHeaders, visitStats, waitForInvoiceAssets, walletActionNote, walletActionType, walletInputAmount, walletManageClient, orderTrackingOpen, setOrderTrackingOpen, warrantyClaimNotes, warrantyModalOpen, warrantyPhoneQuery, warrantyServerOrders, writeSessionTableCache, adminSession, setAdminSession, isAdminOwner, canAdmin, teamUsers, teamLoading, teamForm, setTeamForm, teamDeleteId, setTeamDeleteId, loadTeamUsers, saveTeamUser, deleteTeamUser, toggleTeamUserActive, renderAdminTeam, guidePhonesAll, guidePhonesView, guidePhonesAdmin: guidePhonesAll, karamboUi, setKaramboUi, karamboCfg, saveKaramboCfg, importGuideSeed, toggleGuidePhone, updateGuidePhone, deleteGuidePhone, submitPriceAlert, priceAlertsAdmin, loadPriceAlerts, deletePriceAlert, guideSyncState, syncGuideLive, addGuidePhone, updatePriceAlertStatus, karamboStats, trackKaramboEvent, resetKaramboStats, computeValueScore, renderKaramboStrip, renderKaramboPage, renderAdminKarambo, renderAdminKromboPlatform, renderAdminLostPhones, tBlock: siteConfigApi.tBlock, siteConfig: siteConfigApi.config };
+const [comparePartIds, setComparePartIds] = useState([]);
+const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+const toggleComparePart = (partId) => {
+  const id = String(partId || '');
+  if (!id) return;
+  setComparePartIds((prev) => {
+    if (prev.includes(id)) {
+      showToast('تمت إزالة المنتج من المقارنة', 'info');
+      return prev.filter((x) => x !== id);
+    }
+    if (prev.length >= 3) {
+      showToast('يمكنك مقارنة حتى 3 منتجات في نفس الوقت فقط.', 'error');
+      return prev;
+    }
+    showToast('تمت إضافة المنتج للمقارنة ✓', 'success');
+    return [...prev, id];
+  });
+};
+
+const openCompatibilityWithModel = (modelQuery = '', opts = {}) => {
+  const q = String(modelQuery || '').trim();
+  const nextUrl = buildCompatDeepLink({
+    query: q,
+    partTypeId: opts.partTypeId || '',
+    brand: opts.brand || '',
+    itemId: opts.itemId || '',
+  });
+  try {
+    const hashPart = nextUrl.slice(nextUrl.indexOf('#'));
+    window.history.replaceState(window.history.state, '', hashPart);
+  } catch {}
+  setAppPortal('storefront');
+  setKaramboUi((p) => ({
+    ...p,
+    page: 'parts_compat',
+    compatQuery: q,
+    compatType: opts.partTypeId || '',
+    compatBrand: opts.brand || '',
+    compatItemId: opts.itemId || '',
+  }));
+  setClientTab('karambo');
+  window.scrollTo({ top: 0 });
+};
+
+const handleReorderFromOrder = (order) => {
+  if (!order || !Array.isArray(order.items) || !order.items.length) return;
+  let added = 0;
+  let skipped = 0;
+  setCart((prev) => {
+    const next = { ...(prev || {}) };
+    for (const item of order.items) {
+      const livePart = parts.find((p) => String(p.id) === String(item.partId || item.id));
+      if (!livePart || livePart.soldOut || Number(livePart.stock) <= 0) {
+        skipped += 1;
+        continue;
+      }
+      const qty = Math.min(Number(item.qty) || 1, Number(livePart.stock) || 1);
+      const pid = String(livePart.id);
+      const existingQty = Number(next[pid]?.qty) || 0;
+      next[pid] = {
+        qty: Math.min(Number(livePart.stock), existingQty + qty),
+        color: item.color || next[pid]?.color || (Array.isArray(livePart.colors) && livePart.colors[0]) || 'قياسي',
+        qualityTier: next[pid]?.qualityTier || 'original',
+      };
+      added += 1;
+    }
+    return next;
+  });
+  if (added > 0) {
+    setCartDrawerOpen(true);
+    showToast(
+      skipped > 0
+        ? `تمت إضافة ${added} منتج متاح للسلة وتخطي ${skipped} منتج نافد حالياً ✓`
+        : `تمت إعادة إضافة ${added} منتج للسلة بنجاح ✓`,
+      'success'
+    );
+  } else {
+    showToast('عذراً، جميع منتجات هذا الطلب غير متوفرة في المخزون حالياً.', 'error');
+  }
+};
+
+const addBundlePartsToCart = (bParts = [], discountPct = 0) => {
+  if (!Array.isArray(bParts) || !bParts.length) return;
+  const disc = Math.max(0, Math.min(70, Number(discountPct) || 0));
+  let added = 0;
+  const addedIds = [];
+  setCart((prev) => {
+    const next = { ...(prev || {}) };
+    for (const livePart of bParts) {
+      if (!livePart || livePart.soldOut || Number(livePart.stock) <= 0) continue;
+      const pid = String(livePart.id);
+      const existingQty = Number(next[pid]?.qty) || 0;
+      next[pid] = {
+        qty: Math.min(Number(livePart.stock), existingQty + 1),
+        color: next[pid]?.color || (Array.isArray(livePart.colors) && livePart.colors[0]) || 'قياسي',
+        qualityTier: next[pid]?.qualityTier || 'original',
+      };
+      added += 1;
+      addedIds.push(pid);
+    }
+    return next;
+  });
+  if (added > 0 && disc > 0) {
+    // Apply exactly the discount % shown on the bundles shelf.
+    setServerBundleDiscountPartIds((prev) => {
+      const next = { ...prev };
+      for (const pid of addedIds) next[pid] = Math.max(Number(next[pid]) || 0, disc);
+      try { window.sessionStorage.setItem('elzoghbi_server_bundle_disc_ids', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+  }
+  if (added > 0) {
+    setCartDrawerOpen(true);
+    showToast(disc > 0 ? `تمت إضافة الباكدج للسلة بخصم ${disc}% ✓` : `تمت إضافة ${added} منتج للسلة ✓`, 'success');
+  }
+};
+
+// Deep link listener for #/compatibility and ?share_cart=ELZ-...
+useEffect(() => {
+  const applyCompatDeepLink = () => {
+    const parsed = parseCompatDeepLink(window.location.hash, window.location.search);
+    if (!parsed) return;
+    setAppPortal('storefront');
+    setKaramboUi((p) => ({
+      ...p,
+      page: 'parts_compat',
+      compatQuery: parsed.query || '',
+      compatType: parsed.partTypeId || '',
+      compatBrand: parsed.brand || '',
+      compatItemId: parsed.itemId || '',
+    }));
+    setClientTab('karambo');
+  };
+  applyCompatDeepLink();
+  window.addEventListener('hashchange', applyCompatDeepLink);
+  return () => window.removeEventListener('hashchange', applyCompatDeepLink);
+}, []);
+
+useEffect(() => {
+  const sp = new URLSearchParams(window.location.search || '');
+  const code = sp.get('share_cart');
+  if (!code) return;
+  const sc = getSupabaseConfig();
+  if (!sc.sbUrl || !sc.sbKey) return;
+  fetchSharedCartByCode(sc.sbUrl, sc.sbKey, code).then((res) => {
+    if (!res?.ok || !Array.isArray(res.items) || !res.items.length) return;
+    setCart(Object.fromEntries(res.items.filter((it) => it && it.partId).map((it) => [String(it.partId), { qty: Math.max(1, Number(it.qty) || 1), color: it.color || 'قياسي', qualityTier: 'original' }])));
+    setCartDrawerOpen(true);
+    showToast(`تم استعادة السلة المشتركة (${res.code}) ✓`, 'success');
+  }).catch(() => {});
+}, []);
+
+// Feature #6: Cloud Wishlist Sync when client logs in
+const wishlistSyncedClientRef = useRef('');
+useEffect(() => {
+  if (!currentClient?.id || !currentClient?.password) return;
+  if (wishlistSyncedClientRef.current === String(currentClient.id)) return;
+  wishlistSyncedClientRef.current = String(currentClient.id);
+  const sc = getSupabaseConfig();
+  if (!sc.sbUrl || !sc.sbKey) return;
+  fetchClientWishlistFromServer(sc.sbUrl, sc.sbKey, currentClient).then((res) => {
+    if (res?.ok && Array.isArray(res.part_ids) && res.part_ids.length) {
+      setFavoritePartIds((prev) => Array.from(new Set([...(prev || []), ...res.part_ids])));
+    }
+  }).catch(() => {});
+}, [currentClient?.id]);
+
+useEffect(() => {
+  if (!currentClient?.id || !currentClient?.password) return;
+  if (wishlistSyncedClientRef.current !== String(currentClient.id)) return;
+  const sc = getSupabaseConfig();
+  if (!sc.sbUrl || !sc.sbKey) return;
+  const t = setTimeout(() => {
+    syncClientWishlistToServer(sc.sbUrl, sc.sbKey, currentClient, favoritePartIds || []).catch(() => {});
+  }, 1200);
+  return () => clearTimeout(t);
+}, [favoritePartIds, currentClient?.id]);
+
+ctxBag = { comparePartIds, compareModalOpen, setCompareModalOpen, toggleComparePart, openCompatibilityWithModel, handleReorderFromOrder, addBundlePartsToCart, adminAuthChecking, smartHubOpen, setSmartHubOpen, markNotificationsState, rejectAccountRequest, runReliableMutation, recordAdminAudit: auditAdminAction, readAdminAuditLog, getEgressTelemetry, resetEgressTelemetry, optimizeSupabaseImageUrl, sbCallRpcJson, loadAdminCostMap, loadNextCatalogWave, catalogHasMore, storeReviewEntities, storeReviewEntries, storeReviewQuestions, ensureStoreEntity, submitStoreReview, voteReviewHelpful, moderateStoreReview, deleteStoreReview, submitStoreEntity, updateStoreEntity, deleteStoreEntity, submitStoreQuestion, submitStoreAnswer, APPEND_ONLY_SLICES, CAMEL_TO_SNAKE_MAP, CATEGORY_GRADS, FLAG_KEY_TO_SETTING_KEY, NUMERIC_CAMEL_FIELDS, SESSION_CACHE_PREFIX, SESSION_CACHE_TTL, SNAKE_TO_CAMEL_MAP, SPIN_STORAGE_KEY, STATIC_SESSION_TABLES, TABLE_ALLOWED_COLUMNS, TABLE_DEFAULT_QUERY, TABLE_LIGHT_COLUMNS, accountRequests, accountSubTab, activeBirthdayOrSeasonalBanner, activeCatalogPricingGroupId, activeFamilyDevices, activeRole, activeSpinPrizes, adEditorOpen, adForm, adPreviewDevice, addingPartToModel, adminAddPartId, adminAuthenticated, adminCatalogBrand, adminCatalogSearch, adminCatalogSort, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminCmsSubTab, adminCreateClientModalOpen, adminCredentials, adminEditClientForm, adminFamilyModelId, adminFamilyOwnerLabel, adminFamilyTargetClientId, adminFlagsSubTab, adminGroupSearch, adminKpis, adminLoginPass, adminLoginUser, adminMenuOpen, adminNewPassword, adminNewUsername, adminNotifPanelOpen, adminNotify, adminOrFilterMode, adminOrderSearch, adminOrderSort, adminOrderStatusFilter, adminPwMap, adminReqPwMap, adminRestockWhatsappPart, adminReturnsSubTab, adminSaveSrcPrice, adminSecurityModalOpen, adminSelectedModelId, adminSetDeposit, adminSetSrcStatus, adminSettingsSubTab, adminSidebarCollapsed, adminSidebarMode, adminSidebarSearch, adminSourcingSubTab, adminStockFilter, adminTab, adminToggleSrcImages, aiCommandOpen, announceBoxOpen, appPortal, appliedPromo, appliedReferralClient, applySpinPrizePromo, approvingRequestObj, askConfirmDelete, authModalTab, autoGenerateParts, autoTemplates, backAction, backActionRef, backCandidates, bannerClosedText, blankAdForm, blankSrcForm, brandDeleteProtectionModal, brandImages, brandManagerOpen, brands, browserNotifPermission, buildInvoiceHtml, bulkPriceMode, bulkPriceRound5, bulkPriceToolOpen, bulkPriceValue, bundleDiscountPartIds, calculatePartPrice, callServerCroRpc, canGoBackInApp, canTriggerExitIntentNow, cancelSourcingByClient, cardImageIdx, cart, cartDrawerOpen, cartSummary, categoryEmoji, changeCols, changeLang, checkoutAddressChoice, clientCompletedOrderCount, clientFollowupText, clientLoginIdentifier, clientLoginPassword, clientLoyaltyInfo, clientNotify, clientOrdersSearch, clientOrdersSort, clientOrdersStatusFilter, clientTab, clients, cloudSourcingUpdate, cloudSyncStatus, cmdPaletteOpen, collapsedAdminModels, commitCustomerCloudTransaction, complaintReplies, complaints, compressImageDataUrl, computeGmReportData, confettiActive, confirmDialog, currencies, currentClient, currentCurrency, currentGroup, currentPeriodTotalSalesEgp, customAddressText, dataUrlToBlob, deepLinkOpenedRef, deferredSearchQuery, deletedIdsMapRef, deliveryFeeBase, detailImageIdx, diffFlushTimerRef, directClientForm, downloadImage, duplicateAd, editingBrandIdx, editingBrandImageFor, editingBrandText, editingModelObj, editingOrder, editingPartObj, enqueueLiveSocialProofOrder, estimateDataUrlBytes, exitIntentContactInput, exitIntentModalOpen, expandedAdminBrands, expandedAdminModels, expandedClientOrders, externalizeBase64Deep, extractEgyptianCityFromAddress, familyModalOpen, favoritePartIds, fetchPartByIdOnDemand, fetchSinglePartFullDetailsOnDemand, fetchSingleSourcingDetailsOnDemand, fetchSparePartsSliceOnDemand, fetchVisiblePartImagesOnDemand, fetchedModelPartsSetRef, fetchedPartDetailsSetRef, fetchedPartImagesSetRef, fetchedStorePagesSetRef, filterFetchDebounceRef, filterSheet, filterSheetQuery, filteredAdminOrders, filteredParts, floatingBottomMenuOpen, flushPendingDiffsToSupabase, forgotConfirmPassword, forgotIdentityVerify, forgotNewPassword, forgotOtpCode, forgotPhone, forgotStepStatus, formatMoney, formatSyncHttpError, generateTemplatePartsForModel, getCashierImpulseItems, getCategoryFallbackImg, getClientLoyaltyStatus, getFirstLetterMaskedName, getFooterConfig, getHeaderConfig, getMobilePushConfig, getPartCashbackPct, getPartImagesList, getPartQualityTiers, getPartWaitlistEntries, getSmartCrossSellSuggestions, getSpinCooldownInfoForUser, getSupabaseConfig, getTopCategories, gmReportCustomNotes, gmReportDateFrom, gmReportDateTo, gmReportOrderFilter, gmReportPreset, gmReportPrintPreviewOpen, gmReportSections, gridLimit, groupDrafts, groupModalSearchQuery, groups, guessAdTheme, guestFamilyDevices, handleAdImageUpload, handleAddCrossSellBundleItem, handleAddFamilyDevice, handleAdminAddClientFamilyDevice, handleAdminLoginSubmit, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleApplyExitIntentOffer, handleApplyGroupModifier, handleApplyReferralCode, handleBulkDisableExpensiveCashback, handleBulkEnableAffordableCashback, handleChangeClientPassword, handleClientAvatarFileUpload, handleClientLoginSubmit, handleCloudSyncOrCatalog, handleCreateGroup, handleCreateModelWithTemplate, handleCreatePromoCode, handleDeleteModel, handleDeletePart, handleDirectClientAvatarUpload, handleDownloadInvoicePdf, handleExportGmReportCsv, handleForgotPasswordSubmit, handleInjectMissingTemplatesIntoModel, handleLiveFetchMoreOrProducts, handleMigrateAllBase64ImagesToStorage, handleNewAdImageUpload, handleNewModelImageFileUpload, handleNewsletterSubscribe, handleOptimizeAllSiteImagesToWebP, handlePlaceOrder, handlePrintInvoice, handleQuickReorder, handleRemoveFamilyDevice, handleRequestWarrantyReplacement, handleResolveReturn, handleSaveClientProfile, handleSaveLiveInvoiceEdit, handleSelectGmReportPreset, handleShareProduct, handleSpinTheWheel, handleSrcFormImage, handleSubmitCustomerRestockNotify, handleSubmitRegistrationRequest, handleSwitchRole, handleToggleSoundAndRequestPermission, handleToggleTargetedAdModel, handleToggleTargetedAdPart, handleUpdateOrderStatus, handleWaitlistRequest, hasAdminTablesPulledRef, hasBackSentinelRef, hasClientAlreadyUsedReferral, hasCloudInitialPullCompletedRef, hasCompletedOrderInSessionRef, hasCustomerRegisteredRestock, hasInitialBootPullRanRef, hasInteractedWithCartRef, hasRestoredLegacyFallbackRef, headerCompact, headerCompactRef, headerFullH, headerInnerRef, heroAdIndex, hiddenBrandsSet, hiddenCategoriesSet, hiddenModelIdsSet, hiddenPartIdsSet, homeActiveNow, homeElRef, i18nActive, inFlightRequestsMapRef, incomingSyncUntilRef, invalidateSessionTableCache, invoicePartSearchQuery, isBrandHidden, isCategoryHidden, isCurrentClientVip, isCustomerMutatingCloudRef, isFirstFilterRenderRef, isIncomingSyncRef, isInitialCloudBooting, isModelHidden, isPartCashbackEnabled, isPartFavorited, isPartHidden, isPartPinnedToCashier, isPartVipOnly, isSavingRef, isSpinningWheel, lang, lastBulkPriceSnapshot, lastKnownRemoteTimestampMsRef, lastKnownRemoteUpdatedAtRef, lastKnownTableTimestampsRef, lastLocalMutationAtRef, lastSavedPayloadRef, lastSeenOrderCountRef, lastSeenReqCountRef, lastSocialToastTsRef, lightbox, liveSocialQueueRef, liveSocialToast, loadScriptOnce, loadSessionMap, loadVisitStats, localModifiedMapRef, loginModalOpen, manualPayAmount, manualPayNote, markExitIntentTriggered24h, markLocalDelete, markLocalUpsert, markSrcRead, mergeServerWithLocal, migratingImages, migrationProgress, mobileCols, mobileFiltersExpanded, modelByIdMap, models, moveAd, myTabId, newAdForm, newBarForm, newBrandInput, newComplaintMsg, newComplaintSubject, newComplaintType, newFamilyModelId, newFamilyOwnerLabel, newGroupCurrency, newGroupDeliveryFee, newGroupModType, newGroupModVal, newGroupName, newModelAliases, newModelBrand, newModelImage, newModelModalOpen, newModelName, newPartModalOpen, newPromoForm, newTplBasePrice, newTplCategory, newTplCost, newTplImageKey, newTplNamePattern, newTplQuality, newTplSkuPrefix, newTplStock, newsletterEmail, nlBody, nlPromoCode, nlSubject, normalizeArabicSearch, notifDropdownOpen, notifInitializedRef, notifications, notifiedPartIds, openAdminCards, openCmsSections, openCustomerRestockModal, openEditAd, openFeatureSections, openNewAd, openOrderStatusWhatsApp, openSidebarGroups, openSourcing, orCloudSyncState, orLiveFetchState, orderNotes, orders, ordersRef, pageLoadedAtRef, parsedSearchWords, partCountByBrandMap, partCountByModelIdMap, partGroupPricesModalPart, partPassesStoreFilters, parts, passwordForm, paymentBoxOpen, paymentMethod, pendingDiffDeletesRef, pendingDiffUpsertsRef, pendingReflushRef, pendingSaveBundleRef, pendingScrollToProductsRef, pendingSourcingOpen, persistMutationMaps, pickSrcImages, pickSrcPdf, placeOrderInner, placedOrderInfo, placingOrder, playAppNotificationSound, playNotificationSound, prevFreeShipUnlockedRef, prevSlicesRef, printModalOrder, processAndUploadImage, productsGridAnchorRef, profileForm, promoCodeInput, promoCodes, publicBrands, publicModels, publicPartCountByBrandMap, publicPartCountByModelIdMap, publicParts, pullFromSupabaseCloud, pushToSupabaseCloud, quickStockBrand, quickStockCat, quickStockModel, quickStockPage, quickStockSearch, quickStockSort, readSessionTableCache, realtimeConnected, recentlyViewedIds, recordRecentlyViewedPart, recordRecoveredCartEvent, referralCodeInput, refreshServerFeatureFlags, regErrors, regForm, renderAdSeg, renderAdToggle, renderAddPartToModelModal, renderAdminApproveRequestModal, renderAdminCatalog, renderAdminClients, renderAdminCreateClientModal, renderAdminDashboard, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminRestockWhatsappModal, renderAdminReturnsAndComplaints, renderAdminSecurityModal, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, renderAdminSubTabBar, renderAnnouncements, renderBrandImageModal, renderBrandManagerModal, renderCartDrawer, renderCashierImpulseShelf, renderCheckoutFooter, renderCheckoutView, renderClientAccountPortal, renderClientAvatar, renderClientComplaintsView, renderClientFooter, renderClientHeader, renderClientLedgerView, renderClientOrdersView, renderClientProfileSettingsView, renderClientReturnsView, renderClientSourcingSection, renderCmsAccordionHeader, renderConfettiOverlay, renderConfirmDialogModal, renderCustomerRestockNotifyModal, renderEditModelModal, renderEditPartModal, renderExitIntentModal, renderFamilyDevicesModal, renderFilterSheet, renderFloatingSpinTrigger, renderFreeShippingProgressBar, renderGmReportDocumentContent, renderGmReportPrintModal, renderHomeView, renderLightbox, renderLiveSocialProofToast, renderLoginModal, renderPartGroupPricesModal, renderPrecisionImageControls, renderPrintModal, renderProductCard, renderProductOrAdDetailModal, renderProfitProtectionShieldCard, renderRecentlyViewedStrip, renderReturnRequestModal, renderRoleSwitcherBar, renderSmartCrossSellBundles, renderSocialIconsGroup, renderSourcingBanner, renderSourcingFormModal, renderSpinToWinModal, renderSrcChat, renderStickyCartBar, renderStorefront, renderTemplateManagerModal, renderVipRouteView, renderVisitorStats, renderVvipBrandEmblem, renderWarrantyLookupModal, repurchaseShowAllMode, reqAllImages, resolveActualTableName, resolvePartModelObj, restockNotifyModalPart, restockVisitorName, restockVisitorPhone, retPartId, retPhotos, retReason, returnAdminNotes, returnModalOrder, returnsList, rootRef, runSiteImagesAudit, saveAdForm, saveDebounceTimerRef, saveSiteSettingsImmediate, sbDelete, sbFetchTable, sbHeaders, sbUpdate, sbUpsert, searchActiveNow, searchElRef, searchQuery, seenNotifIdsRef, selectedAdminClient, selectedAdminClientId, selectedBrand, selectedCategory, selectedColors, selectedDetailItem, selectedModelId, selectedQualityTiers, selectedTargetModelName, sendAdminRestockWhatsappToEntry, sendMobileOrderPushAlert, sendSourcingMessage, serverFeatureFlags, setAccountRequests, setAccountSubTab, setActiveCatalogPricingGroupId, setActiveRole, setAdEditorOpen, setAdForm, setAdPreviewDevice, setAddingPartToModel, setAdminAddPartId, setAdminAuthenticated, setAdminCatalogBrand, setAdminCatalogSearch, setAdminCatalogSort, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCmsSubTab, setAdminCreateClientModalOpen, setAdminCredentials, setAdminEditClientForm, setAdminFamilyModelId, setAdminFamilyOwnerLabel, setAdminFamilyTargetClientId, setAdminFlagsSubTab, setAdminGroupSearch, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminOrFilterMode, setAdminOrderSearch, setAdminOrderSort, setAdminOrderStatusFilter, setAdminPwMap, setAdminReqPwMap, setAdminRestockWhatsappPart, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSelectedModelId, setAdminSettingsSubTab, setAdminSidebarCollapsed, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminStockFilter, setAdminTab, setAiCommandOpen, setAnnounceBoxOpen, setAppPortal, setAppliedPromo, setAppliedReferralClient, setApprovingRequestObj, setAuthModalTab, setAutoGenerateParts, setAutoTemplates, setBannerClosedText, setBrandDeleteProtectionModal, setBrandImages, setBrandManagerOpen, setBrands, setBrowserNotifPermission, setBulkPriceMode, setBulkPriceRound5, setBulkPriceToolOpen, setBulkPriceValue, setBundleDiscountPartIds, setCardImageIdx, setCart, setCartDrawerOpen, setCartQtyDirect, setCheckoutAddressChoice, setClientFollowupText, setClientLoginIdentifier, setClientLoginPassword, setClientOrdersSearch, setClientOrdersSort, setClientOrdersStatusFilter, setClientTab, setClients, setCloudSyncStatus, setCmdPaletteOpen, setCollapsedAdminModels, setComplaintReplies, setComplaints, setConfettiActive, setConfirmDialog, setCurrencies, setCustomAddressText, setDetailImageIdx, setDirectClientForm, setEditingBrandIdx, setEditingBrandImageFor, setEditingBrandText, setEditingModelObj, setEditingOrder, setEditingPartObj, setExitIntentContactInput, setExitIntentModalOpen, setExpandedAdminBrands, setExpandedAdminModels, setExpandedClientOrders, setFamilyModalOpen, setFavoritePartIds, setFilterSheet, setFilterSheetQuery, setFloatingBottomMenuOpen, setForgotConfirmPassword, setForgotIdentityVerify, setForgotNewPassword, setForgotOtpCode, setForgotPhone, setForgotStepStatus, setGmReportCustomNotes, setGmReportDateFrom, setGmReportDateTo, setGmReportOrderFilter, setGmReportPreset, setGmReportPrintPreviewOpen, setGmReportSections, setGridLimit, setGroupDrafts, setGroupModalSearchQuery, setGroups, setGuestFamilyDevices, setHeaderCompact, setHeaderFullH, setHeroAdIndex, setInvoicePartSearchQuery, setIsInitialCloudBooting, setIsSpinningWheel, setLang, setLastBulkPriceSnapshot, setLightbox, setLiveSocialToast, setLoginModalOpen, setManualPayAmount, setManualPayNote, setMigratingImages, setMigrationProgress, setMobileCols, setMobileFiltersExpanded, setModels, setNewAdForm, setNewBarForm, setNewBrandInput, setNewComplaintMsg, setNewComplaintSubject, setNewComplaintType, setNewFamilyModelId, setNewFamilyOwnerLabel, setNewGroupCurrency, setNewGroupDeliveryFee, setNewGroupModType, setNewGroupModVal, setNewGroupName, setNewModelAliases, setNewModelBrand, setNewModelImage, setNewModelModalOpen, setNewModelName, setNewPartModalOpen, setNewPromoForm, setNewTplBasePrice, setNewTplCategory, setNewTplCost, setNewTplImageKey, setNewTplNamePattern, setNewTplQuality, setNewTplSkuPrefix, setNewTplStock, setNewsletterEmail, setNlBody, setNlPromoCode, setNlSubject, setNotifDropdownOpen, setNotifications, setNotifiedPartIds, setOpenAdminCards, setOpenCmsSections, setOpenFeatureSections, setOpenSidebarGroups, setOrCloudSyncState, setOrLiveFetchState, setOrderNotes, setOrders, setPartGroupPricesModalPart, setParts, setPasswordForm, setPaymentBoxOpen, setPaymentMethod, setPendingSourcingOpen, setPlacedOrderInfo, setPlacingOrder, setPrintModalOrder, setProfileForm, setPromoCodeInput, setPromoCodes, setQuickStockBrand, setQuickStockCat, setQuickStockModel, setQuickStockPage, setQuickStockSearch, setQuickStockSort, setRealtimeConnected, setRecentlyViewedIds, setReferralCodeInput, setRegErrors, setRegForm, setRepurchaseShowAllMode, setRestockNotifyModalPart, setRestockVisitorName, setRestockVisitorPhone, setRetPartId, setRetPhotos, setRetReason, setReturnAdminNotes, setReturnModalOrder, setReturnsList, setSearchQuery, setSelectedAdminClientId, setSelectedBrand, setSelectedCategory, setSelectedColors, setSelectedDetailItem, setSelectedModelId, setSelectedQualityTiers, setServerFeatureFlags, setSheetDrag, setSheetDragging, setSheetExpanded, setShowClosedItems, setShowScrollTopBtn, setShowcaseBars, setSiteImageAuditStats, setSiteSettings, setSmartNotifsOpen, setSoundAlertsEnabled, setSourcingFormOpen, setSourcingRequests, setSpinContactInput, setSpinCooldownMessage, setSpinModalOpen, setSpinRotationDeg, setSpinWheelState, setSrcDraftImgs, setSrcDraftPdf, setSrcDrafts, setSrcFilter, setSrcForm, setSrcPriceDraft, setSrcSettingsOpen, setSrcSheetDrag, setSrcSheetDragging, setSrcSheetExp, setStoreAds, setStoreExtraEightShown, setStorePage, setStorePriceRangeFilter, setStoreQualityFilter, setStoreSortBy, setStoreStockFilter, setTemplateManagerOpen, setTermsBoxOpen, setToast, setUiTheme, setUseWalletBalance, setVipAdminPreviewUnlocked, setVipLinkUnlocked, setVisibilityBoxOpen, setVisitInfo, setVisitStats, setWalletActionNote, setWalletActionType, setWalletInputAmount, setWalletManageClient, setWarrantyClaimNotes, setWarrantyModalOpen, setWarrantyPhoneQuery, sharePartViaWhatsApp, sheetDrag, sheetDragging, sheetExpanded, sheetStartYRef, showClosedItems, showScrollTopBtn, showToast, showcaseBars, shownSocialOrderIdsRef, siteImageAuditStats, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingFormOpen, sourcingRequests, spinContactInput, spinCooldownMessage, spinModalOpen, spinRotationDeg, spinTriggerDismissed, setSpinTriggerDismissed, spinWheelState, srcDraftImgs, srcDraftPdf, srcDrafts, srcFilter, srcForm, srcPriceDraft, srcSettingsOpen, srcSheetDrag, srcSheetDragging, srcSheetExp, srcSheetStartRef, storeAds, storeExtraEightShown, storeGridTopRef, storePage, storePriceRangeFilter, storeQualityFilter, storeSortBy, storeStockFilter, submitRegistrationRequestInner, submitSourcingRequest, submittingCustomerActionRef, swipeProps, swipeStartRef, swipeSuppressRef, switchPortal, templateManagerOpen, termsBoxOpen, toCamelCaseRow, toSnakeCaseRow, toast, todayIsoDate, toggleAdminCard, toggleCmsSection, toggleFavoritePart, toggleFeatureSection, toggleHideBrand, toggleHideCategory, toggleHideModel, toggleHidePart, toggleModelCollapse, togglePartCashback, togglePartCashierPin, togglePartSoldOut, togglePartVipOnly, toggleUiTheme, triggerBrowserAndSoundNotification, triggerConfettiCelebration, triggerLiveSocialToastImmediate, uiTheme, unsupportedColumnsRef, updateCartQty, updatePaymentMethods, uploadBlobToStorage, useFlag, useWalletBalance, validateRegistration, vipAdminPreviewUnlocked, vipCatalogParts, vipLinkUnlocked, vipMinOrders, vipRequiredSpentEgp, visibilityBoxOpen, visitInfo, visitSbHeaders, visitStats, waitForInvoiceAssets, walletActionNote, walletActionType, walletInputAmount, walletManageClient, orderTrackingOpen, setOrderTrackingOpen, warrantyClaimNotes, warrantyModalOpen, warrantyPhoneQuery, warrantyServerOrders, writeSessionTableCache, adminSession, setAdminSession, isAdminOwner, canAdmin, teamUsers, teamLoading, teamForm, setTeamForm, teamDeleteId, setTeamDeleteId, loadTeamUsers, saveTeamUser, deleteTeamUser, toggleTeamUserActive, renderAdminTeam, guidePhonesAll, guidePhonesView, guidePhonesAdmin: guidePhonesAll, karamboUi, setKaramboUi, karamboCfg, saveKaramboCfg, importGuideSeed, toggleGuidePhone, updateGuidePhone, deleteGuidePhone, submitPriceAlert, priceAlertsAdmin, loadPriceAlerts, deletePriceAlert, guideSyncState, syncGuideLive, addGuidePhone, updatePriceAlertStatus, karamboStats, trackKaramboEvent, resetKaramboStats, computeValueScore, renderKaramboStrip, renderKaramboPage, renderAdminKarambo, renderAdminKromboPlatform, renderAdminLostPhones, tBlock: siteConfigApi.tBlock, siteConfig: siteConfigApi.config };
 return (
     <div ref={rootRef} dir={i18nActive ? 'ltr' : 'rtl'} className="min-h-[100svh] w-full max-w-full flex flex-col bg-bg text-fg font-sans relative">
       <style>{`

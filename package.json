@@ -1,13 +1,13 @@
 {
   "name": "elzoghbi",
   "private": true,
-  "version": "9.1.0",
+  "version": "9.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/ai_sourcing_test.mjs && node tests/audit_verification_test.mjs && node tests/karambo_gsmarena_test.mjs && node tests/v27_full_audit_test.mjs && node tests/master_upgrade_test.mjs"
+    "test": "node tests/ai_sourcing_test.mjs && node tests/audit_verification_test.mjs && node tests/karambo_gsmarena_test.mjs && node tests/v27_full_audit_test.mjs && node tests/master_upgrade_test.mjs && node tests/v92_compatibility_and_upgrade_test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

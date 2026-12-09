@@ -55,21 +55,21 @@ export default function AdminSiteControl({ showToast, adminCredentials, sbUrl, s
     toast('اتحفظت كمسودة — فعّل «معاينة المسودة» عشان تشوفها على الموقع قبل النشر', 'success');
   };
 
-  const doPublish = async () => {
-    const publishNote = note || 'نشر من لوحة التحكم الشامل';
-    sc.publishDraft(publishNote);
-    setNote('');
-    toast('اتنشر على الجهاز ده وبيظهر فورًا في أي تاب مفتوح', 'success');
+  const pushSiteConfigToServer = async (cfgPayload, publishNote) => {
     if (!sbUrl || !sbKey) {
-      setServerMsg('النشر على السيرفر: بيانات اتصال Supabase مش متاحة — النشر المحلي تم عادي.');
-      return;
+      const msg = 'فشل النشر على السيرفر: بيانات اتصال Supabase غير متاحة.';
+      setServerMsg(msg);
+      toast(msg, 'error');
+      return false;
     }
     await ensureFreshAdminJwt(sbUrl, sbKey).catch(() => null);
     const jwt = getAdminJwt();
     const hasOwnerCreds = Boolean(adminCredentials?.username && adminCredentials?.password);
     if (!jwt && !hasOwnerCreds) {
-      setServerMsg('النشر على السيرفر يحتاج تسجيل دخول بالإيميل (Supabase Auth) أو بيانات المالك — النشر المحلي محفوظ ولن يضيع.');
-      return;
+      const msg = 'فشل النشر: يتطلب تسجيل دخول الأدمن أولاً.';
+      setServerMsg(msg);
+      toast(msg, 'error');
+      return false;
     }
     setServerBusy(true);
     try {
@@ -79,46 +79,67 @@ export default function AdminSiteControl({ showToast, adminCredentials, sbUrl, s
         body: JSON.stringify({
           p_username: adminCredentials?.username || '',
           p_password: adminCredentials?.password || '',
-          p_config: local,
+          p_config: cfgPayload,
           p_note: publishNote
         })
       });
       if (r.status === 404) {
-        setServerMsg('النشر على السيرفر لسه مش مفعّل — شغّل ملف 07_site_control_system.sql ثم 24_security_persistence_egress_audit_2026.sql في Supabase.');
-      } else {
-        const j = await r.json().catch(() => null);
-        if (j && j.ok) {
-          try {
-            const cur = JSON.parse(window.localStorage.getItem('elzoghbi_site_control_v1') || '{}');
-            window.localStorage.setItem('elzoghbi_site_control_v1', JSON.stringify({
-              ...cur,
-              _serverSyncedVersion: Number(j.version || 0),
-              _localUnpublishedToServer: false
-            }));
-          } catch {}
-          setServerMsg(`اتنشر على السيرفر بنجاح (إصدار رقم ${j.version}) — هيوصل لكل الزوار مع تحديث الصفحة.`);
-          toast('اتنشر على السيرفر لكل الزوار ✓', 'success');
-        } else {
-          setServerMsg(`السيرفر رفض النشر: ${(j && j.error) || ('HTTP ' + r.status)}`);
-        }
+        const msg = 'دالة النشر غير موجودة — شغّل ملف 07_site_control_system.sql ثم 24_security_persistence_egress_audit_2026.sql في Supabase.';
+        setServerMsg(msg);
+        toast(msg, 'error');
+        return false;
       }
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) {
+        try {
+          window.localStorage.setItem('elzoghbi_site_control_v1', JSON.stringify({
+            ...cfgPayload,
+            _serverSyncedVersion: Number(j.version || 0),
+            _localUnpublishedToServer: false
+          }));
+        } catch {}
+        setServerMsg(`تم الحفظ والنشر على السيرفر بنجاح (إصدار رقم ${j.version}) — متاح لكل الزوار.`);
+        toast('تم الحفظ والنشر على السيرفر لكل الزوار ✓', 'success');
+        return true;
+      }
+      const msg = `السيرفر رفض الحفظ: ${(j && j.error) || ('HTTP ' + r.status)}`;
+      setServerMsg(msg);
+      toast(msg, 'error');
+      return false;
     } catch (e) {
-      setServerMsg('تعذّر الاتصال بالسيرفر أثناء النشر — النشر المحلي تم، جرّب تاني من شبكة مستقرة.');
+      const msg = 'تعذّر الاتصال بالسيرفر أثناء الحفظ — لم يتم النشر، حاول مجدداً.';
+      setServerMsg(msg);
+      toast(msg, 'error');
+      return false;
+    } finally {
+      setServerBusy(false);
     }
-    setServerBusy(false);
   };
 
-  const doRollback = (v) => {
-    if (sc.rollbackVersion(v.id)) {
+  const doPublish = async () => {
+    const publishNote = note || 'نشر من لوحة التحكم الشامل';
+    const ok = await pushSiteConfigToServer(local, publishNote);
+    if (ok) {
+      sc.publishDraft(publishNote);
+      setNote('');
+    }
+  };
+
+  const doRollback = async (v) => {
+    if (!v?.snapshot) return;
+    const ok = await pushSiteConfigToServer(v.snapshot, `استرجاع إصدار: ${v.note || v.id}`);
+    if (ok && sc.rollbackVersion(v.id)) {
       setLocal(clone(v.snapshot));
-      toast('تم الاسترجاع للنسخة المختارة', 'success');
     }
   };
 
-  const doReset = () => {
-    sc.resetToDefaults();
-    setLocal(clone(DEFAULT_SITE_CONFIG));
-    toast('رجعنا للإعدادات الافتراضية', 'success');
+  const doReset = async () => {
+    if (!window.confirm('إرجاع إعدادات التصميم الافتراضية ونشرها على السيرفر للجميع؟')) return;
+    const ok = await pushSiteConfigToServer(DEFAULT_SITE_CONFIG, 'إعادة تعيين للإعدادات الافتراضية');
+    if (ok) {
+      sc.resetToDefaults();
+      setLocal(clone(DEFAULT_SITE_CONFIG));
+    }
   };
 
   const doExport = () => {

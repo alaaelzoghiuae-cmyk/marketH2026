@@ -1,3 +1,4 @@
+import { ClientDevicesGaragePanel, ClientAddressBookPanel, WarrantyTimelineTracker } from '../components/StorefrontFeaturesSuite.jsx';
 import { Search, Package, Printer, Ban, RefreshCw, RotateCcw, Plus, Upload, Save, Lock, User, Wallet, Globe, MessageSquare, LogOut } from 'lucide-react';
 import { AVATAR_PRESETS, ORDER_STATUSES } from '../data/constants.jsx';
 import { PasswordInput } from '../components/widgets.jsx';
@@ -250,6 +251,18 @@ export function renderClientOrdersView(ctx) {
                         )}
                       </div>
 
+                      <div className="px-4 pt-3 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ctx.handleReorderFromOrder) ctx.handleReorderFromOrder(order);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0062C4] text-white text-xs font-extrabold transition"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>إعادة طلب نفس المنتجات</span>
+                        </button>
+                      </div>
                       <div className="p-4 overflow-x-auto">
                         <table className="w-full text-right text-xs">
                           <thead>
@@ -430,6 +443,7 @@ export function renderClientReturnsView(ctx) {
         </div>
 
         <div className="space-y-3">
+          {myReturns.length > 0 && <WarrantyTimelineTracker returnsList={myReturns} />}
           {myReturns.length === 0 ? (
             <div className="bg-surface rounded-2xl p-10 text-center border border-line text-xs text-muted">
               مفيش طلبات استرجاع مسجّلة.
@@ -961,6 +975,32 @@ export function renderClientProfileSettingsView(ctx) {
             غيّر كلمة المرور
           </button>
         </form>
+
+        {/* Features #2 & #3: Saved Devices Garage & Client Address Book */}
+        {(() => {
+          const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+          return (
+            <div className="space-y-4 pt-2">
+              <ClientDevicesGaragePanel
+                sbUrl={sc.sbUrl}
+                sbKey={sc.sbKey}
+                currentClient={currentClient}
+                onOpenCompatForModel={ctx.openCompatibilityWithModel}
+                onSearchStoreForModel={(q) => {
+                  if (ctx.setSearchQuery) ctx.setSearchQuery(q);
+                  if (ctx.setClientTab) ctx.setClientTab('search');
+                }}
+                showToast={ctx.showToast}
+              />
+              <ClientAddressBookPanel
+                sbUrl={sc.sbUrl}
+                sbKey={sc.sbKey}
+                currentClient={currentClient}
+                showToast={ctx.showToast}
+              />
+            </div>
+          );
+        })()}
       </div>
     );
   

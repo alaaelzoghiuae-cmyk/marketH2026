@@ -7,6 +7,8 @@ import AdminThemeEditor from '../components/AdminThemeEditor.jsx';
 import AdminPageSectionBuilder from '../components/AdminPageSectionBuilder.jsx';
 import { AdminVersionHistoryPanel, AdminAdvancedRolesStudio } from '../components/AdminVersionAndRbac.jsx';
 import AdminSiteControl from '../components/AdminSiteControl.jsx';
+import AdminCompatibilityManager from '../components/AdminCompatibilityManager.jsx';
+import AdminEngagementAndOpsHub from '../components/AdminEngagementAndOpsHub.jsx';
 import AdminDashboardCustomizer from '../components/AdminDashboardCustomizer.jsx';
 import { GLOBAL_CONTROL_SEARCH_INDEX, readVersionHistory } from '../lib/adminControlCenter.js';
 import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal, Download } from 'lucide-react';
@@ -192,7 +194,7 @@ export function renderAdminDashboard(ctx) {
 
     const navGroups = [
       {
-        groupTitle: 'الملخص والتقارير',
+        groupTitle: 'الملخص والذكاء والتقارير',
         items: [
           {
             id: 'overview',
@@ -204,28 +206,12 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
-        id: 'enterprise_ops',
-        label: 'مركز العمليات الذكي v27',
-        icon: Activity,
-        badge: null,
-        desc: 'مراقبة Egress والأمان والتعديل الجماعي وسجل التدقيق (20 أداة)'
-      },
-      {
-            id: 'bi_analytics',
-            label: 'تحليلات الأعمال (BI)',
-            desc: 'مبيعات فعلية، متوسط الطلب، أداء التصنيفات، وتوصيات AI',
-            keywords: 'تحليلات bi ارباح مبيعات احصائيات ذكاء اصطناعي',
-            icon: TrendingUp,
-            badge: 'BI',
-            urgent: false
-          },
-          {
             id: 'ops_intelligence',
-            label: 'ذكاء التشغيل والأمان',
-            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، مسودة طلب المورد، سجل التدقيق',
-            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل audit risk segments heatmap',
+            label: 'مركز الذكاء والتحليلات (BI)',
+            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، تحليلات BI، وسجل التدقيق',
+            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل تحليلات bi ارباح audit risk segments heatmap',
             icon: Shield,
-            badge: null,
+            badge: 'BI',
             urgent: false
           },
           {
@@ -244,21 +230,12 @@ export function renderAdminDashboard(ctx) {
         items: [
           {
             id: 'orders',
-            label: 'الطلبات والفواتير',
-            desc: 'مراجعة وتجهيز وطباعة طلبات العملاء',
-            keywords: 'طلبات فواتير اوردرات شحن تسليم',
+            label: 'الطلبات والفواتير + Kanban',
+            desc: 'مراجعة وتجهيز وطباعة طلبات العملاء مع عرض المراحل Kanban',
+            keywords: 'طلبات فواتير اوردرات شحن تسليم كانبان kanban مراحل',
             icon: ClipboardList,
             badge: newOrdersCount > 0 ? `${newOrdersCount} جديد` : orders.length,
             urgent: newOrdersCount > 0
-          },
-          {
-            id: 'order_workflow',
-            label: 'سير عمل الطلبات (Kanban)',
-            desc: 'عرض المراحل Kanban والجدول وتحديث الحالات وتصدير CSV',
-            keywords: 'كانبان kanban مراحل شحن تجهيز طلبات',
-            icon: LayoutGrid,
-            badge: 'Kanban',
-            urgent: false
           },
           {
             id: 'sourcing',
@@ -281,7 +258,7 @@ export function renderAdminDashboard(ctx) {
         ]
       },
       {
-        groupTitle: 'المنتجات والمخازن',
+        groupTitle: 'الكتالوج والمخزون والتوافقات',
         items: [
           {
             id: 'catalog',
@@ -293,57 +270,39 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
-            id: 'excel_products',
-            label: 'جدول المنتجات (Excel)',
-            desc: 'تعديل مباشر للأسعار والمخزون والتصنيف وتعديلات جماعية مع تراجع',
-            keywords: 'اكسل excel جدول منتجات تعديل جماعي اسعار مخزون',
-            icon: LayoutGrid,
-            badge: 'Excel',
+            id: 'parts_compat',
+            label: 'إدارة التوافقات (معلومات فقط)',
+            desc: 'إضافة وتعديل واستيراد توافقات قطع الغيار بين الموديلات والشركات (CSV/JSON)',
+            keywords: 'توافقات قطع غيار شاشات بطاريات استيراد csv json compatibility',
+            icon: Layers,
+            badge: 'جديد',
+            urgent: false
+          },
+          {
+            id: 'quick_stock',
+            label: 'الجرد السريع وجدول Excel',
+            desc: 'تعديل مباشر للأسعار والكميات والكاش باك وتعديلات جماعية مع تراجع',
+            keywords: 'مخزن جرد سريع اكسل excel جدول منتجات تعديل جماعي اسعار ستوك',
+            icon: Database,
+            badge: parts.length,
             urgent: false
           },
           {
             id: 'smart_pricing',
-            label: 'محرك التسعير الذكي (AI)',
-            desc: 'حساب الهوامش ومحاكاة قواعد التسعير قبل الاعتماد',
-            keywords: 'تسعير هامش ربح تكلفة smart pricing ai',
+            label: 'التسعير الذكي وجودة الصور',
+            desc: 'حساب الهوامش ومحاكاة التسعير وفحص جودة روابط الصور',
+            keywords: 'تسعير هامش ربح جودة صور روابط معطوبة smart pricing ai',
             icon: DollarSign,
             badge: 'AI',
             urgent: false
           },
           {
             id: 'ai_product_sourcing',
-            label: 'وكيل الاستيراد الذكي (AI Sourcing)',
-            desc: 'اكتشاف، فلترة، كشف تكرار، إثراء عربي، تسعير، واستيراد كمسودات',
-            keywords: 'وكيل استيراد ذكي ai product sourcing مواقع موردين مسودات google pixel',
-            icon: Globe,
-            badge: 'Agent',
-            urgent: false
-          },
-          {
-            id: 'bulk_importer',
-            label: 'المستورد الذكي بالروابط',
-            desc: 'استيراد منتجات جماعي عبر لصق روابط الصور أو CSV',
-            keywords: 'استيراد روابط صور csv bulk importer',
+            label: 'الاستيراد الذكي والروابط',
+            desc: 'وكيل الاستيراد الذكي AI Sourcing والمستورد الجماعي بالروابط وCSV',
+            keywords: 'وكيل استيراد ذكي ai product sourcing روابط صور csv bulk importer',
             icon: Upload,
-            badge: 'Bulk',
-            urgent: false
-          },
-          {
-            id: 'quality_images',
-            label: 'جودة الكتالوج والصور',
-            desc: 'فحص جودة المنتجات وإدارة روابط الصور المتعددة وكشف المعطوب',
-            keywords: 'جودة صور روابط معطوبة وصف تحسين',
-            icon: Camera,
-            badge: 'Audit',
-            urgent: false
-          },
-          {
-            id: 'quick_stock',
-            label: 'الجرد السريع للمخزن',
-            desc: 'تعديل الأسعار والكميات والكاش باك في جدول واحد',
-            keywords: 'مخزن جرد سريع كميات اسعار ستوك',
-            icon: Database,
-            badge: parts.length,
+            badge: 'Agent',
             urgent: false
           },
           {
@@ -358,41 +317,14 @@ export function renderAdminDashboard(ctx) {
         ]
       },
       {
-        groupTitle: 'تصميم المتجر والتسويق',
+        groupTitle: 'التفاعل والتسويق والواجهة',
         items: [
           {
-            id: 'visual_editor',
-            label: 'المحرر المرئي للموقع',
-            desc: 'تعديل مباشر للبانرات والأقسام والنصوص مع معاينة حية',
-            keywords: 'محرر مرئي visual editor بانر تصميم معاينة تعديل مباشر',
-            icon: MousePointerClick,
-            badge: 'Live',
-            urgent: false
-          },
-          {
-            id: 'theme_editor',
-            label: 'محرر الهوية والألوان',
-            desc: 'ألوان الوضع النهاري والليلي والخطوط والمكونات (Design Tokens)',
-            keywords: 'الوان ثيم theme هوية بصرية خطوط dark mode light mode هيدر',
-            icon: Palette,
-            badge: 'Theme',
-            urgent: false
-          },
-          {
-            id: 'page_builder',
-            label: 'منشئ الصفحات والأقسام',
-            desc: 'ترتيب الأقسام بالسحب والإفلات، إنشاء صفحات SEO، وأدوات التحكم المكتشفة',
-            keywords: 'منشئ صفحات اقسام page builder section builder seo شارات نصوص',
-            icon: FileText,
-            badge: 'CMS',
-            urgent: false
-          },
-          {
-            id: 'site_control',
-            label: 'التحكم الشامل في الموقع',
-            desc: 'محرك Site Control: ثيمات ونصوص وأقسام — مسودة ومعاينة ونشر واسترجاع',
-            keywords: 'site control تحكم شامل ثيم نصوص اقسام نشر مسودة استرجاع',
-            icon: SlidersHorizontal,
+            id: 'engagement_hub',
+            label: 'المراجعات والباكدجات والـEgress',
+            desc: 'تقييمات وأسئلة المنتجات، تنبيهات السعر، الباكدجات، دوران المخزون، ومراقب Egress',
+            keywords: 'تقييمات مراجعات اسئلة باكدجات تنبيه سعر قوالب واتساب دوران مخزون egress كاش',
+            icon: Activity,
             badge: 'جديد',
             urgent: false
           },
@@ -400,54 +332,18 @@ export function renderAdminDashboard(ctx) {
             id: 'storefront_cms',
             label: 'استوديو الواجهة والإعلانات',
             desc: 'تصميم البنرات، التحكم الدقيق بالصور، الاختصارات، والنشرة',
-            keywords: 'اعلانات بنرات صور واجهة اختصارات بارات نشرة بريدية',
+            keywords: 'اعلانات بنرات صور واجهة اختصارات بارات نشرة بريدية هيدر فوتر',
             icon: Sparkles,
             badge: storeAds.length,
             urgent: false
           },
           {
-            id: 'karambo',
-            label: 'كرومبو الشغلانة',
-            desc: 'دليل الموبايلات، أدوات كرومبو، المزامنة والتنبيهات',
-            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط',
-            icon: Search,
-            badge: 'جديد',
-            urgent: false
-          },
-          {
-            id: 'krombo_platform',
-            label: 'منصة كرومبو: الصحة والإطلاق',
-            desc: 'صحة الخدمات، السجلات، المصادر، الاختبارات، حداثة البيانات، والإطلاق التدريجي وKill Switch',
-            keywords: 'كرومبو صحة خدمات سجلات مصادر اختبارات حداثة اطلاق تدريجي rollout health logs',
-            icon: Activity,
-            badge: 'جديد',
-            urgent: false
-          },
-          {
-            id: 'lost_phones_admin',
-            label: 'الموبايلات المفقودة والمسروقة',
-            desc: 'مراجعة البلاغات والتحقق من الملكية وطلبات الاستعادة والمحلات والتدقيق',
-            keywords: 'مفقود مسروق بلاغات imei استعادة محلات lost phones',
-            icon: Shield,
-            badge: 'جديد',
-            urgent: false
-          },
-          {
-            id: 'marketplace',
-            label: 'إعلانات بيع الموبايلات',
-            desc: 'مراجعة وقبول ورفض إعلانات «بيع عندنا» والبلاغات',
-            keywords: 'بيع عندنا اعلانات موبايلات مستعملة مراجعة بلاغات marketplace',
-            icon: Sparkles,
-            badge: 'جديد',
-            urgent: false
-          },
-          {
-            id: 'feature_flags',
-            label: 'محرك المبيعات والولاء (18)',
-            desc: 'الكاش باك، عجلة الحظ، الجودة، الكاشير، والواتساب',
-            keywords: 'مميزات كاش باك عجلة الحظ جودة ولاء عيد ميلاد احالة vip ضمان',
-            icon: Zap,
-            badge: '18',
+            id: 'site_control',
+            label: 'التحكم الشامل والثيم والصفحات',
+            desc: 'المحرر المرئي، الهوية والألوان، منشئ الصفحات، والنشر على السيرفر',
+            keywords: 'site control تحكم شامل محرر مرئي الوان ثيم theme منشئ صفحات اقسام نشر مسودة',
+            icon: SlidersHorizontal,
+            badge: 'Studio',
             urgent: false
           },
           {
@@ -458,17 +354,67 @@ export function renderAdminDashboard(ctx) {
             icon: Percent,
             badge: promoCodes.length,
             urgent: false
+          },
+          {
+            id: 'feature_flags',
+            label: 'محرك المبيعات والولاء (18)',
+            desc: 'الكاش باك، عجلة الحظ، الجودة، الكاشير، والواتساب',
+            keywords: 'مميزات كاش باك عجلة الحظ جودة ولاء عيد ميلاد احالة vip ضمان',
+            icon: Zap,
+            badge: '18',
+            urgent: false
           }
         ]
       },
       {
-        groupTitle: 'العملاء والإعدادات',
+        groupTitle: 'منصة كرومبو والخدمات',
+        items: [
+          {
+            id: 'karambo',
+            label: 'كرومبو الشغلانة',
+            desc: 'دليل الموبايلات، أدوات كرومبو، المزامنة والتنبيهات',
+            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط',
+            icon: Search,
+            badge: null,
+            urgent: false
+          },
+          {
+            id: 'krombo_platform',
+            label: 'منصة كرومبو: الصحة والإطلاق',
+            desc: 'صحة الخدمات، السجلات، المصادر، الاختبارات، والإطلاق التدريجي وKill Switch',
+            keywords: 'كرومبو صحة خدمات سجلات مصادر اختبارات حداثة اطلاق تدريجي rollout health logs',
+            icon: Activity,
+            badge: null,
+            urgent: false
+          },
+          {
+            id: 'lost_phones_admin',
+            label: 'الموبايلات المفقودة والمسروقة',
+            desc: 'مراجعة البلاغات والتحقق من الملكية وطلبات الاستعادة والمحلات والتدقيق',
+            keywords: 'مفقود مسروق بلاغات imei استعادة محلات lost phones',
+            icon: Shield,
+            badge: null,
+            urgent: false
+          },
+          {
+            id: 'marketplace',
+            label: 'إعلانات بيع الموبايلات',
+            desc: 'مراجعة وقبول ورفض إعلانات «بيع عندنا» والبلاغات',
+            keywords: 'بيع عندنا اعلانات موبايلات مستعملة مراجعة بلاغات marketplace',
+            icon: Sparkles,
+            badge: null,
+            urgent: false
+          }
+        ]
+      },
+      {
+        groupTitle: 'العملاء والإعدادات والنظام',
         items: [
           {
             id: 'clients',
             label: 'العملاء والحسابات',
-            desc: 'ملفات العملاء، المحفظة، المديونيات، واستعادة كلمة السر',
-            keywords: 'عملاء حسابات تجار مديونيات محفظة اجل باسورد otp',
+            desc: 'ملفات العملاء، كلمات المرور، المحفظة، المديونيات، واستعادة كلمة السر',
+            keywords: 'عملاء حسابات تجار مديونيات محفظة اجل باسورد كلمة مرور otp',
             icon: Users,
             badge: pendingReqCount > 0 ? `${pendingReqCount} طلب` : clients.length,
             urgent: pendingReqCount > 0
@@ -1115,19 +1061,36 @@ export function renderAdminDashboard(ctx) {
                               key={n.id}
                               onClick={() => {
                                 if (ctx.markNotificationsState) ctx.markNotificationsState([n.id], 'read', 'admin'); else setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, read: true } : x)));
-                                if (n.type === 'sourcing') {
+                                const nType = String(n.type || '').toLowerCase();
+                                if (nType === 'sourcing') {
                                   setAdminTab('sourcing');
                                   setAdminSourcingSubTab('requests');
                                   if (n.srcId) setOpenAdminCards(prev => ({ ...prev, [`src_${n.srcId}`]: true }));
-                                } else if (n.type === 'account_request' || n.type === 'password_reset' || n.type === 'new_client' || n.reqId) {
+                                } else if (nType === 'account_request' || nType === 'password_reset' || nType === 'new_client' || nType === 'wallet' || nType === 'ledger' || n.reqId) {
                                   setAdminTab('clients');
-                                } else if (n.type === 'return' || n.type === 'complaint') {
+                                } else if (nType === 'return' || nType === 'complaint' || nType === 'warranty') {
                                   setAdminTab('returns');
-                                  setAdminReturnsSubTab(n.type === 'complaint' ? 'complaints' : 'returns');
-                                } else if (n.type === 'restock_waitlist') {
+                                  setAdminReturnsSubTab(nType === 'complaint' ? 'complaints' : 'returns');
+                                } else if (nType === 'restock_waitlist' || nType === 'restock') {
                                   setAdminTab('restock_alerts');
-                                } else {
+                                } else if (nType === 'price_drop' || nType === 'review' || nType === 'question' || nType === 'bundle') {
+                                  setAdminTab('engagement_hub');
+                                } else if (nType === 'compatibility' || nType === 'parts_compat') {
+                                  setAdminTab('parts_compat');
+                                } else if (nType === 'low_stock' || nType === 'stock') {
+                                  setAdminTab('quick_stock');
+                                } else if (nType === 'lost_phone') {
+                                  setAdminTab('lost_phones_admin');
+                                } else if (nType === 'marketplace') {
+                                  setAdminTab('marketplace');
+                                } else if (nType === 'promo') {
+                                  setAdminTab('promos');
+                                } else if (nType === 'newsletter' || nType === 'ad' || nType === 'cms') {
+                                  setAdminTab('storefront_cms');
+                                } else if (nType === 'order' || nType === 'new_order' || n.orderId) {
                                   setAdminTab('orders');
+                                } else {
+                                  setAdminTab('overview');
                                 }
                                 setAdminNotifPanelOpen(false);
                               }}
@@ -1201,6 +1164,26 @@ export function renderAdminDashboard(ctx) {
               </div>
             )}
             {adminTab === 'team' && isAdminOwner && renderAdminTeam()}
+            {adminTab === 'parts_compat' && canAdmin('parts_compat') && (() => {
+              const sc = ctx.getSupabaseConfig();
+              return <AdminCompatibilityManager sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={showToast} />;
+            })()}
+            {adminTab === 'engagement_hub' && canAdmin('engagement_hub') && (() => {
+              const sc = ctx.getSupabaseConfig();
+              return (
+                <AdminEngagementAndOpsHub
+                  sbUrl={sc.sbUrl}
+                  sbKey={sc.sbKey}
+                  parts={parts}
+                  orders={orders}
+                  showToast={showToast}
+                  onClearClientCache={() => {
+                    if (ctx.invalidateSessionTableCache) ctx.invalidateSessionTableCache();
+                    showToast('تم تنظيف كاش الجداول بنجاح ✓', 'success');
+                  }}
+                />
+              );
+            })()}
             {adminTab === 'karambo' && canAdmin('karambo') && renderAdminKarambo()}
             {adminTab === 'krombo_platform' && canAdmin('krombo_platform') && renderAdminKromboPlatform()}
             {adminTab === 'lost_phones_admin' && canAdmin('lost_phones_admin') && renderAdminLostPhones()}
@@ -1240,12 +1223,20 @@ export function renderAdminDashboard(ctx) {
               />
             )}
             {adminTab === 'site_control' && canAdmin('site_control') && (() => { const sc = ctx.getSupabaseConfig(); return (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setAdminTab('site_control')} className="px-3.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-extrabold">التحكم الشامل (Site Control)</button>
+                  <button type="button" onClick={() => setAdminTab('visual_editor')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">المحرر المرئي</button>
+                  <button type="button" onClick={() => setAdminTab('theme_editor')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">الهوية والألوان</button>
+                  <button type="button" onClick={() => setAdminTab('page_builder')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">منشئ الصفحات</button>
+                </div>
               <AdminSiteControl
                 showToast={showToast}
                 adminCredentials={adminCredentials}
                 sbUrl={sc.sbUrl}
                 sbKey={sc.sbKey}
               />
+              </div>
             ); })()}
             {adminTab === 'version_history' && canAdmin('version_history') && (
               <AdminVersionHistoryPanel
@@ -1274,7 +1265,14 @@ export function renderAdminDashboard(ctx) {
               />
             )}
             {adminTab === 'ops_intelligence' && canAdmin('ops_intelligence') && (
-              <AdminOpsIntelligencePanel
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setAdminTab('ops_intelligence')} className="px-3.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-extrabold">ذكاء التشغيل والأمان</button>
+                  <button type="button" onClick={() => setAdminTab('bi_analytics')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">تحليلات الأعمال (BI)</button>
+                  <button type="button" onClick={() => setAdminTab('enterprise_ops')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">مركز العمليات الشامل</button>
+                  <button type="button" onClick={() => setAdminTab('engagement_hub')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">مراقب Egress ودوران المخزون</button>
+                </div>
+                <AdminOpsIntelligencePanel
                 orders={orders}
                 parts={parts}
                 clients={clients}
@@ -1283,6 +1281,7 @@ export function renderAdminDashboard(ctx) {
                 readAdminAuditLog={ctx.readAdminAuditLog}
                 showToast={showToast}
               />
+              </div>
             )}
             {adminTab === 'order_workflow' && (
               <OrderWorkflowBoard
@@ -1464,9 +1463,25 @@ export function renderAdminDashboard(ctx) {
             {adminTab === 'site_settings' && renderAdminSiteSettings()}
             {adminTab === 'storefront_cms' && renderAdminStorefrontCms()}
             {adminTab === 'promos' && renderAdminPromoCodes()}
-            {adminTab === 'orders' && renderAdminOrders()}
+            {adminTab === 'orders' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setAdminTab('orders')} className="px-3.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-extrabold">قائمة الطلبات والفواتير</button>
+                  <button type="button" onClick={() => setAdminTab('order_workflow')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">عرض المراحل (Kanban)</button>
+                </div>
+                {renderAdminOrders()}
+              </div>
+            )}
             {adminTab === 'catalog' && renderAdminCatalog()}
-            {adminTab === 'quick_stock' && renderAdminQuickStock()}
+            {adminTab === 'quick_stock' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setAdminTab('quick_stock')} className="px-3.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-extrabold">الجرد السريع للمخزن</button>
+                  <button type="button" onClick={() => setAdminTab('excel_products')} className="px-3.5 py-1.5 rounded-xl bg-surface border border-line hover:border-[#0071E3] text-fg text-xs font-extrabold">جدول المنتجات (Excel)</button>
+                </div>
+                {renderAdminQuickStock()}
+              </div>
+            )}
             {adminTab === 'groups' && renderAdminGroups()}
             {adminTab === 'clients' && renderAdminClients()}
             {adminTab === 'returns' && renderAdminReturnsAndComplaints()}

@@ -1,3 +1,4 @@
+import { ProductCompareModal, RecentlyViewedRail, StorefrontBundlesShelf } from '../components/StorefrontFeaturesSuite.jsx';
 import { Share2, Bell, ShoppingCart, Plus, Minus, ChevronDown, ChevronLeft, Search, Shield, Phone, User, X, RefreshCw, CheckCircle2, Truck, Sparkles, Filter, Award, Clock, MapPin } from 'lucide-react';
 import { buildHomeSectionCss } from '../lib/adminControlCenter.js';
 import { OR_BRAND_IMAGES } from '../orCatalogData';
@@ -467,6 +468,26 @@ export function renderClientHeader(ctx) {
         }];
         }
       } catch (e) { items = []; }
+      // Direct top-level navigation link to «التوافقات» (Info-Only) with shareable deep link
+      items = [
+        ...items,
+        {
+          id: 'compatibility',
+          label: 'التوافقات',
+          emoji: '🧩',
+          alwaysGo: true,
+          go: () => {
+            if (ctx.openCompatibilityWithModel) {
+              ctx.openCompatibilityWithModel('');
+            } else {
+              window.location.hash = '#/compatibility';
+              ctx.setKaramboUi(p => ({ ...p, page: 'parts_compat' }));
+              ctx.setClientTab('karambo');
+              window.scrollTo({ top: 0 });
+            }
+          }
+        }
+      ];
       if (ctx.siteSettings?.enableMarketplace) {
         items = [...items, { id: 'sell', label: 'بيع عندنا', emoji: '🏷️', go: () => { window.location.hash = '#/sell'; ctx.setClientTab('sell'); window.scrollTo({ top: 0 }); } }];
       }
@@ -1319,6 +1340,62 @@ export function renderHomeView(ctx) {
         {/* 1.5 KARAMBO EL-SHOGHLAANA STRIP (under the search layer) */}
         <div data-home-sec="karambo_strip" className="empty:hidden">
         {renderKaramboStrip && renderKaramboStrip()}
+
+        {/* Feature #19: Server-Backed Smart Bundles Shelf */}
+        {(() => {
+          const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+          return (
+            <StorefrontBundlesShelf
+              sbUrl={sc.sbUrl}
+              sbKey={sc.sbKey}
+              parts={parts}
+              getPrice={(p) => calculatePartPrice(p)?.displayPrice || p.basePrice || 0}
+              formatMoney={ctx.formatMoney || ((v) => `${v} ج.م`)}
+              onAddBundleToCart={(bParts, disc) => {
+                if (ctx.addBundlePartsToCart) ctx.addBundlePartsToCart(bParts, disc);
+              }}
+            />
+          );
+        })()}
+
+        {/* Feature #12: Recently Viewed Products Rail */}
+        {Array.isArray(ctx.recentlyViewedIds) && ctx.recentlyViewedIds.length > 0 && (
+          <RecentlyViewedRail
+            partIds={ctx.recentlyViewedIds}
+            parts={parts}
+            onOpenPart={(p) => {
+              setSelectedDetailItem({ type: 'part', part: p });
+              setDetailImageIdx(0);
+            }}
+            getPrice={(p) => calculatePartPrice(p)?.displayPrice || p.basePrice || 0}
+            formatMoney={ctx.formatMoney || ((v) => `${v} ج.م`)}
+          />
+        )}
+
+        {/* Feature #5: Floating Compare Bar & Modal */}
+        {Array.isArray(ctx.comparePartIds) && ctx.comparePartIds.length > 0 && (
+          <div className="fixed bottom-20 md:bottom-6 left-4 z-40">
+            <button
+              type="button"
+              onClick={() => ctx.setCompareModalOpen && ctx.setCompareModalOpen(true)}
+              className="px-4 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0062C4] text-white text-xs font-extrabold shadow-xl flex items-center gap-2 transition"
+            >
+              <span>مقارنة المنتجات ({ctx.comparePartIds.length}/3)</span>
+            </button>
+          </div>
+        )}
+        {ctx.compareModalOpen && (
+          <ProductCompareModal
+            items={(ctx.comparePartIds || []).map(id => parts.find(p => String(p.id) === String(id))).filter(Boolean)}
+            onClose={() => ctx.setCompareModalOpen && ctx.setCompareModalOpen(false)}
+            onRemove={(id) => ctx.toggleComparePart && ctx.toggleComparePart(id)}
+            onAddToCart={(p) => {
+              if (ctx.addBundlePartsToCart) ctx.addBundlePartsToCart([p]);
+            }}
+            getPrice={(p) => calculatePartPrice(p)?.displayPrice || p.basePrice || 0}
+            formatMoney={ctx.formatMoney || ((v) => `${v} ج.م`)}
+          />
+        )}
         </div>
 
         {/* 2. COMPACT QUICK CATEGORY SHORTCUTS STRIP (Compact on Mobile + Scrolls Directly to Products!) */}

@@ -23,6 +23,7 @@ import KaramboLiveGuideView from '../components/KaramboLiveGuideView.jsx';
 import KaramboNewsView from '../components/KaramboNewsView.jsx';
 import KaramboWearablesView from '../components/KaramboWearablesView.jsx';
 import KaramboPhoneHydrator from '../components/KaramboPhoneHydrator.jsx';
+import CompatibilityServiceView from '../components/CompatibilityServiceView.jsx';
 import KaramboStoreReviewsView from '../components/KaramboStoreReviewsView.jsx';
 import TrustCheckerPanel from '../components/TrustCheckerPanel.jsx';
 import KaramboLostPhonesView from '../components/KaramboLostPhonesView.jsx';
@@ -601,6 +602,23 @@ export function renderKaramboPage(ctx) {
           })}
         </div>
       </div>
+    );
+  }
+
+  // ---------- 0a. PARTS COMPATIBILITY SERVICE («التوافقات» — INFORMATION ONLY) ----------
+  if (page === 'parts_compat') {
+    const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+    return wrapKoromboPortal(
+      <CompatibilityServiceView
+        sbUrl={sc.sbUrl}
+        sbKey={sc.sbKey}
+        initialQuery={ui.compatQuery || ''}
+        initialPartType={ui.compatType || ''}
+        initialBrand={ui.compatBrand || ''}
+        initialItemId={ui.compatItemId || ''}
+        onBack={() => go('hub')}
+        showToast={ctx.showToast}
+      />
     );
   }
 

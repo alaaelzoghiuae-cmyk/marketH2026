@@ -1,4 +1,5 @@
 import { InstallmentPreviewBox, PriceDropAlertBox } from '../components/GrowthWidgets.jsx';
+import { ProductReviewsAndQaPanel } from '../components/StorefrontFeaturesSuite.jsx';
 import { X, Download, Printer, Share2, Search, Shield, Bell, Minus, Plus, ShoppingCart, AlertTriangle, Trash2, Layers, Smartphone, Upload, Sparkles } from 'lucide-react';
 import { ELZOGHBI_LOGO, PART_IMAGES, QUALITY_GRADE_SUGGESTIONS } from '../data/constants.jsx';
 import { Edit3, generateAiProductDetails, getAdTheme } from '../lib/utils.jsx';
@@ -580,6 +581,51 @@ export function renderProductOrAdDetailModal(ctx) {
                 sbCallRpcJson={ctx.sbCallRpcJson}
                 showToast={showToast}
               />
+
+              {/* Feature #13: Informational Cross-Link to «التوافقات» */}
+              {(() => {
+                const modObj = (models || []).find(m => m.id === targetPart.modelId);
+                const compatModelQuery = modObj ? `${modObj.brand || ''} ${modObj.name || ''}`.trim() : '';
+                if (!compatModelQuery || !ctx.openCompatibilityWithModel) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDetailItem(null);
+                      ctx.openCompatibilityWithModel(compatModelQuery);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-[#0071E3]/10 hover:bg-[#0071E3]/15 border border-[#0071E3]/30 text-[#0071E3] dark:text-[#2997FF] text-xs font-extrabold flex items-center justify-center gap-2 transition"
+                  >
+                    <Layers className="w-4 h-4" />
+                    <span>ابحث عن توافقات {compatModelQuery} في خدمة «التوافقات» (معلومات فقط)</span>
+                  </button>
+                );
+              })()}
+
+              {/* Feature #5: Add/Remove from Storefront Compare */}
+              {ctx.toggleComparePart && (
+                <button
+                  type="button"
+                  onClick={() => ctx.toggleComparePart(targetPart.id)}
+                  className="w-full py-2 px-4 rounded-2xl bg-surface2 hover:border-[#0071E3] border border-line text-fg text-xs font-extrabold flex items-center justify-center gap-2 transition"
+                >
+                  <span>{(ctx.comparePartIds || []).includes(String(targetPart.id)) ? '✓ مضاف للمقارنة (اضغط للإزالة)' : '+ أضف لمقارنة المنتجات (حتى 3)'}</span>
+                </button>
+              )}
+
+              {/* Features #9 & #10: Product Reviews & Q&A */}
+              {(() => {
+                const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
+                return (
+                  <ProductReviewsAndQaPanel
+                    sbUrl={sc.sbUrl}
+                    sbKey={sc.sbKey}
+                    partId={targetPart.id}
+                    currentClient={ctx.currentClient}
+                    showToast={showToast}
+                  />
+                );
+              })()}
 
             </div>
           </div>
@@ -1358,9 +1404,15 @@ export function renderBrandImageModal(ctx) {
       }
     };
 
-    const handleSaveBrandImage = (e) => {
+    const handleSaveBrandImage = async (e) => {
       e.preventDefault();
       const trimmedUrl = (imageUrl || '').trim();
+      const prevUrl = brandImages[brandName] || '';
+      const ok = await sbUpsert('brands', [{ name: brandName, sort_order: Math.max(0, brands.indexOf(brandName)), image_url: trimmedUrl }]);
+      if (!ok) {
+        showToast(`فشل حفظ صورة براند "${brandName}" على السيرفر — لم يتم التعديل.`, 'error');
+        return;
+      }
       setBrandImages(prev => {
         const next = { ...prev };
         if (trimmedUrl) next[brandName] = trimmedUrl;
@@ -1368,9 +1420,8 @@ export function renderBrandImageModal(ctx) {
         try { window.localStorage.setItem('elzoghbi_v2_brandImages', JSON.stringify(next)); } catch (err) {}
         return next;
       });
-      sbUpsert('brands', [{ name: brandName, sort_order: Math.max(0, brands.indexOf(brandName)), image_url: trimmedUrl }]);
       setEditingBrandImageFor(null);
-      showToast(`تم حفظ صورة براند "${brandName}" بنجاح ✓`, 'success');
+      showToast(`تم حفظ صورة براند "${brandName}" على السيرفر ✓`, 'success');
     };
 
     return (
