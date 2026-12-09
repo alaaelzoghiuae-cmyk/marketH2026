@@ -239,6 +239,26 @@ export default function CompatibilityServiceView({
           </div>
 
           <div className="max-w-3xl">
+            <div className="flex items-center gap-3 mb-3">
+              <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="شعار خدمة التوافقات" className="shrink-0 drop-shadow-lg">
+                <defs>
+                  <linearGradient id="compatLogoGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#2997FF" />
+                    <stop offset="100%" stopColor="#7C3AED" />
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#compatLogoGrad)" />
+                <rect x="14" y="10" width="16" height="30" rx="4" fill="none" stroke="#fff" strokeWidth="3.5" />
+                <rect x="34" y="24" width="16" height="30" rx="4" fill="none" stroke="#fff" strokeWidth="3.5" opacity="0.85" />
+                <path d="M30 25h4M30 39h4" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
+                <circle cx="22" cy="35" r="2.2" fill="#fff" />
+                <circle cx="42" cy="29" r="2.2" fill="#fff" />
+              </svg>
+              <div>
+                <div className="text-lg sm:text-xl font-black tracking-tight leading-none">التوافقات</div>
+                <div className="text-[11px] font-bold tracking-widest text-[#7CC4FF] mt-1">ELZOGHBI COMPATIBILITY GUIDE</div>
+              </div>
+            </div>
             <div className="text-xs font-bold tracking-wide text-[#7CC4FF] mb-1">
               ELZOGHBI MARKET • دليل التوافقات الهندسي
             </div>
