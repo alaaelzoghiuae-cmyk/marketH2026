@@ -78,6 +78,10 @@ await test('Strict Model-Number Matcher: iPhone 16 matches 16 only (never 15 or 
   assert.equal(m2.price, 68999);
   const m3 = pickBestPhonePriceHit(catalog, 'Apple iPhone 18 Pro', 2200);
   assert.equal(m3, null);
+  // 2026-12-16: iPhone Air 2 must never match a cheap feature phone
+  const cheap = [{ name: 'ديجيت Air 4G بشريحتي اتصال وذاكرة 2 جيجابايت وتخزين 16 جيجابايت', price: 2490 }];
+  assert.equal(pickBestPhonePriceHit(cheap, 'Apple iPhone Air 2', 2200), null);
+  assert.equal(pickBestPhonePriceHit([{ name: 'iPhone 19 Pro Max', price: 90000 }], 'Apple iPhone 19 Pro Max', 2200), null);
 });
 
 await test('Regional Price Text Extractor & White-Label Brand Scrubber', () => {

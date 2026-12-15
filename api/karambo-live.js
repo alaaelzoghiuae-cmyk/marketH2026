@@ -181,7 +181,42 @@ function extractCoreTokens(str) {
   return core.length ? core : all;
 }
 
+// ---------- Price sanity guards (2026-12-16: iPhone Air 2 matched a 2,490 EGP
+// feature phone because token "2" matched "2 جيجابايت" RAM) ----------
+// Minimum plausible Egypt price by model tier. Below the floor the hit is
+// an accessory, a different cheap phone, or a wrong-currency listing —
+// never show it as this phone's Egypt price.
+export function sanePriceFloorEgp(query) {
+  const q = buildCleanPhoneQuery(query).toLowerCase();
+  if (/\biphone\b/.test(q)) {
+    if (/\bpro\b/.test(q)) return 30000;
+    if (/\bair\b/.test(q)) return 25000;
+    const gen = Number((q.match(/\biphone\s+(\d{1,2})\b/) || [])[1] || 0);
+    return gen >= 13 ? 15000 : 6000;
+  }
+  if (/\bgalaxy\s+z\s*(fold|flip)\b/.test(q)) return 25000;
+  if (/\bgalaxy\s+s\d{2}\b/.test(q) && /\b(ultra|plus)\b/.test(q)) return 25000;
+  if (/\bgalaxy\s+s\d{2}\b/.test(q)) return 15000;
+  if (/\bpixel\s+\d+\s+pro\b/.test(q)) return 20000;
+  if (/\b(pro\s*max|ultra)\b/.test(q)) return 12000;
+  return 2200;
+}
+
+// iPhone generation N launches September of 2008+N (17 → Sep 2025).
+// A future generation cannot have an Egypt market price yet.
+export function isUnreleasedPhone(query, now = new Date()) {
+  const q = buildCleanPhoneQuery(query).toLowerCase();
+  const gen = Number((q.match(/\biphone\s+(\d{1,2})\b/) || [])[1] || 0);
+  if (gen >= 12) {
+    const launch = new Date(Date.UTC(2008 + gen, 8, 15));
+    if (now < launch) return true;
+  }
+  return false;
+}
+
 export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
+  if (isUnreleasedPhone(query)) return null;
+  const floor = Math.max(minPhonePrice, minPhonePrice >= 1000 ? sanePriceFloorEgp(query) : 0);
   const cleanQ = buildCleanPhoneQuery(query).toLowerCase();
   const coreTokens = extractCoreTokens(query);
   if (!coreTokens.length) return null;
@@ -201,7 +236,7 @@ export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
   for (const h of (hits || [])) {
     const rawTitle = String(h.name || h.title || '').trim();
     const price = Number(h.sale_price || h.price || 0);
-    if (!rawTitle || !isFinite(price) || price < minPhonePrice) continue;
+    if (!rawTitle || !isFinite(price) || price < floor) continue;
     if (ACCESSORY_RE.test(rawTitle)) continue;
     if (/\b(used|renewed|refurbished|pre-owned|open box)\b|مستعمل|مجدد/i.test(rawTitle)) continue;
 
@@ -228,6 +263,20 @@ export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
     }
     const coverage = matched / coreTokens.length;
     if (coverage < 0.65) continue;
+    // Brand/model family token is mandatory: an "iPhone Air 2" query must
+    // never price-match a feature phone whose RAM happens to contain "2".
+    const family = ['iphone', 'galaxy', 'redmi', 'poco', 'pixel', 'nova', 'reno', 'find', 'magic', 'spark', 'camon', 'hot', 'note'].find(f => coreTokens.includes(f));
+    if (family && !normTitle.includes(family)) continue;
+    // Variant words in the query must exist in the title (Air/Pro/Max/…),
+    // and extra variant words in the title reject the hit outright.
+    const variantWords = ['pro', 'max', 'ultra', 'plus', 'mini', 'fe', 'lite', 'air', 'fold', 'flip'];
+    let variantMismatch = false;
+    for (const v of variantWords) {
+      const inQ = new RegExp(`\\b${v}\\b`).test(cleanQ);
+      const inT = new RegExp(`\\b${v}\\b`).test(normTitle);
+      if (inQ !== inT) { variantMismatch = true; break; }
+    }
+    if (variantMismatch) continue;
 
     let penalty = 0;
     if (!qHasPro && /\bpro\b|برو/.test(normTitle)) penalty += 0.3;
@@ -488,7 +537,7 @@ async function fetchSmartRegionPrice(rawQuery, region = 'eg') {
 
   if (!cleanQ || cleanQ.length < 2) return { found: false, price: 0, currency: meta.currency, region: meta.label };
 
-  const ck = `price_v26:${region}:${cleanQ.toLowerCase()}`;
+  const ck = `price_v27:${region}:${cleanQ.toLowerCase()}`;
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
@@ -579,7 +628,7 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
   const meta = REGION_META[region] || REGION_META.eg;
   const cleanQ = buildCleanPhoneQuery(rawQuery);
   if (!cleanQ || cleanQ.length < 2) return { found: false, price: 0, currency: meta.currency, region: meta.label, offers: [] };
-  const ck = `pm_v1:${region}:${cleanQ.toLowerCase()}`;
+  const ck = `pm_v2:${region}:${cleanQ.toLowerCase()}`;
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
@@ -595,7 +644,14 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
     liveWithBudget
   ]);
 
-  const offers = (live || []).map(o => ({ store: o.storeLabel, price: o.price, currency: o.currency, url: o.url, rating: o.rating || 0, reviews: o.reviews || 0, title: o.name, image: o.image }));
+  if (region === 'eg' && isUnreleasedPhone(rawQuery)) {
+    return { found: false, price: 0, currency: meta.currency, region: meta.label, offers: [], unreleased: true };
+  }
+  const saneOffers = (live || []).filter(o => {
+    if (region !== 'eg') return true;
+    return !!pickBestPhonePriceHit([{ name: o.name, price: o.price }], rawQuery, meta.minPrice);
+  });
+  const offers = saneOffers.map(o => ({ store: o.storeLabel, price: o.price, currency: o.currency, url: o.url, rating: o.rating || 0, reviews: o.reviews || 0, title: o.name, image: o.image }));
   let price = 0;
   let matchedTitle = '';
   let source = '';
