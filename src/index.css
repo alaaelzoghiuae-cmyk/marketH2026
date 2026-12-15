@@ -948,8 +948,16 @@ html[data-font-scale="large"] {
   font-size: 112%;
 }
 html[data-high-contrast="true"] {
-  --line: #64748b;
+  --line: 100 116 139;
   filter: contrast(1.08);
+}
+html.dark[data-high-contrast="true"] {
+  --line: 148 163 184;
+}
+.elz-sync-bar {
+  background-color: rgb(var(--surface));
+  color: rgb(var(--fg));
+  border-color: rgb(var(--line));
 }
 html[data-grid-density="compact"] .elz-product-grid {
   gap: 0.5rem !important;

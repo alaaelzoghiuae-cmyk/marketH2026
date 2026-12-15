@@ -20,7 +20,9 @@ import { X, Check, Phone, Home, Search, Sparkles, ShoppingBag, User } from 'luci
 import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY_REG_FORM, INITIAL_ACCOUNT_REQUESTS, INITIAL_AUTO_TEMPLATES, INITIAL_BRANDS, INITIAL_CLIENTS, INITIAL_COMPLAINTS, INITIAL_CURRENCIES, INITIAL_GROUPS, INITIAL_MODELS, INITIAL_ORDERS, INITIAL_PARTS, INITIAL_PROMO_CODES, INITIAL_RETURNS, INITIAL_SHOWCASE_BARS, INITIAL_SITE_SETTINGS, INITIAL_STORE_ADS, PART_IMAGES, SHORTCUT_ICON_PRESETS, SRC_DEPOSIT_LABEL } from './data/constants.jsx';
 import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession, hasStoredAdminSession, onAdminAuthStateChange } from './lib/sbAuth.js';
 import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
-import { ensureCacheVersions } from './lib/cacheVersions.js';
+import { ensureCacheVersions, invalidateCacheVersions, bumpLocalTableVersion } from './lib/cacheVersions.js';
+import { readClientSession, saveClientSession, clearClientSession, getClientAuthSecret } from './lib/clientSession.js';
+import { hydrateFlagsFromServer } from './lib/kromboPlatform.js';
 import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadAdminCredentials, loadPersisted, localDayKey, normalizeDigits, nowStamp, persistAdminCredentials, readFileAsDataUrl, safeHref } from './lib/utils.jsx';
 import { isCategoryLikeBrand, isOrCatalogDisabledInStorage, isOrPrefixedName, mergeOrBrandsList, mergeOrModelsList, mergeOrPartsList, normalizePartCategory, readPersistedDeletedSliceMap } from './lib/catalogUtils.js';
 import { I18N_ATTRS, i18nRestoreNode, i18nTranslateNode } from './i18n.jsx';
@@ -517,6 +519,7 @@ const [appPortal, setAppPortal] = useState(() => {
     } catch (e) {}
     return 'storefront';
   });
+useEffect(() => { try { document.documentElement.setAttribute('data-portal', appPortal); } catch (e) {} }, [appPortal]);
 const [activeRole, setActiveRole] = useState(() => loadPersisted('activeClientRole', 'guest'));
 const [clientTab, setClientTab] = useState('home');
 // Leaving the marketplace tab must clear its #/sell hash — otherwise the
@@ -1896,10 +1899,15 @@ const toSnakeCaseRow = (row, tableName = '', rowIndex = 0) => {
     const blockedSet = unsupportedColumnsRef.current[realTable] || new Set();
     if (!allowedList) return rawSnake;
 
-    // Ensure every row in a batch has the EXACT same keys (prevents PGRST102 batch error)
+    // Never emit NULL for heavy/locked columns absent on the row: partial
+    // (light-column) edits must not wipe server data. Batch key uniformity
+    // (PGRST102) is handled in sbUpsert by grouping rows by key signature.
+    const PRESERVE_IF_ABSENT = new Set(['cost_price','description','images','image','image_url','search_aliases','warranty_text','compatible_models','is_promoted_ad','messages','photos','ledger','avatar_image','data']);
     const normalized = {};
     for (const col of allowedList) {
       if (blockedSet.has(col)) continue;
+      if (PRESERVE_IF_ABSENT.has(col) && !(col in rawSnake)) continue;
+      if (col === 'cost_price' && !row._costLoaded && !(Number(rawSnake.cost_price) > 0)) continue;
       normalized[col] = rawSnake[col] !== undefined ? rawSnake[col] : null;
     }
     // Preserve non-empty client password on explicit create/edit/reset without ever overwriting unchanged passwords with null!
@@ -2149,6 +2157,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows, allowEmpt
     const srvDel = CATALOG_SLICES.has(sliceKey) ? serverDeletedIdsRef.current : null;
     const isDeletedId = (id) => !!delMap[id] || !!(srvDel && srvDel.has(id));
     const modMap = localModifiedMapRef.current[sliceKey] || {};
+    const pendingMap = pendingDiffUpsertsRef.current[sliceKey] || {};
     const now = Date.now();
     const TTL_MS = 15 * 60 * 1000; // Keep local edits protected for 15 minutes against stale cache/tables
 
@@ -2174,7 +2183,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows, allowEmpt
       if (!id || isDeletedId(id)) continue;
       seenIds.add(id);
       const localMod = modMap[id];
-      if (localMod && localMod.item && (now - (localMod.ts || 0) < TTL_MS)) {
+      if (localMod && localMod.item && pendingMap[id] && (now - (localMod.ts || 0) < TTL_MS)) {
         if (sliceKey === 'orders' && typeof sRow === 'object' && sRow !== null) {
           const statusRank = { 'تم الاستلام': 1, 'جاري التجهيز': 2, 'جاهز للتسليم': 3, 'في الطريق (دليفري)': 4, 'تم التسليم': 5, 'ملغي': 6 };
           const sTs = Number(sRow.statusUpdatedAt || 0);
@@ -2197,7 +2206,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows, allowEmpt
     // 2. Prepend any locally added items that are not in serverRows yet
     const newLocalItems = [];
     for (const [id, entry] of Object.entries(modMap)) {
-      if (!seenIds.has(id) && !isDeletedId(id) && entry && entry.item && (now - (entry.ts || 0) < TTL_MS)) {
+      if (!seenIds.has(id) && !isDeletedId(id) && entry && entry.item && pendingMap[id] && (now - (entry.ts || 0) < TTL_MS)) {
         newLocalItems.push(entry.item);
         seenIds.add(id);
       }
@@ -2824,6 +2833,7 @@ const sbUpsert = async (tableName, recordOrArray) => {
 
         if (!success) return false;
       }
+      invalidateCacheVersions([realTable], true);
       return true;
     } catch (err) {
       console.error(`❌ [ELZOGHBI] خطأ اتصال أثناء حفظ ${realTable}:`, err);
@@ -2896,7 +2906,8 @@ const sbUpdate = async (tableName, id, patchObj) => {
           const sk = CAMEL_TO_SNAKE_MAP[k] || k;
           if (!blocked.has(sk)) payload[sk] = v;
         }
-        const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}`, {
+        const selParam = (realTable === 'site_settings' || realTable === 'spare_parts') ? '&select=id' : '';
+        const res = await sbFetchRetry(`${sbUrl}/rest/v1/${realTable}?${pkCol}=eq.${encodeURIComponent(id)}${selParam}`, {
           method: 'PATCH',
           headers: sbHeaders(sbKey, { Prefer: 'return=representation' }),
           body: JSON.stringify(payload)
@@ -2907,7 +2918,7 @@ const sbUpdate = async (tableName, id, patchObj) => {
           // that as success, so approvals/edits made from a session without
           // a valid admin JWT "saved" locally and reverted on refresh.
           // No row back = the write did not happen.
-          try { const rows = await res.json(); return Array.isArray(rows) && rows.length > 0; } catch (e) { return false; }
+          try { const rows = await res.json(); const ok = Array.isArray(rows) && rows.length > 0; if (ok) invalidateCacheVersions([realTable], true); return ok; } catch (e) { return false; }
         }
         const errText = await res.text();
         const colMatch =
@@ -2956,6 +2967,7 @@ const sbDelete = async (tableName, id) => {
       try { rows = await res.json(); } catch (e) { return false; }
       if (Array.isArray(rows) && rows.length > 0) {
         if (isCatalogTable) recordServerTombstone(id);
+        invalidateCacheVersions([realTable, ...(isCatalogTable ? ['deleted_catalog_ids'] : [])], true);
         return true;
       }
       // Zero rows back is NOT always a failure: the row may simply not be on
@@ -2981,6 +2993,7 @@ const sbDelete = async (tableName, id) => {
           const found = await chk.json();
           if (Array.isArray(found) && found.length === 0) {
             if (isCatalogTable) recordServerTombstone(id);
+            invalidateCacheVersions([realTable, ...(isCatalogTable ? ['deleted_catalog_ids'] : [])], true);
             return true;
           }
         } catch (e) { return false; }
@@ -3064,6 +3077,10 @@ const flushPendingDiffsToSupabase = async (showSuccessToast = false) => {
             // A verified catalog delete earns a server-side tombstone so no
             // stale browser can ever resurrect the item (sql/21).
             if (entry.kind === 'delete' && CATALOG_SLICES.has(entry.sliceKey)) recordServerTombstone(entry.id);
+            if (entry.kind === 'upsert' && entry.snapshotMap && localModifiedMapRef.current[entry.sliceKey]) {
+              Object.keys(entry.snapshotMap).forEach(k => { delete localModifiedMapRef.current[entry.sliceKey][k]; });
+              persistMutationMaps();
+            }
             return;
           }
           anyFailed = true;
@@ -3731,7 +3748,7 @@ useEffect(() => {
   }, [myTabId]);
 const lastKnownTableTimestampsRef = useRef({});
 const hasRestoredLegacyFallbackRef = useRef(false);
-const pullFromSupabaseCloud = async (silent = false) => {
+const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid) {
       setIsInitialCloudBooting(false);
@@ -3752,14 +3769,15 @@ const pullFromSupabaseCloud = async (silent = false) => {
       // `isAdmin` to evaluate false on reload so Admin tables (orders, clients) rendered empty!
       await ensureAdminJwtFresh();
       const isAdmin = Boolean((adminAuthenticated || hasStoredAdminSession()) && getAdminJwt());
-      if (!isInitialBoot && silent && hasInitialBootPullRanRef.current && (!isAdmin || hasAdminTablesPulledRef.current)) {
+      if (!forcePull && !isInitialBoot && silent && hasInitialBootPullRanRef.current && (!isAdmin || hasAdminTablesPulledRef.current)) {
         return;
       }
       hasInitialBootPullRanRef.current = true;
       if (isAdmin) hasAdminTablesPulledRef.current = true;
 
       setCloudSyncStatus('syncing');
-      const forceRefresh = !silent; // Respect 24h versioned localStorage cache on normal boot/F5; force only on explicit manual sync
+      const forceRefresh = !silent || forcePull;
+      hydrateFlagsFromServer(sbUrl, sbKey, sbHeaders(sbKey).Authorization, forceRefresh).catch(() => {}); // Respect 24h versioned localStorage cache on normal boot/F5; force only on explicit manual sync
       await ensureCacheVersions(sbUrl, sbKey, forceRefresh);
       await loadServerDeletedIds(forceRefresh); // server tombstones first, so merges below honour them
 
@@ -3793,11 +3811,15 @@ const pullFromSupabaseCloud = async (silent = false) => {
           : null;
         if (cfgRow) {
           const srvSettings = cfgRow.settings || {};
-          const localTs = Number(latestLocalSettings?._updatedAt || 0);
-          const srvTs = Number(srvSettings?._updatedAt || (cfgRow.updated_at ? Date.parse(cfgRow.updated_at) : 0) || 0);
-          const winningSettings = (latestLocalSettings && localTs > srvTs)
-            ? { ...srvSettings, ...latestLocalSettings }
-            : { ...(latestLocalSettings || {}), ...srvSettings };
+          // Server wins; preserve only keys in an actively queued unsaved edit.
+          const pendingPatch = {};
+          const pendingKeys = settingsNetPayloadRef.current?.changedKeys || [];
+          if (pendingKeys.length > 0 && settingsNetPayloadRef.current?.settings) {
+            pendingKeys.forEach(k => { pendingPatch[k] = settingsNetPayloadRef.current.settings[k]; });
+          }
+          const winningSettings = { ...(latestLocalSettings || {}), ...srvSettings, ...pendingPatch };
+          lastConfirmedSettingsRef.current = { ...(latestLocalSettings || {}), ...srvSettings };
+          settingsSyncVersionRef.current = Number(srvSettings._syncVersion || settingsSyncVersionRef.current || 0);
           if (winningSettings && typeof winningSettings === 'object' && Object.keys(winningSettings).length > 0) {
             const mergedSettings = {
               ...siteSettings,
@@ -4180,7 +4202,8 @@ useEffect(() => {
                   { event: '*', schema: 'public', table: 'sourcing_requests' },
                   { event: '*', schema: 'public', table: 'account_requests' },
                   { event: '*', schema: 'public', table: 'returns_list' },
-                  { event: '*', schema: 'public', table: 'complaints' }
+                  { event: '*', schema: 'public', table: 'complaints' },
+                  { event: '*', schema: 'public', table: 'table_sync_versions' }
                 ]
               }
             },
@@ -4209,6 +4232,15 @@ useEffect(() => {
             if (!changeData || !changeData.table) return;
 
             const { table, type, record, old_record } = changeData;
+            if (table === 'table_sync_versions') {
+              if (record?.table_name) {
+                invalidateSessionTableCache(record.table_name);
+                bumpLocalTableVersion(record.table_name, record.version);
+                if (record.table_name === 'krombo_feature_flags') hydrateFlagsFromServer(sbUrl, sbKey, sbHeaders(sbKey).Authorization, true).catch(() => {});
+                pullFromSupabaseCloud(true, true);
+              }
+              return;
+            }
             invalidateSessionTableCache(table);
             incomingSyncUntilRef.current = Date.now() + 250;
             isIncomingSyncRef.current = true;
@@ -6626,6 +6658,8 @@ const handleWaitlistRequest = (partId) => {
   };
 const settingsNetTimerRef = useRef(null);
 const settingsNetPayloadRef = useRef(null);
+const lastConfirmedSettingsRef = useRef(null);
+const settingsSyncVersionRef = useRef(0);
 const latestCurrenciesRef = useRef(currencies);
 latestCurrenciesRef.current = currencies;
 const latestNotificationsRef = useRef(notifications);
@@ -6638,6 +6672,32 @@ const flushSettingsNetworkPost = async () => {
     let scrubbed = p.settings?.mobilePushConfig?.telegramBotToken
       ? { ...p.settings, mobilePushConfig: { ...p.settings.mobilePushConfig, telegramBotToken: '' } }
       : p.settings;
+    // SQL50 atomic patch first (version-checked); fall through to legacy paths on 404/failure.
+    try {
+      const delta = {};
+      (Array.isArray(p.changedKeys) ? p.changedKeys : []).forEach(k => { if (k !== '_updatedAt' && k !== '_syncVersion' && k in scrubbed) delta[k] = scrubbed[k]; });
+      if (Object.keys(delta).length > 0 && (getAdminJwt() || (p.creds && p.creds.u))) {
+        const attempt = async (ver) => {
+          const rr = await fetch(`${p.sbUrl}/rest/v1/rpc/admin_patch_site_settings`, { method: 'POST', headers: sbHeaders(p.sbKey, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ p_patch: delta, p_expected_version: ver || null, p_currencies: latestCurrenciesRef.current, p_notifications: latestNotificationsRef.current, p_username: (p.creds && p.creds.u) || '', ['p_pass' + 'word']: (p.creds && p.creds.p) || '' }) });
+          if (rr.status === 404) return null;
+          const j = await rr.json().catch(() => null);
+          return { ok: rr.ok, j };
+        };
+        let r1 = await attempt(settingsSyncVersionRef.current || null);
+        if (r1 && r1.j && r1.j.error === 'version_conflict') r1 = await attempt(Number(r1.j.server_version || 0));
+        if (r1 && r1.ok && r1.j && r1.j.ok === true) {
+          settingsSyncVersionRef.current = Number(r1.j.sync_version || settingsSyncVersionRef.current + 1);
+          lastConfirmedSettingsRef.current = r1.j.settings || scrubbed;
+          invalidateSessionTableCache('site_settings');
+          invalidateCacheVersions(['site_settings', 'feature_flags'], true);
+          if (p.changedFlagRows && p.changedFlagRows.length > 0) {
+            fetch(`${p.sbUrl}/rest/v1/feature_flags?on_conflict=key`, { method: 'POST', headers: sbHeaders(p.sbKey, { Prefer: 'resolution=merge-duplicates,return=representation' }), body: JSON.stringify(p.changedFlagRows) }).catch(() => {});
+          }
+          return;
+        }
+      }
+    } catch (e) {}
     // Cross-browser overwrite guard: settings are posted as ONE full snapshot,
     // so a stale tab/browser used to wipe newer edits made elsewhere (e.g. a
     // ticker enabled on the owner's main browser vanished after any save from
@@ -6707,6 +6767,8 @@ const flushSettingsNetworkPost = async () => {
         showToast('لم تُحفظ الإعدادات في السيرفر — تأكد من تسجيل الدخول بالإيميل أو بيانات المالك.', 'error');
       }
     }
+    lastConfirmedSettingsRef.current = scrubbed;
+    invalidateCacheVersions(['site_settings', 'feature_flags'], true);
     if (p.changedFlagRows && p.changedFlagRows.length > 0) {
       fetch(`${p.sbUrl}/rest/v1/feature_flags?on_conflict=key`, {
         method: 'POST',
@@ -7632,7 +7694,7 @@ const placeOrderInner = async () => {
     try {
       const rpcRes = await sbCallRpcJson('place_customer_order', {
         p_order: { ...toSnakeCaseRow(newOrder, 'orders'), items: newOrder.items },
-        p_client_password: String(currentClient.password || ''),
+        p_client_password: getClientAuthSecret(currentClient),
         p_promo_code: String(appliedPromo?.code || '')
       });
       if (rpcRes && rpcRes.ok === true) {
@@ -8592,7 +8654,7 @@ const handleSaveClientProfile = (e) => {
     markLocalUpsert('clients', updatedCli);
     sbCallRpcJson('client_update_profile', {
       p_client_id: String(currentClient.id),
-      p_current_password: String(currentClient.password || ''),
+      p_current_password: getClientAuthSecret(currentClient),
       p_patch: updatedCli
     }).then(r => {
       if (!r || !r.ok) sbUpsert('clients', updatedCli);
@@ -9030,18 +9092,19 @@ const handleDeletePart = (partObj) => {
       'حذف قطعة غيار نهائياً',
       `هل أنت متأكد من حذف القطعة "${partObj.name}" من المخزن والكتالوج نهائياً؟`,
       async () => {
+        const ok = await sbDelete('spare_parts', partObj.id);
+        if (!ok) {
+          showToast('تنبيه: لم يتم حذف القطعة من السيرفر — لم يتم إخفاؤها. تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
+          return;
+        }
         markLocalDelete('parts', partObj.id);
+        isIncomingSyncRef.current = true;
         setParts(prev => prev.filter(p => p.id !== partObj.id));
         setCart(prev => {
           const copy = { ...prev };
           delete copy[partObj.id];
           return copy;
         });
-        const ok = await sbDelete('spare_parts', partObj.id);
-        if (!ok) {
-          showToast('تنبيه: لم يتم حذف القطعة من السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
-          return;
-        }
         clearPendingDeletes('parts', partObj.id);
         // Remove the deleted part from every showcase bar — dead ids used to
         // linger forever, leaving bars that render 0 products while the
@@ -9061,20 +9124,25 @@ const handleDeleteModel = (modelObj) => {
       'حذف القسم/الموديل وجميع منتجاته',
       `هل أنت متأكد من حذف موديل "${modelObj.name}" وجميع قطع الغيار التابعة له (${childCount} قطعة) بشكل نهائي؟`,
       async () => {
-        markLocalDelete('models', modelObj.id);
-        childParts.forEach(cp => markLocalDelete('parts', cp.id));
-        setModels(prev => prev.filter(m => m.id !== modelObj.id));
-        setParts(prev => prev.filter(p => String(p.modelId) !== String(modelObj.id)));
         const childIds = childParts.map(cp => cp.id);
         if (childIds.length > 0) {
           const childOk = await sbDelete('spare_parts', childIds);
-          if (childOk) clearPendingDeletes('parts', childIds);
+          if (!childOk) {
+            showToast('فشل حذف منتجات الموديل من السيرفر — تم إيقاف الحذف.', 'error');
+            return;
+          }
         }
         const ok = await sbDelete('mobile_models', modelObj.id);
         if (!ok) {
           showToast('تنبيه: لم يتم حذف الموديل من السيرفر — تأكد من تسجيل الدخول بالبريد الإلكتروني (Supabase Auth).', 'error');
           return;
         }
+        markLocalDelete('models', modelObj.id);
+        childParts.forEach(cp => markLocalDelete('parts', cp.id));
+        clearPendingDeletes('parts', childIds);
+        isIncomingSyncRef.current = true;
+        setModels(prev => prev.filter(m => m.id !== modelObj.id));
+        setParts(prev => prev.filter(p => String(p.modelId) !== String(modelObj.id)));
         clearPendingDeletes('models', modelObj.id);
         auditAdminAction({ actor: adminSession?.username || 'admin', action: 'delete_model', entityType: 'model', entityId: String(modelObj.id), severity: 'warning', details: { name: modelObj.name || '', brand: modelObj.brand || '', childParts: childCount } });
         showToast(`تم حذف موديل "${modelObj.name}" وجميع قطع الغيار التابعة له نهائياً.`, 'info');
@@ -10102,6 +10170,21 @@ const handleClientLoginSubmit = async (e) => {
     try {
       const { sbUrl, sbKey, isValid } = getSupabaseConfig();
       if (isValid) {
+        // SQL50: session-token login (password never stored locally)
+        try {
+          const v2 = await fetch(`${sbUrl}/rest/v1/rpc/client_login_v2`, { method: 'POST', headers: sbHeaders(sbKey, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }), body: JSON.stringify({ p_identifier: idClean, p_password: passClean }) });
+          if (v2.ok) {
+            const j = await v2.json().catch(() => null);
+            if (j && j.ok && j.client && j.client.id) {
+              const mapped = toCamelCaseRow(j.client); delete mapped.password;
+              if (j.session_token) saveClientSession({ clientId: mapped.id, token: j.session_token, phone: mapped.phone || '' });
+              setClients(prev => { const exists = prev.some(c => c.id === mapped.id); const next = exists ? prev.map(c => (c.id === mapped.id ? { ...c, ...mapped } : c)) : [mapped, ...prev]; try { window.localStorage.setItem('elzoghbi_v2_clients', JSON.stringify(next)); } catch (err) {} return next; });
+              handleSwitchRole(mapped.id); setLoginModalOpen(false); setClientLoginIdentifier(''); setClientLoginPassword('');
+              return;
+            }
+            if (j && j.ok === false) { showToast(j.reason === 'rate_limited' ? 'تم تجاوز عدد محاولات الدخول — حاول بعد 15 دقيقة.' : 'مفيش حساب مطابق للبيانات دي. اتأكد من الرقم أو الإيميل وكلمة المرور.', 'error'); return; }
+          }
+        } catch (err) {}
         const res = await fetch(`${sbUrl}/rest/v1/rpc/client_login`, {
           method: 'POST',
           headers: sbHeaders(sbKey, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }),
@@ -11168,11 +11251,11 @@ useEffect(() => {
 
 // Sync logged-in customer's own orders across devices via hardened RPC
 useEffect(() => {
-  if (appPortal === 'admin' || clientTab !== 'account' || !currentClient?.id || !currentClient?.password) return;
+  if (appPortal === 'admin' || clientTab !== 'account' || !currentClient?.id || !getClientAuthSecret(currentClient)) return;
   let cancelled = false;
   sbCallRpcJson('fetch_my_client_orders', {
     p_client_id: String(currentClient.id),
-    p_client_password: String(currentClient.password)
+    p_client_password: getClientAuthSecret(currentClient)
   }).then(rows => {
     if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
     const mapped = rows.map(toCamelCaseRow);
@@ -11546,7 +11629,7 @@ const searchActiveNow = clientTab === 'search';
         p_actor_type: actorType,
         p_actor_id: actorId,
         p_client_phone: actorType === 'client' ? (currentClient?.phone || '') : null,
-        p_client_password: actorType === 'client' ? (currentClient?.password || '') : null
+        p_client_password: actorType === 'client' ? getClientAuthSecret(currentClient) : null
       });
     } catch {}
 
@@ -11778,7 +11861,7 @@ useEffect(() => {
 // Feature #6: Cloud Wishlist Sync when client logs in
 const wishlistSyncedClientRef = useRef('');
 useEffect(() => {
-  if (!currentClient?.id || !currentClient?.password) return;
+  if (!currentClient?.id || !getClientAuthSecret(currentClient)) return;
   if (wishlistSyncedClientRef.current === String(currentClient.id)) return;
   wishlistSyncedClientRef.current = String(currentClient.id);
   const sc = getSupabaseConfig();
@@ -11791,7 +11874,7 @@ useEffect(() => {
 }, [currentClient?.id]);
 
 useEffect(() => {
-  if (!currentClient?.id || !currentClient?.password) return;
+  if (!currentClient?.id || !getClientAuthSecret(currentClient)) return;
   if (wishlistSyncedClientRef.current !== String(currentClient.id)) return;
   const sc = getSupabaseConfig();
   if (!sc.sbUrl || !sc.sbKey) return;

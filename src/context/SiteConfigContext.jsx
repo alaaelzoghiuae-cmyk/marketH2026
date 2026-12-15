@@ -1,8 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ensureFreshAdminJwt, getAdminJwt } from '../lib/sbAuth.js';
+import { ensureCacheVersions, invalidateCacheVersions } from '../lib/cacheVersions.js';
 
 const STORAGE_KEY = 'elzoghbi_site_control_v1';
 const DRAFT_KEY = 'elzoghbi_site_control_draft_v1';
 const VERSIONS_KEY = 'elzoghbi_site_control_versions_v1';
+const DEFAULT_SB_URL = 'https://pomuumsgsujcgvamaxmr.supabase.co';
+const DEFAULT_SB_KEY = 'sb_publishable_Y4XbNsaCNXR9_VUctCpimg_P2C7Cu_Q';
 
 // Strict whitelist of allowed fonts & validators (never allow raw CSS or JS injection)
 export const ALLOWED_ARABIC_FONTS = [
@@ -108,9 +113,6 @@ function relativeLuminance([r, g, b]) {
   return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
 }
 
-/**
- * WCAG 2.1 contrast ratio calculator (minimum 4.5:1 recommended for normal text).
- */
 export function computeContrastRatio(hexA, hexB) {
   const a = hexToRgb(hexA);
   const b = hexToRgb(hexB);
@@ -140,12 +142,21 @@ export function validateThemeContrast(themeTokens) {
   return warnings;
 }
 
+/**
+ * Injects Site Control theme variables via a stylesheet (never inline root.style),
+ * so dark/light switching and AdminThemeEditor / AdminThemeGuard never fight each other.
+ */
 export function applyWhitelistedThemeVars(theme) {
   if (typeof document === 'undefined' || !theme) return;
   const root = document.documentElement;
-  const isDark = root.classList.contains('dark');
-  const palette = isDark ? theme.tokens_dark : theme.tokens_light;
-  if (palette && typeof palette === 'object') {
+
+  // Clean up any legacy inline properties that previously overrode CSS rules
+  ['--bg', '--surface', '--surface2', '--fg', '--muted', '--line', '--accent', '--accent-text', '--r-lg', '--r-md', '--container'].forEach((prop) => {
+    root.style.removeProperty(prop);
+  });
+
+  const buildPaletteDecls = (palette) => {
+    if (!palette || typeof palette !== 'object') return '';
     const map = {
       bg: '--bg',
       surface: '--surface',
@@ -156,19 +167,51 @@ export function applyWhitelistedThemeVars(theme) {
       accent: '--accent',
       accentText: '--accent-text',
     };
-    Object.entries(map).forEach(([k, cssVar]) => {
-      const rgb = hexToRgb(palette[k]);
-      if (rgb) root.style.setProperty(cssVar, `${rgb[0]} ${rgb[1]} ${rgb[2]}`);
-    });
-  }
+    return Object.entries(map)
+      .map(([k, cssVar]) => {
+        const rgb = hexToRgb(palette[k]);
+        return rgb ? `  ${cssVar}: ${rgb[0]} ${rgb[1]} ${rgb[2]};` : '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  };
+
   const lay = theme.layout || {};
   const clamp = (v, min, max, fb) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb;
   };
-  root.style.setProperty('--r-lg', `${clamp(lay.cardRadiusPx, 8, 28, 18)}px`);
-  root.style.setProperty('--r-md', `${clamp(lay.controlRadiusPx, 4, 20, 12)}px`);
-  root.style.setProperty('--container', `${clamp(lay.maxWidthPx, 960, 1440, 1200)}px`);
+  const layoutDecls = [
+    `  --r-lg: ${clamp(lay.cardRadiusPx, 8, 28, 18)}px;`,
+    `  --r-md: ${clamp(lay.controlRadiusPx, 4, 20, 12)}px;`,
+    `  --container: ${clamp(lay.maxWidthPx, 960, 1440, 1200)}px;`,
+  ].join('\n');
+
+  const styleId = 'elz-site-control-vars-style';
+  let el = document.getElementById(styleId);
+  if (!el) {
+    el = document.createElement('style');
+    el.id = styleId;
+    // Insert BEFORE AdminThemeEditor's style tag so live Theme Editor tokens take precedence when set
+    const themeEditorStyle = document.getElementById('elz-live-theme-tokens-style');
+    if (themeEditorStyle && themeEditorStyle.parentNode) {
+      themeEditorStyle.parentNode.insertBefore(el, themeEditorStyle);
+    } else {
+      document.head.appendChild(el);
+    }
+  }
+
+  const lightDecls = buildPaletteDecls(theme.tokens_light);
+  const darkDecls = buildPaletteDecls(theme.tokens_dark);
+  el.textContent = `
+:root:not([data-portal="admin"]) {
+${lightDecls}
+${layoutDecls}
+}
+.dark:not([data-portal="admin"]) {
+${darkDecls}
+}
+`.trim();
 }
 
 function readLocalJson(key, fallback) {
@@ -180,16 +223,77 @@ function readLocalJson(key, fallback) {
   }
 }
 
+function resolveSupabaseCreds(overrideUrl = '', overrideKey = '') {
+  const rawSettings = readLocalJson('elzoghbi_v2_siteSettings', null);
+  let lsUrl = '';
+  let lsKey = '';
+  try {
+    lsUrl = window.localStorage.getItem('elzoghbi_sb_url') || '';
+    lsKey = window.localStorage.getItem('elzoghbi_sb_key') || '';
+  } catch {
+    // ignore
+  }
+  const sbUrl = String(
+    overrideUrl ||
+    import.meta.env?.VITE_SUPABASE_URL ||
+    window.__ELZOGHBI_SUPABASE_URL__ ||
+    rawSettings?.supabaseUrl ||
+    lsUrl ||
+    DEFAULT_SB_URL
+  ).trim().replace(/\/+$/, '');
+  const sbKey = String(
+    overrideKey ||
+    import.meta.env?.VITE_SUPABASE_ANON_KEY ||
+    window.__ELZOGHBI_SUPABASE_KEY__ ||
+    rawSettings?.supabaseAnonKey ||
+    rawSettings?.supabaseKey ||
+    lsKey ||
+    DEFAULT_SB_KEY
+  ).trim();
+  return { sbUrl, sbKey, isValid: Boolean(sbUrl && sbKey && sbUrl.startsWith('http')) };
+}
+
+function normalizeRemoteConfig(remote) {
+  const remoteVersion = Number(remote?.theme?.version || 1);
+  return {
+    ...DEFAULT_SITE_CONFIG,
+    ...(remote?.theme
+      ? {
+          theme: {
+            ...DEFAULT_SITE_CONFIG.theme,
+            ...remote.theme,
+            tokens_light: { ...DEFAULT_SITE_CONFIG.theme.tokens_light, ...(remote.theme.tokens_light || {}) },
+            tokens_dark: { ...DEFAULT_SITE_CONFIG.theme.tokens_dark, ...(remote.theme.tokens_dark || {}) },
+            typography: { ...DEFAULT_SITE_CONFIG.theme.typography, ...(remote.theme.typography || {}) },
+            layout: { ...DEFAULT_SITE_CONFIG.theme.layout, ...(remote.theme.layout || {}) },
+          },
+        }
+      : {}),
+    blocks: { ...DEFAULT_SITE_CONFIG.blocks, ...(remote?.blocks || {}) },
+    sections: Array.isArray(remote?.sections) ? remote.sections : [],
+    navigation: Array.isArray(remote?.navigation) ? remote.navigation : [],
+    banners: Array.isArray(remote?.banners) ? remote.banners : [],
+    seo: remote?.seo || null,
+    version: remoteVersion,
+    _serverSyncedVersion: remoteVersion,
+  };
+}
+
 const SiteConfigContext = createContext({
   config: DEFAULT_SITE_CONFIG,
   draft: null,
   versions: [],
   isDraftPreview: false,
+  loading: false,
+  saving: false,
+  syncError: '',
   setDraftPreview: () => {},
   saveDraft: () => {},
-  publishDraft: () => {},
-  rollbackVersion: () => {},
-  resetToDefaults: () => {},
+  publishDraft: async () => ({ ok: false }),
+  publishConfigToServer: async () => ({ ok: false }),
+  rollbackVersion: async () => ({ ok: false }),
+  resetToDefaults: async () => ({ ok: false }),
+  refreshFromServer: async () => false,
   exportConfigJson: () => '{}',
   importConfigJson: () => ({ ok: false }),
   tBlock: (key, fb) => fb || '',
@@ -198,161 +302,251 @@ const SiteConfigContext = createContext({
 export function SiteConfigProvider({ children }) {
   const [config, setConfig] = useState(() => {
     const cached = readLocalJson(STORAGE_KEY, null);
-    return cached ? { ...DEFAULT_SITE_CONFIG, ...cached } : DEFAULT_SITE_CONFIG;
+    if (!cached) return DEFAULT_SITE_CONFIG;
+    const cleaned = { ...cached };
+    // Strip legacy local-only blocking flag so server always wins
+    delete cleaned._localUnpublishedToServer;
+    return { ...DEFAULT_SITE_CONFIG, ...cleaned };
   });
   const [draft, setDraft] = useState(() => readLocalJson(DRAFT_KEY, null));
   const [versions, setVersions] = useState(() => readLocalJson(VERSIONS_KEY, []));
   const [isDraftPreview, setDraftPreview] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const activeConfig = isDraftPreview && draft ? draft : config;
 
-  // Apply whitelisted CSS variables whenever active config or dark mode changes
+  // Apply whitelisted CSS variables cleanly in both light & dark mode
   useEffect(() => {
     applyWhitelistedThemeVars(activeConfig.theme);
-    const observer = new MutationObserver(() => applyWhitelistedThemeVars(activeConfig.theme));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
   }, [activeConfig]);
 
-  // Cross-tab live sync when Admin publishes changes
+  // Server-first fetch of published config (server ALWAYS overwrites stale local cache)
+  const refreshFromServer = useCallback(async (force = false) => {
+    const { sbUrl, sbKey, isValid } = resolveSupabaseCreds();
+    if (!isValid) return false;
+
+    try {
+      await ensureCacheVersions(sbUrl, sbKey, force);
+      const cachedCfg = readLocalJson(STORAGE_KEY, null);
+      const cachedVerTag = window.localStorage.getItem('elzoghbi_site_control_srv_ver') || '';
+      const liveThemeVer = window.__elzCacheVers?.theme_tokens
+        ? `${window.__elzCacheVers.theme_tokens}:${window.__elzCacheVers.content_blocks || ''}:${window.__elzCacheVers.page_sections || ''}`
+        : '';
+
+      if (!force && cachedCfg && liveThemeVer && cachedVerTag === liveThemeVer) {
+        return true;
+      }
+
+      if (mountedRef.current) setLoading(true);
+      const res = await fetch(`${sbUrl}/rest/v1/rpc/get_published_site_config`, {
+        method: 'POST',
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sbKey}`,
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        body: JSON.stringify({ p_page_slug: 'home' }),
+      });
+
+      if (!res.ok) {
+        if (mountedRef.current) setSyncError(`تعذّر قراءة إعدادات الموقع من السيرفر (HTTP ${res.status})`);
+        return false;
+      }
+
+      const remote = await res.json();
+      if (!remote || typeof remote !== 'object') return false;
+
+      const merged = normalizeRemoteConfig(remote);
+      if (mountedRef.current) {
+        setConfig(merged);
+        setSyncError('');
+      }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        if (liveThemeVer) {
+          window.localStorage.setItem('elzoghbi_site_control_srv_ver', liveThemeVer);
+        }
+      } catch {
+        // ignore quota error
+      }
+      return true;
+    } catch {
+      if (mountedRef.current) setSyncError('تعذّر الاتصال بالسيرفر لقراءة إعدادات الواجهة.');
+      return false;
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  // Initial boot fetch + refetch when tab regains focus or another tab publishes
   useEffect(() => {
+    refreshFromServer(false);
     const onStorage = (e) => {
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
-          setConfig({ ...DEFAULT_SITE_CONFIG, ...JSON.parse(e.newValue) });
-        } catch {}
+          const next = JSON.parse(e.newValue);
+          if (next && typeof next === 'object') {
+            setConfig({ ...DEFAULT_SITE_CONFIG, ...next });
+          }
+        } catch {
+          // ignore
+        }
+      } else if (e.key === 'elzoghbi_cache_vers_bust_v1') {
+        refreshFromServer(true);
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        refreshFromServer(false);
       }
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
-  // Background fetch of published config from Supabase RPC (cached by version & protects newer local publishes)
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const rawSettings = readLocalJson('elzoghbi_v2_siteSettings', null);
-        const sbUrl = rawSettings?.supabaseUrl || import.meta.env.VITE_SUPABASE_URL || '';
-        const sbKey = rawSettings?.supabaseKey || import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-        if (!sbUrl || !sbKey) return;
-
-        // Egress optimization: skip RPC if theme_tokens cache version has not changed within TTL
-        const cachedCfg = readLocalJson(STORAGE_KEY, null);
-        const cachedVerTag = window.localStorage.getItem('elzoghbi_site_control_srv_ver') || '';
-        const liveThemeVer = window.__elzCacheVers?.theme_tokens ? `${window.__elzCacheVers.theme_tokens}:${window.__elzCacheVers.content_blocks || ''}` : '';
-        if (cachedCfg && liveThemeVer && cachedVerTag === liveThemeVer) {
-          return;
-        }
-
-        const res = await fetch(`${sbUrl.replace(/\/+$/, '')}/rest/v1/rpc/get_published_site_config`, {
-          method: 'POST',
-          headers: {
-            apikey: sbKey,
-            Authorization: `Bearer ${sbKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ p_page_slug: 'home' }),
-        });
-        if (!res.ok) return;
-        const remote = await res.json();
-        if (cancelled || !remote || typeof remote !== 'object') return;
-
-        const remoteVersion = Number(remote.theme?.version || 0);
-        const localServerSyncedVer = Number(cachedCfg?._serverSyncedVersion || 0);
-        const hasPendingLocalPublish = Boolean(cachedCfg?._localUnpublishedToServer);
-        // Never overwrite a newer local publish that hasn't synced to Supabase yet!
-        if (hasPendingLocalPublish && remoteVersion <= localServerSyncedVer) {
-          return;
-        }
-
-        const merged = {
-          ...DEFAULT_SITE_CONFIG,
-          ...(remote.theme ? { theme: { ...DEFAULT_SITE_CONFIG.theme, ...remote.theme } } : {}),
-          blocks: { ...DEFAULT_SITE_CONFIG.blocks, ...(remote.blocks || {}) },
-          sections: Array.isArray(remote.sections) ? remote.sections : [],
-          navigation: Array.isArray(remote.navigation) ? remote.navigation : [],
-          banners: Array.isArray(remote.banners) ? remote.banners : [],
-          seo: remote.seo || null,
-          version: remoteVersion || Date.now(),
-          _serverSyncedVersion: remoteVersion,
-          _localUnpublishedToServer: false,
-        };
-        setConfig(merged);
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-          if (liveThemeVer) window.localStorage.setItem('elzoghbi_site_control_srv_ver', liveThemeVer);
-        } catch {}
-      } catch {
-        // Silent fallback to defaults/cache
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [refreshFromServer]);
 
   const saveDraft = useCallback((nextPartial) => {
     setDraft((prev) => {
       const merged = { ...(prev || config), ...nextPartial };
-      try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(merged)); } catch {}
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(merged));
+      } catch {
+        // ignore
+      }
       return merged;
     });
   }, [config]);
 
-  const publishDraft = useCallback((note = 'نشر تحديث من لوحة التحكم') => {
-    const rawToPublish = draft || config;
-    const toPublish = {
-      ...rawToPublish,
-      _localPublishedAt: Date.now(),
-      _localUnpublishedToServer: true,
-    };
-    const nextVersion = {
-      id: `v_${Date.now()}`,
-      note: sanitizePlainText(note, 140),
-      createdAt: new Date().toISOString(),
-      snapshot: config,
-    };
-    const nextVersions = [nextVersion, ...versions].slice(0, 25);
-    setVersions(nextVersions);
-    setConfig(toPublish);
-    setDraft(null);
-    setDraftPreview(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPublish));
-      window.localStorage.setItem(VERSIONS_KEY, JSON.stringify(nextVersions));
-      window.localStorage.removeItem(DRAFT_KEY);
-    } catch {}
-    return { ok: true, warnings: validateThemeContrast(toPublish.theme) };
-  }, [draft, config, versions]);
+  /**
+   * Server-first publish: writes to Supabase RPC `admin_publish_site_config` FIRST.
+   * Only updates published state and localStorage AFTER server confirms `{ ok: true }`.
+   */
+  const publishConfigToServer = useCallback(async (cfgPayload, note = 'نشر تحديث من لوحة التحكم', authOpts = {}) => {
+    const { sbUrl, sbKey, isValid } = resolveSupabaseCreds(authOpts.sbUrl, authOpts.sbKey);
+    const warnings = validateThemeContrast(cfgPayload?.theme);
+    if (!isValid) {
+      const err = 'بيانات اتصال Supabase غير مهيأة.';
+      setSyncError(err);
+      return { ok: false, error: err, warnings };
+    }
 
-  const rollbackVersion = useCallback((versionId) => {
+    setSaving(true);
+    setSyncError('');
+    try {
+      await ensureFreshAdminJwt(sbUrl, sbKey).catch(() => null);
+      const jwt = getAdminJwt();
+      const username = String(authOpts.username || '').trim();
+      const password = String(authOpts.password || '');
+      if (!jwt && !(username && password)) {
+        const err = 'يلزم تسجيل الدخول بحساب الإدارة (Supabase Auth) لنشر التعديلات على السيرفر.';
+        setSyncError(err);
+        return { ok: false, error: err, warnings };
+      }
+
+      const res = await fetch(`${sbUrl}/rest/v1/rpc/admin_publish_site_config`, {
+        method: 'POST',
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${jwt || sbKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          p_username: username,
+          p_password: password,
+          p_config: cfgPayload,
+          p_note: sanitizePlainText(note, 140),
+        }),
+      });
+
+      if (res.status === 404) {
+        const err = 'دالة admin_publish_site_config غير موجودة — يرجى تشغيل ملف SQL 07b و SQL 24 أولاً.';
+        setSyncError(err);
+        return { ok: false, error: err, warnings };
+      }
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok !== true) {
+        const err = (json && json.error) || `رفض السيرفر الحفظ (HTTP ${res.status})`;
+        setSyncError(err);
+        return { ok: false, error: err, warnings };
+      }
+
+      const serverVersion = Number(json.version || Date.now());
+      const confirmedConfig = {
+        ...DEFAULT_SITE_CONFIG,
+        ...cfgPayload,
+        version: serverVersion,
+        _serverSyncedVersion: serverVersion,
+      };
+      delete confirmedConfig._localUnpublishedToServer;
+
+      const prevVersionEntry = {
+        id: `v_${Date.now()}`,
+        note: sanitizePlainText(note, 140),
+        createdAt: new Date().toISOString(),
+        snapshot: config,
+      };
+      const nextVersions = [prevVersionEntry, ...versions].slice(0, 25);
+
+      setVersions(nextVersions);
+      setConfig(confirmedConfig);
+      setDraft(null);
+      setDraftPreview(false);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(confirmedConfig));
+        window.localStorage.setItem(VERSIONS_KEY, JSON.stringify(nextVersions));
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      invalidateCacheVersions(['theme_tokens', 'content_blocks', 'page_sections'], true);
+      return { ok: true, version: serverVersion, warnings };
+    } catch {
+      const err = 'تعذّر الاتصال بالسيرفر أثناء النشر — لم تُحفظ التعديلات، حاول مجدداً.';
+      setSyncError(err);
+      return { ok: false, error: err, warnings };
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
+  }, [config, versions]);
+
+  const publishDraft = useCallback(async (note = 'نشر تحديث من لوحة التحكم', authOpts = {}) => {
+    const toPublish = draft || config;
+    return publishConfigToServer(toPublish, note, authOpts);
+  }, [draft, config, publishConfigToServer]);
+
+  const rollbackVersion = useCallback(async (versionId, authOpts = {}) => {
     const target = versions.find((v) => v.id === versionId);
-    if (!target?.snapshot) return false;
-    setConfig(target.snapshot);
-    setDraft(null);
-    setDraftPreview(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(target.snapshot));
-      window.localStorage.removeItem(DRAFT_KEY);
-    } catch {}
-    return true;
-  }, [versions]);
+    if (!target?.snapshot) return { ok: false, error: 'النسخة غير موجودة' };
+    return publishConfigToServer(target.snapshot, `استرجاع نسخة: ${target.note || target.id}`, authOpts);
+  }, [versions, publishConfigToServer]);
 
-  const resetToDefaults = useCallback(() => {
-    setConfig(DEFAULT_SITE_CONFIG);
-    setDraft(null);
-    setDraftPreview(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SITE_CONFIG));
-      window.localStorage.removeItem(DRAFT_KEY);
-    } catch {}
-  }, []);
+  const resetToDefaults = useCallback(async (authOpts = {}) => {
+    return publishConfigToServer(DEFAULT_SITE_CONFIG, 'إعادة تعيين للإعدادات الافتراضية', authOpts);
+  }, [publishConfigToServer]);
 
   const exportConfigJson = useCallback(() => JSON.stringify(activeConfig, null, 2), [activeConfig]);
 
   const importConfigJson = useCallback((rawJson) => {
     try {
       const parsed = JSON.parse(rawJson);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'ملف JSON غير صالح' };
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: 'ملف JSON غير صالح' };
+      }
       saveDraft(parsed);
       return { ok: true, warnings: validateThemeContrast(parsed.theme) };
     } catch {
@@ -374,15 +568,37 @@ export function SiteConfigProvider({ children }) {
     draft,
     versions,
     isDraftPreview,
+    loading,
+    saving,
+    syncError,
     setDraftPreview,
     saveDraft,
     publishDraft,
+    publishConfigToServer,
     rollbackVersion,
     resetToDefaults,
+    refreshFromServer,
     exportConfigJson,
     importConfigJson,
     tBlock,
-  }), [activeConfig, draft, versions, isDraftPreview, saveDraft, publishDraft, rollbackVersion, resetToDefaults, exportConfigJson, importConfigJson, tBlock]);
+  }), [
+    activeConfig,
+    draft,
+    versions,
+    isDraftPreview,
+    loading,
+    saving,
+    syncError,
+    saveDraft,
+    publishDraft,
+    publishConfigToServer,
+    rollbackVersion,
+    resetToDefaults,
+    refreshFromServer,
+    exportConfigJson,
+    importConfigJson,
+    tBlock,
+  ]);
 
   return <SiteConfigContext.Provider value={value}>{children}</SiteConfigContext.Provider>;
 }
@@ -398,3 +614,4 @@ export function Editable({ id, fallback = '', fallbackEn = '', as: Tag = 'span',
   const { tBlock } = useSiteConfig();
   return <Tag className={className} data-editable-key={id}>{tBlock(id, fallback, fallbackEn)}</Tag>;
 }
+
