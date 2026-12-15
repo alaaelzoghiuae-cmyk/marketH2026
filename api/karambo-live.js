@@ -225,11 +225,11 @@ export function withEgyptIphoneTax(price, query, title = '', alreadyTaxed = fals
 export function saneIphoneCeilingEgp(query) {
   const q = buildCleanPhoneQuery(query).toLowerCase();
   if (!/\biphone\b/.test(q)) return Infinity;
-  if (/pro\s*max/.test(q)) return 145000;
-  if (/\bpro\b/.test(q)) return 135000;
-  if (/\bair\b/.test(q)) return 105000;
-  if (/\b(plus|max)\b/.test(q)) return 110000;
-  return 95000;
+  if (/pro\s*max/.test(q)) return 120000;
+  if (/\bpro\b/.test(q)) return 115000;
+  if (/\bair\b/.test(q)) return 90000;
+  if (/\b(plus|max)\b/.test(q)) return 80000;
+  return 80000;
 }
 
 // iPhone generation N launches September of 2008+N (17 → Sep 2025).
