@@ -59,7 +59,7 @@ export default function EgyptPriceReveal({ name, curatedPrice = 0, curatedDate =
     <div className="space-y-1">
       <div className="text-[10px] font-bold text-muted">السعر في مصر{st.taxIncluded ? ' شامل الضريبة' : ''} (استرشادي)</div>
       <div className={`${compact ? 'text-base' : 'text-xl'} font-black text-emerald-600 dark:text-emerald-400`}>{formatMoney ? formatMoney(st.price) : `${st.price} ج.م`}</div>
-      {st.priceBeforeTax > 0 && <div className="text-[10px] font-bold text-muted">قبل الضريبة {formatMoney ? formatMoney(st.priceBeforeTax) : st.priceBeforeTax} + ضريبة {st.taxPct || 38.5}%</div>}
+      {st.priceBeforeTax > 0 && <div className="text-[10px] font-bold text-muted">قبل الضريبة {formatMoney ? formatMoney(st.priceBeforeTax) : st.priceBeforeTax} + ضريبة {st.taxPct || 38.5}% (تقديرية على القيمة الجمركية)</div>}
       <div className="text-[10px] font-bold text-muted">{st.source ? `المصدر: ${st.source} · ` : ''}{when}</div>
       {st.offers && st.offers.length > 1 && <div className="text-[10px] font-bold text-muted">أسعار أخرى: {st.offers.slice(1).map((o) => `${o.store} ${formatMoney ? formatMoney(o.price) : o.price}`).join(' · ')}</div>}
       {children}

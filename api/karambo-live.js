@@ -207,8 +207,9 @@ export function sanePriceFloorEgp(query) {
 // Show the tax-inclusive price (سعر خالص ضريبة) unless the listing itself
 // says the tax is already paid — never double-tax those.
 export const EGYPT_IPHONE_TAX_PCT = 38.5;
-const TAX_PAID_RE = /ضريبة\s*(مدفوعة|خالصة)|شامل\s*الضريبة|tax\s*(paid|included)/i;
-export function withEgyptIphoneTax(price, query, title = '') {
+const TAX_PAID_RE = /(?:خالص|مدفوع|شامل|مسدد|مسجل)\s*(?:ال)?ضريب[ةه]|ضريب[ةه]\s*(?:مدفوع[ةه]|خالص[ةه]|مسدد[ةه])|tax[-\s]*(?:paid|included)|مستعمل|\bused\b/i;
+export function withEgyptIphoneTax(price, query, title = '', alreadyTaxed = false) {
+  if (alreadyTaxed) return { price: Math.round(Number(price)||0), taxIncluded: true, taxAlreadyPaid: true };
   const p = Math.round(Number(price) || 0);
   if (p <= 0 || !/\biphone\b/i.test(buildCleanPhoneQuery(query))) return { price: p, taxIncluded: false };
   if (TAX_PAID_RE.test(String(title || ''))) return { price: p, taxIncluded: true, taxAlreadyPaid: true };
@@ -1143,6 +1144,10 @@ export default async function handler(req, res) {
           return words.every(w => hay.includes(w));
         });
       }
+      items = items.map(it => {
+        const t = withEgyptIphoneTax(it.price, it.name, it.name, it.taxIncluded);
+        return t.taxIncluded && t.priceBeforeTax ? { ...it, price: t.price, priceBeforeTax: t.priceBeforeTax, taxPct: t.taxPct, taxIncluded: true } : (t.taxIncluded ? { ...it, taxIncluded: true } : { ...it });
+      });
       if (minPrice > 0) items = items.filter(x => x.price >= minPrice);
       if (maxPrice > 0) items = items.filter(x => x.price <= maxPrice);
       if (brand && brand !== 'all') {
@@ -1166,11 +1171,11 @@ export default async function handler(req, res) {
         })()
       ]);
 
-      const merged = [...kanbItems];
+      const merged = kanbItems.filter(it => !/\biphone\b/i.test(buildCleanPhoneQuery(it.name))).map(it => ({ ...it }));
       const seen = new Set(merged.map(i => i.name.toLowerCase().slice(0, 35)));
       for (const it of egCat) {
         const k = it.name.toLowerCase().slice(0, 35);
-        if (!seen.has(k)) { seen.add(k); merged.push(it); }
+        if (!seen.has(k)) { seen.add(k); merged.push({ ...it }); }
       }
 
       // The same phone is listed by several source stores (sometimes under a
@@ -1190,12 +1195,13 @@ export default async function handler(req, res) {
 
       // Radar iPhone prices are tax-unpaid listings too — show tax-inclusive.
       for (const it of deduped) {
-        const t = withEgyptIphoneTax(it.price, it.name, it.name);
+        const t = withEgyptIphoneTax(it.price, it.name, it.name, it.taxIncluded);
         if (t.taxIncluded && t.priceBeforeTax) {
           it.priceBeforeTax = t.priceBeforeTax; it.taxPct = t.taxPct; it.taxIncluded = true;
           if (it.oldPrice > 0) it.oldPrice = Math.round(it.oldPrice * 1.385);
           it.price = t.price;
-        }
+          if (it.oldPrice > 0) it.diff = it.price - it.oldPrice;
+        } else if (t.taxIncluded) it.taxIncluded = true;
       }
       deduped.sort((a, b) => {
         const score = (t) => t === 'down' ? 2 : t === 'up' ? 1 : 0;
