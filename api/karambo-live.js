@@ -221,6 +221,17 @@ export function withEgyptIphoneTax(price, query, title = '', alreadyTaxed = fals
   };
 }
 
+
+export function saneIphoneCeilingEgp(query) {
+  const q = buildCleanPhoneQuery(query).toLowerCase();
+  if (!/\biphone\b/.test(q)) return Infinity;
+  if (/pro\s*max/.test(q)) return 145000;
+  if (/\bpro\b/.test(q)) return 135000;
+  if (/\bair\b/.test(q)) return 105000;
+  if (/\b(plus|max)\b/.test(q)) return 110000;
+  return 95000;
+}
+
 // iPhone generation N launches September of 2008+N (17 → Sep 2025).
 // A future generation cannot have an Egypt market price yet.
 export function isUnreleasedPhone(query, now = new Date()) {
@@ -1148,6 +1159,7 @@ export default async function handler(req, res) {
         const t = withEgyptIphoneTax(it.price, it.name, it.name, it.taxIncluded);
         return t.taxIncluded && t.priceBeforeTax ? { ...it, price: t.price, priceBeforeTax: t.priceBeforeTax, taxPct: t.taxPct, taxIncluded: true } : (t.taxIncluded ? { ...it, taxIncluded: true } : { ...it });
       });
+      items = items.filter(x => x.price <= saneIphoneCeilingEgp(x.name));
       if (minPrice > 0) items = items.filter(x => x.price >= minPrice);
       if (maxPrice > 0) items = items.filter(x => x.price <= maxPrice);
       if (brand && brand !== 'all') {
@@ -1191,7 +1203,7 @@ export default async function handler(req, res) {
           byName.set(k, it);
         }
       }
-      const deduped = [...byName.values()];
+      const deduped = [...byName.values()].filter(it => it.price <= saneIphoneCeilingEgp(it.name) / 1.385 || !/iphone|آيفون|ايفون/i.test(it.name));
 
       // Radar iPhone prices are tax-unpaid listings too — show tax-inclusive.
       for (const it of deduped) {
