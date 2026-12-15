@@ -202,6 +202,24 @@ export function sanePriceFloorEgp(query) {
   return 2200;
 }
 
+// Egypt iPhone listings are almost always tax-UNPAID (ضريبة غير مدفوعة);
+// the buyer still owes the NTRA/customs ~38.5% to register the phone.
+// Show the tax-inclusive price (سعر خالص ضريبة) unless the listing itself
+// says the tax is already paid — never double-tax those.
+export const EGYPT_IPHONE_TAX_PCT = 38.5;
+const TAX_PAID_RE = /ضريبة\s*(مدفوعة|خالصة)|شامل\s*الضريبة|tax\s*(paid|included)/i;
+export function withEgyptIphoneTax(price, query, title = '') {
+  const p = Math.round(Number(price) || 0);
+  if (p <= 0 || !/\biphone\b/i.test(buildCleanPhoneQuery(query))) return { price: p, taxIncluded: false };
+  if (TAX_PAID_RE.test(String(title || ''))) return { price: p, taxIncluded: true, taxAlreadyPaid: true };
+  return {
+    price: Math.round(p * (1 + EGYPT_IPHONE_TAX_PCT / 100)),
+    priceBeforeTax: p,
+    taxPct: EGYPT_IPHONE_TAX_PCT,
+    taxIncluded: true
+  };
+}
+
 // iPhone generation N launches September of 2008+N (17 → Sep 2025).
 // A future generation cannot have an Egypt market price yet.
 export function isUnreleasedPhone(query, now = new Date()) {
@@ -537,7 +555,7 @@ async function fetchSmartRegionPrice(rawQuery, region = 'eg') {
 
   if (!cleanQ || cleanQ.length < 2) return { found: false, price: 0, currency: meta.currency, region: meta.label };
 
-  const ck = `price_v27:${region}:${cleanQ.toLowerCase()}`;
+  const ck = `price_v28:${region}:${cleanQ.toLowerCase()}`;
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
@@ -609,8 +627,9 @@ async function fetchSmartRegionPrice(rawQuery, region = 'eg') {
     } catch {}
   }
 
+  const taxed = best && region === 'eg' ? withEgyptIphoneTax(best.price, rawQuery, best.title) : null;
   const result = best
-    ? { found: true, price: best.price, currency: meta.currency, region: meta.label, matchedTitle: best.title }
+    ? { found: true, price: taxed ? taxed.price : best.price, ...(taxed && taxed.taxIncluded ? { priceBeforeTax: taxed.priceBeforeTax, taxPct: taxed.taxPct, taxIncluded: true } : {}), currency: meta.currency, region: meta.label, matchedTitle: best.title }
     : { found: false, price: 0, currency: meta.currency, region: meta.label };
 
   cacheSet(ck, result, CACHE_TTL_PRICE);
@@ -628,7 +647,7 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
   const meta = REGION_META[region] || REGION_META.eg;
   const cleanQ = buildCleanPhoneQuery(rawQuery);
   if (!cleanQ || cleanQ.length < 2) return { found: false, price: 0, currency: meta.currency, region: meta.label, offers: [] };
-  const ck = `pm_v2:${region}:${cleanQ.toLowerCase()}`;
+  const ck = `pm_v3:${region}:${cleanQ.toLowerCase()}`;
   const cached = cacheGet(ck);
   if (cached) return { ...cached, cached: true };
 
@@ -651,7 +670,10 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
     if (region !== 'eg') return true;
     return !!pickBestPhonePriceHit([{ name: o.name, price: o.price }], rawQuery, meta.minPrice);
   });
-  const offers = saneOffers.map(o => ({ store: o.storeLabel, price: o.price, currency: o.currency, url: o.url, rating: o.rating || 0, reviews: o.reviews || 0, title: o.name, image: o.image }));
+  const offers = saneOffers.map(o => {
+    const t = region === 'eg' ? withEgyptIphoneTax(o.price, rawQuery, o.name) : null;
+    return { store: o.storeLabel, price: t ? t.price : o.price, ...(t && t.taxIncluded && t.priceBeforeTax ? { priceBeforeTax: t.priceBeforeTax, taxPct: t.taxPct, taxIncluded: true } : {}), currency: o.currency, url: o.url, rating: o.rating || 0, reviews: o.reviews || 0, title: o.name, image: o.image };
+  });
   let price = 0;
   let matchedTitle = '';
   let source = '';
@@ -664,7 +686,7 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
   }
   const image = (offers.find(o => o.image) || {}).image || '';
   const result = price > 0
-    ? { found: true, price, currency: meta.currency, region: meta.label, matchedTitle: scrubExternalBrands(matchedTitle), offers, image, source }
+    ? { found: true, price, ...(base && base.taxIncluded ? { priceBeforeTax: base.priceBeforeTax, taxPct: base.taxPct, taxIncluded: true } : {}), currency: meta.currency, region: meta.label, matchedTitle: scrubExternalBrands(matchedTitle), offers, image, source }
     : { found: false, price: 0, currency: meta.currency, region: meta.label, offers: [] };
   cacheSet(ck, result, price > 0 ? CACHE_TTL_PRICE : 8 * 60 * 1000);
   return result;
@@ -1094,7 +1116,7 @@ export default async function handler(req, res) {
       names.forEach((n, i) => {
         const r = results[i];
         prices[n] = r && r.found
-          ? { found: true, price: r.price, currency: r.currency, offers: (r.offers || []).slice(0, 3), source: r.source || '' }
+          ? { found: true, price: r.price, ...(r.taxIncluded ? { priceBeforeTax: r.priceBeforeTax, taxPct: r.taxPct, taxIncluded: true } : {}), currency: r.currency, offers: (r.offers || []).slice(0, 3), source: r.source || '' }
           : { found: false, price: 0 };
       });
       return res.status(200).json({ ok: true, region, prices });
@@ -1166,6 +1188,15 @@ export default async function handler(req, res) {
       }
       const deduped = [...byName.values()];
 
+      // Radar iPhone prices are tax-unpaid listings too — show tax-inclusive.
+      for (const it of deduped) {
+        const t = withEgyptIphoneTax(it.price, it.name, it.name);
+        if (t.taxIncluded && t.priceBeforeTax) {
+          it.priceBeforeTax = t.priceBeforeTax; it.taxPct = t.taxPct; it.taxIncluded = true;
+          if (it.oldPrice > 0) it.oldPrice = Math.round(it.oldPrice * 1.385);
+          it.price = t.price;
+        }
+      }
       deduped.sort((a, b) => {
         const score = (t) => t === 'down' ? 2 : t === 'up' ? 1 : 0;
         return (score(b.trend) - score(a.trend)) || (b.pct - a.pct) || (b.price - a.price);

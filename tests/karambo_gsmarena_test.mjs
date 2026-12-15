@@ -10,6 +10,7 @@ import {
   scrubExternalBrands,
   buildCleanPhoneQuery,
   pickBestPhonePriceHit,
+  withEgyptIphoneTax,
   parseShopifyProductsJson,
   extractRegionalPricesFromText,
   rewriteAndAnalyzeArticle,
@@ -82,6 +83,14 @@ await test('Strict Model-Number Matcher: iPhone 16 matches 16 only (never 15 or 
   const cheap = [{ name: 'ديجيت Air 4G بشريحتي اتصال وذاكرة 2 جيجابايت وتخزين 16 جيجابايت', price: 2490 }];
   assert.equal(pickBestPhonePriceHit(cheap, 'Apple iPhone Air 2', 2200), null);
   assert.equal(pickBestPhonePriceHit([{ name: 'iPhone 19 Pro Max', price: 90000 }], 'Apple iPhone 19 Pro Max', 2200), null);
+});
+
+await test('Egypt iPhone price is tax-inclusive (38.5%), never double-taxed', () => {
+  const t = withEgyptIphoneTax(77139, 'Apple iPhone 18 Pro Max', 'iPhone 18 Pro Max');
+  assert.equal(t.price, Math.round(77139 * 1.385));
+  assert.equal(t.priceBeforeTax, 77139);
+  assert.equal(withEgyptIphoneTax(106838, 'Apple iPhone 18 Pro Max', 'iPhone 18 Pro Max ضريبة مدفوعة').price, 106838);
+  assert.equal(withEgyptIphoneTax(59850, 'Samsung Galaxy S25 Ultra', 'Galaxy S25 Ultra').price, 59850);
 });
 
 await test('Regional Price Text Extractor & White-Label Brand Scrubber', () => {
