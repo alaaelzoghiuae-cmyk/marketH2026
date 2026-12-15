@@ -2505,7 +2505,7 @@ export function renderEditPartModal(ctx) {
 }
 
 export function renderEditModelModal(ctx) {
-  const { brands, editingModelObj, markLocalUpsert, processAndUploadImage, sbUpsert, setEditingModelObj, setModels, showToast } = ctx;
+  const { brands, editingModelObj, markLocalUpsert, models, processAndUploadImage, sbUpsert, setEditingModelObj, setModels, showToast } = ctx;
     if (!editingModelObj) return null;
 
     const handleEditModelImageUpload = async (e) => {

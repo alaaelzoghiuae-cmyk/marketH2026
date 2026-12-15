@@ -983,7 +983,7 @@ export function renderAdminClients(ctx) {
 }
 
 export function renderAdminReturnsAndComplaints(ctx) {
- const { adminReturnsSubTab, complaintReplies, complaints, handleResolveReturn, openAdminCards, renderAdminSubTabBar, returnAdminNotes, returnsList, sbDelete, setAdminReturnsSubTab, setComplaintReplies, setComplaints, setConfirmDialog, setLightbox, setOpenAdminCards, setReturnAdminNotes, setReturnsList, setShowClosedItems, showClosedItems, showToast, toggleAdminCard } = ctx;
+ const { adminReturnsSubTab, complaintReplies, complaints, handleResolveReturn, openAdminCards, renderAdminSubTabBar, returnAdminNotes, returnsList, sbDelete, sbUpsert, invalidateSessionTableCache, setAdminReturnsSubTab, setComplaintReplies, setComplaints, setConfirmDialog, setLightbox, setOpenAdminCards, setReturnAdminNotes, setReturnsList, setShowClosedItems, showClosedItems, showToast, toggleAdminCard } = ctx;
  return (<div className="space-y-4">
  <div className="flex flex-wrap items-center justify-between gap-3">
  {renderAdminSubTabBar(
@@ -1483,7 +1483,10 @@ export function renderAdminApproveRequestModal(ctx) {
    const res = await sbCallRpcJson('admin_approve_account_request', {
      p_request_id: req.id,
      p_group_id: approvingRequestObj.groupId || 'grp_default',
-     p_credit_limit: Number(approvingRequestObj.creditLimit) || 15000
+     p_credit_limit: Number(approvingRequestObj.creditLimit) || 15000,
+     p_password: newClient.password || '',
+     p_avatar: newClient.avatar || '',
+     p_avatar_bg: newClient.avatarBg || ''
    });
    if (res && res.ok && res.client) {
      rpcClient = { ...newClient, ...res.client, password: newClient.password };
