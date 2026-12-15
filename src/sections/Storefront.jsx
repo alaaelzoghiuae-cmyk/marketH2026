@@ -961,6 +961,32 @@ export function renderClientHeader(ctx) {
           </div>
         </div>
 
+
+        {/* Krombo services header — directly under main header, sticky unit */}
+        {(() => {
+          const kItem = karamboNavItems.find(x => x.id === 'karambo');
+          const kids = kItem && kItem.children ? kItem.children().slice(1) : [];
+          if (!kids.length) return null;
+          const activePage = clientTab === 'karambo' ? (ctx.karamboUi && ctx.karamboUi.page) : '';
+          const short = (l) => l.replace('تحريات كرومبو: تقييم المحلات','تقييم المحلات').replace('قيّم موبايلك القديم','قيّم موبايلك').replace('الموبايلات المفقودة والمسروقة','المفقودة').replace('قارن بنفسك','قارن').replace('ساعات وسماعات ذكية','ساعات وسماعات');
+          return (
+            <nav aria-label="خدمات كرمبو" className="border-t border-slate-200/70 dark:border-[#38383A] bg-white/80 dark:bg-[#161617]/80">
+              <div className="max-w-[1380px] mx-auto px-3 sm:px-8 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar" dir="rtl">
+                <span className="shrink-0 text-[11px] font-black text-[#0066CC] dark:text-[#2997FF]">خدمات كرمبو</span>
+                {kids.map(k => {
+                  const svcId = k.id.replace('karambo>','');
+                  const isActive = activePage === svcId;
+                  return (
+                    <button key={k.id} type="button" onClick={k.go} aria-current={isActive ? 'page' : undefined}
+                      className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-black border transition ${isActive ? 'bg-[#0071E3] text-white border-[#0071E3] shadow' : 'bg-surface2 text-fg border-line hover:border-[#0071E3] hover:text-[#0066CC] dark:hover:text-[#2997FF]'}`}>
+                      <span aria-hidden="true">{k.emoji || '✦'}</span>{short(k.label)}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          );
+        })()}
         {/* Apple-Store style services strip + cascading mega menu (presentation only; all actions reuse the existing store state) */}
         {siteSettings.showServicesNav !== false && (
           <ServicesNav

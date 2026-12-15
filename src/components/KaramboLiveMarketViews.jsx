@@ -214,7 +214,7 @@ export function KaramboLiveAdvisorView({
                 {(() => { const s = extractPhoneSpecs(it); const bits = [s.ram ? `${s.ram}GB رام` : '', s.storage ? (s.storage >= 1024 ? `${s.storage / 1024}TB` : `${s.storage}GB`) : '', s.camera ? `${s.camera}MP` : '', s.fiveG ? '5G' : ''].filter(Boolean); return bits.length ? <div className="text-[10px] font-bold text-muted">{bits.join(' • ')}</div> : null; })()}
                 <div className="mt-auto space-y-1.5 pt-1 border-t border-line/60">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-base font-black text-[#0066CC] dark:text-[#2997FF]">{formatMoney(it.price)}</span>
+                    <span className="text-base font-black text-[#0066CC] dark:text-[#2997FF]">{formatMoney(it.price)}{it.taxIncluded ? <span className="block text-[9px] text-muted">شامل الضريبة</span> : null}</span>
                     {it.trend === 'down' && it.source !== 'store' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black"><TrendingDown className="w-3 h-3" /> نزل {it.pct ? `${it.pct}%` : ''}</span>}
                     {it.trend === 'down' && it.source === 'store' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#0071E3] text-white text-[9px] font-black">خصم متجر {it.pct ? `${it.pct}%` : ''}</span>}
                     {it.trend === 'up' && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black"><TrendingUp className="w-3 h-3" /> طلع {it.pct ? `${it.pct}%` : ''}</span>}
@@ -285,7 +285,7 @@ export function KaramboLiveRadarView({
     if (diff === 0) return null;
     const pct = prev.price > 0 ? Math.round((Math.abs(diff) / prev.price) * 100) : 0;
     return {
-      id: p.id, name: p.name, price: p.price, oldPrice: prev.price, diff, pct,
+      id: p.id, name: p.name, price: /\biphone\b/i.test(p.name||'') ? Math.round(p.price*1.385) : p.price, oldPrice: /\biphone\b/i.test(p.name||'') ? Math.round(prev.price*1.385) : prev.price, diff: /\biphone\b/i.test(p.name||'') ? Math.round(diff*1.385) : diff, pct, taxIncluded: /\biphone\b/i.test(p.name||''),
       trend: diff < 0 ? 'down' : 'up', image: (p.images && p.images[0]) || '', localPhoneId: p.id
     };
   }).filter(Boolean);
@@ -362,7 +362,7 @@ export function KaramboLiveRadarView({
                     <div className="pt-1.5 space-y-0.5">
                       <div className="text-[11px] font-black text-fg leading-tight line-clamp-2 min-h-[1.75rem]">{item.name}</div>
                       <div className="flex items-baseline justify-between gap-1">
-                        <span className="text-sm font-black text-fg">{formatMoney(item.price)}</span>
+                        <span className="text-sm font-black text-fg">{formatMoney(item.price)}{item.taxIncluded ? <span className="block text-[8px] text-muted">شامل الضريبة</span> : null}</span>
                         {item.oldPrice && item.oldPrice !== item.price && <span className="text-[10px] font-bold text-muted line-through">{formatMoney(item.oldPrice)}</span>}
                       </div>
                     </div>
@@ -441,7 +441,7 @@ export function KaramboGulfView({
 
     if (res && res.egypt && res.egypt.found && res.egypt.price > 0) {
       setEgyptPrice(String(res.egypt.price));
-      setEgyptNote('تم جلب السعر الحالي في مصر تلقائياً');
+      setEgyptNote(res.egypt.taxIncluded ? 'تم جلب السعر الحالي في مصر شامل الضريبة تلقائياً' : 'تم جلب السعر الحالي في مصر تلقائياً');
     } else if (dev.price > 0) {
       setEgyptPrice(String(dev.price));
       setEgyptNote('سعر استرشادي من دليل المتجر');
@@ -653,7 +653,7 @@ export function KaramboTradeInView({
     const res = await fetchLiveEgyptPrice(dev.name);
     setLoadingOldPrice(false);
     if (res && res.found && res.price > 0) {
-      setNewPrice(String(res.price));
+      setNewPrice(String(res.priceBeforeTax || res.price));
       setPriceNote('تم جلب سعره جديد في مصر تلقائياً');
     } else if (dev.price > 0) {
       setNewPrice(String(dev.price));
