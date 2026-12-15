@@ -238,7 +238,10 @@ export default function KaramboLiveGuideView({
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               {items.map(it => {
                 const localMatch = localPhones.find(lp => lp.slug === it.slug);
-                const pr = egyptPrices[it.id] || (localMatch && localMatch.price > 0 ? { loading: false, found: true, price: localMatch.price } : null);
+                const localTaxed = localMatch && localMatch.price > 0 && /\biphone\b/i.test(it.name || '')
+                  ? { price: Math.round(localMatch.price * 1.385), priceBeforeTax: localMatch.price, taxPct: 38.5, taxIncluded: true }
+                  : null;
+                const pr = egyptPrices[it.id] || (localMatch && localMatch.price > 0 ? { loading: false, found: true, price: localTaxed ? localTaxed.price : localMatch.price, ...(localTaxed || {}) } : null);
                 return (
                   <div key={it.id} className="bg-surface border border-line rounded-3xl overflow-hidden flex flex-col hover:border-[#0071E3] transition group">
                     <button
@@ -272,8 +275,9 @@ export default function KaramboLiveGuideView({
                           </div>
                         ) : pr.found && pr.price > 0 ? (
                           <div>
-                            <div className="text-[10px] font-bold text-muted">السعر في مصر</div>
+                            <div className="text-[10px] font-bold text-muted">السعر في مصر{pr.taxIncluded ? ' شامل الضريبة' : ''}</div>
                             <div className="text-base font-black text-emerald-600 dark:text-emerald-400">{formatMoney(pr.price)}</div>
+                            {pr.priceBeforeTax > 0 && <div className="text-[9px] font-bold text-muted">قبل الضريبة {formatMoney(pr.priceBeforeTax)} + ضريبة {pr.taxPct || 38.5}%</div>}
                             {pr.offers && pr.offers[0] && <div className="text-[9px] font-bold text-muted">متاح أيضاً على {pr.offers[0].store}</div>}
                           </div>
                         ) : (
