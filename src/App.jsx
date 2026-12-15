@@ -1753,6 +1753,21 @@ const toSnakeCaseRow = (row, tableName = '', rowIndex = 0) => {
       if (row.tierEconomyPrice !== undefined) {
         baseCgp._tierEconomyPrice = Number(row.tierEconomyPrice) || 0;
       }
+      // _tierOriginalPrice is a mirror of base_price, never an independent
+      // price. Inline/bulk base edits used to leave it (and placeholder
+      // first/economy tiers imported equal to the old base) stale, so the
+      // product page showed the old price. Sync the mirror on every write;
+      // placeholder tiers that equalled the old original follow the new
+      // base, intentional lower tier prices are preserved.
+      const newBasePrice = Number(row.basePrice ?? rawSnake.base_price) || 0;
+      if (newBasePrice > 0) {
+        const oldTierOriginal = Number(baseCgp._tierOriginalPrice) || 0;
+        if (oldTierOriginal > 0 && oldTierOriginal !== newBasePrice) {
+          if (Number(baseCgp._tierFirstClassPrice) === oldTierOriginal) baseCgp._tierFirstClassPrice = newBasePrice;
+          if (Number(baseCgp._tierEconomyPrice) === oldTierOriginal) baseCgp._tierEconomyPrice = newBasePrice;
+        }
+        baseCgp._tierOriginalPrice = newBasePrice;
+      }
       rawSnake.custom_group_prices = baseCgp;
       rawSnake.stock = Number(rawSnake.stock) || 0;
       rawSnake.low_stock_threshold = Number(rawSnake.low_stock_threshold) || 5;
@@ -5687,29 +5702,36 @@ useEffect(() => {
 const [selectedQualityTiers, setSelectedQualityTiers] = useState({});
 const getPartQualityTiers = (part, basePriceEgp) => {
     const qualityFlag = useFlag('quality_tiers');
+    // base_price is authoritative for the original tier; stored
+    // _tierOriginalPrice is only a mirror and may be stale on rows edited
+    // before the write-side sync existed.
     const origPrice = Number(
+      basePriceEgp ||
+      part?.basePrice ||
       siteSettings?.partExtraMeta?.[part?.id]?.tierOriginalPrice ||
       part?.customGroupPrices?._tierOriginalPrice ||
       part?.tierOriginalPrice ||
-      basePriceEgp ||
-      part?.basePrice ||
       100
     );
+    const staleTierOriginal = Number(part?.customGroupPrices?._tierOriginalPrice) || 0;
     const firstRatio = (Number(siteSettings.tierFirstClassRatio) || 60) / 100;
     const econRatio = (Number(siteSettings.tierEconomyRatio) || 35) / 100;
 
-    const firstPrice = Number(
+    // Placeholder tiers imported equal to the old original follow the base;
+    // intentional lower tier prices are kept as stored.
+    const resolveTier = (stored, ratio, floor) => {
+      const v = Number(stored) || 0;
+      if (v > 0 && staleTierOriginal > 0 && v === staleTierOriginal && staleTierOriginal !== origPrice) return origPrice;
+      return v > 0 ? v : Math.max(floor, Math.round(origPrice * ratio));
+    };
+    const firstPrice = resolveTier(
       siteSettings?.partExtraMeta?.[part?.id]?.tierFirstClassPrice ||
       part?.customGroupPrices?._tierFirstClassPrice ||
-      part?.tierFirstClassPrice ||
-      Math.max(10, Math.round(origPrice * firstRatio))
-    );
-    const econPrice = Number(
+      part?.tierFirstClassPrice, firstRatio, 10);
+    const econPrice = resolveTier(
       siteSettings?.partExtraMeta?.[part?.id]?.tierEconomyPrice ||
       part?.customGroupPrices?._tierEconomyPrice ||
-      part?.tierEconomyPrice ||
-      Math.max(5, Math.round(origPrice * econRatio))
-    );
+      part?.tierEconomyPrice, econRatio, 5);
 
     if (!qualityFlag.enabled) {
       return [
