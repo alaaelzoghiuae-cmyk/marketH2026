@@ -3,6 +3,7 @@ import { PasswordInput } from '../components/widgets.jsx';
 import { AVATAR_PRESETS } from '../data/constants.jsx';
 import { normalizeDigits } from '../lib/utils.jsx';
 import { detectDuplicatePhoneClients, detectTestAccountRows } from '../lib/storeConfig.js';
+import { formatNotificationTime } from '../lib/notificationTime.js';
 
 export function renderAdminClients(ctx) {
  const { accountRequests, activeRole, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminEditClientForm, askConfirmDelete, clients, groups, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleSwitchRole, invalidateSessionTableCache, manualPayAmount, manualPayNote, orders, renderClientAvatar, sbUpsert, selectedAdminClient, selectedAdminClientId, setAccountRequests, setActiveRole, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCreateClientModalOpen, setAdminEditClientForm, setAdminTab, setApprovingRequestObj, setClients, setEditingOrder, setManualPayAmount, setManualPayNote, setSelectedAdminClientId, showToast, siteSettings } = ctx;
@@ -271,7 +272,7 @@ export function renderAdminClients(ctx) {
  <div className="space-y-1">
  <div className="flex items-center justify-between gap-2">
  <span className="font-extrabold text-fg">{rr.shopName || matchedCli?.name || 'عميل'}</span>
- <span className="px-2 py-0.5 rounded bg-accent/15 text-accent-text font-mono font-bold text-[10px]">{rr.createdAt || 'الآن'}</span>
+ <span className="px-2 py-0.5 rounded bg-accent/15 text-accent-text font-mono font-bold text-[10px]">{formatNotificationTime({ createdAt: rr.createdAt, time: rr.createdAt }) || '—'}</span>
  </div>
  <div className="text-muted font-bold">{rr.ownerName || matchedCli?.owner || ''} • <span className="font-mono text-fg font-extrabold">{rr.phone}</span> <a href={`tel:${String(rr.phone || "").replace(/[^0-9+]/g, "")}`} className="inline-block mr-2 px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-extrabold text-[10px]">📞 اتصال للتحقق</a></div>
  {rr.requestedPassword && (
@@ -339,7 +340,7 @@ export function renderAdminClients(ctx) {
  <div className="flex items-center justify-between gap-2">
  <span className="font-extrabold text-fg">{rc.name}</span>
  <span className="px-2 py-0.5 rounded bg-accent/15 text-accent-text font-mono font-bold text-[10px]">
- {rc.passwordResetRequestedAt || 'الآن'}
+ {formatNotificationTime({ createdAt: rc.passwordResetRequestedAt, time: rc.passwordResetRequestedAt }) || '—'}
  </span>
  </div>
  <div className="text-muted font-bold">
