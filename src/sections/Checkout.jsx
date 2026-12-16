@@ -373,10 +373,8 @@ export function renderCheckoutView(ctx) {
                         return;
                       }
                       const codeClean = promoCodeInput.trim().toUpperCase();
-                      let foundPromo = promoCodes.find(
-                        p => String(p?.code || '').toUpperCase() === codeClean && p.active
-                      );
-                      if (!foundPromo && sbCallRpcJson) {
+                      let foundPromo = null;
+                      if (sbCallRpcJson) {
                         // The promo table is no longer readable by visitors
                         // (it leaked every code + value). Validate typed
                         // codes against the server instead.

@@ -1212,7 +1212,8 @@ export function renderHomeView(ctx) {
     const activeAds = storeAds.filter(a => a.active && adInSchedule(a));
     const heroAssignedAds = activeAds.filter(a => !a.placement || a.placement === 'hero' || a.placement === 'both');
     const promoSplitAds = activeAds.filter(a => a.placement === 'promo_split' || a.placement === 'both');
-    const activeBars = showcaseBars.filter(b => b.active);
+    const featuredIds = Array.isArray(siteSettings?.featuredShowcaseIds) ? siteSettings.featuredShowcaseIds : [];
+    const activeBars = [...(featuredIds.length ? [{ id: 'featured_picker', title: '⭐ مختارات الزغبي', subtitle: '', active: true, partIds: featuredIds, maxItems: Math.max(4, featuredIds.length) }] : []), ...showcaseBars.filter(b => b.active)];
 
     if (isInitialCloudBooting) {
       return (

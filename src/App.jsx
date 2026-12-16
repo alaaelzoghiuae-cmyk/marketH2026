@@ -21,6 +21,8 @@ import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY
 import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession, hasStoredAdminSession, onAdminAuthStateChange } from './lib/sbAuth.js';
 import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
 import { ensureCacheVersions, invalidateCacheVersions, bumpLocalTableVersion } from './lib/cacheVersions.js';
+import { getStoreWhatsappNumber, buildStoreWhatsappUrl, isExternalPhotoHostConfigured } from './lib/storeConfig.js';
+import { computeOrderTotals } from './lib/orderTotals.js';
 import { readClientSession, saveClientSession, clearClientSession, getClientAuthSecret } from './lib/clientSession.js';
 import { hydrateFlagsFromServer } from './lib/kromboPlatform.js';
 import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadAdminCredentials, loadPersisted, localDayKey, normalizeDigits, nowStamp, persistAdminCredentials, readFileAsDataUrl, safeHref } from './lib/utils.jsx';
@@ -1048,9 +1050,29 @@ const processAndUploadImage = async (fileOrDataUrl, folder = 'parts', forceRecom
     }
     const mime = (compressedDataUrl.match(/^data:(image\/[a-z0-9+.-]+)/i) || [])[1] || 'image/webp';
     const ext = mime.includes('webp') ? 'webp' : mime.includes('png') ? 'png' : 'jpg';
-    const url = await uploadBlobToStorage(dataUrlToBlob(compressedDataUrl), folder, ext, mime);
-    if (url) return url;
-    showToast('فشل رفع الصورة على الـ Storage. اتأكد من الـ bucket (product-images) وصلاحياته وجرّب تاني.', 'error');
+    // Hard Rule 7 (Section 3.1): Ads images keep existing upload path; product/model/brand/avatar images
+    // NEVER depend on Supabase Storage. Use configured external photo host or external web URLs only.
+    if (['ads','avatars','returns','sourcing','reviews'].includes(folder)) {
+      const url = await uploadBlobToStorage(dataUrlToBlob(compressedDataUrl), folder, ext, mime);
+      if (url) return url;
+      showToast('فشل رفع صورة الإعلان — يمكنك لصق رابط صورة خارجي مباشر (https://).', 'error');
+      return '';
+    }
+    if (isExternalPhotoHostConfigured(siteSettings)) {
+      try {
+        const cfg = siteSettings.externalPhotoHost || {};
+        const fd = new FormData();
+        fd.append('file', dataUrlToBlob(compressedDataUrl), `img.${ext}`);
+        if (cfg.uploadPreset) fd.append('upload_preset', cfg.uploadPreset);
+        const extRes = await fetch(cfg.uploadUrl, { method: 'POST', body: fd });
+        if (extRes.ok) {
+          const extJson = await extRes.json().catch(() => null);
+          const extUrl = extJson?.secure_url || extJson?.url || extJson?.data?.url || '';
+          if (extUrl && /^https?:\/\//i.test(extUrl)) return extUrl;
+        }
+      } catch (e) {}
+    }
+    showToast('صور المنتجات تستخدم روابط خارجية فقط (https://) ولا تعتمد على Supabase Storage. الصق رابط الصورة أو فعّل استضافة خارجية من إعدادات التكاملات.', 'warning');
     return '';
   };
 const externalizeBase64Deep = async root => {
@@ -1706,7 +1728,7 @@ const toSnakeCaseRow = (row, tableName = '', rowIndex = 0) => {
       rawSnake.category = rawSnake.category || 'أقسام عامة';
       rawSnake.quality_grade = rawSnake.quality_grade || 'قياسي';
       rawSnake.colors = Array.isArray(rawSnake.colors) ? rawSnake.colors : ['قياسي'];
-      rawSnake.compatible_models = Array.isArray(rawSnake.compatible_models) ? rawSnake.compatible_models : [];
+      if (row.compatibleModels !== undefined || rawSnake.compatible_models !== undefined) { rawSnake.compatible_models = Array.isArray(rawSnake.compatible_models) ? rawSnake.compatible_models : []; }
       const primaryUrl = row.image_url || row.imageUrl || rawSnake.image_url || rawSnake.image || (Array.isArray(rawSnake.images) && rawSnake.images[0]) || '';
       rawSnake.image_url = primaryUrl;
       rawSnake.image = primaryUrl;
@@ -3304,16 +3326,8 @@ useEffect(() => {
       if (!isValid) return;
       try {
         // Atomic server-side increment (no JSON read-modify-write). Falls back to legacy only if the RPC is not installed (404).
-        const rr = await fetch(`${sbUrl}/rest/v1/rpc/track_visit`, { method: 'POST', headers: visitSbHeaders(sbKey, { 'Content-Type': 'application/json' }), body: JSON.stringify({ p_day: info.today, p_source: info.source, p_first_today: !!info.firstToday, p_new_device: !!info.isNewDevice }) });
-        if (rr.status !== 404) return;
-        const r = await fetch(`${sbUrl}/rest/v1/app_state_sync?id=eq.visit_stats&select=payload`, { headers: visitSbHeaders(sbKey, { 'Cache-Control': 'no-cache' }) });
-        const rows = r.ok ? await r.json() : [];
-        const cur = Array.isArray(rows) && rows[0] && rows[0].payload ? rows[0].payload : { days: {}, sources: {} };
-        await fetch(`${sbUrl}/rest/v1/app_state_sync`, {
-          method: 'POST',
-          headers: visitSbHeaders(sbKey, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify({ id: 'visit_stats', payload: applyVisit(cur, info), updated_at: new Date().toISOString() })
-        });
+        // Section 4.6: Visit tracking strictly via SECURITY DEFINER RPC (never expose app_state_sync directly to visitors)
+        await fetch(`${sbUrl}/rest/v1/rpc/track_visit`, { method: 'POST', headers: visitSbHeaders(sbKey, { 'Content-Type': 'application/json' }), body: JSON.stringify({ p_day: info.today, p_source: info.source, p_first_today: !!info.firstToday, p_new_device: !!info.isNewDevice }) });
       } catch (e) {}
     })();
   }, []);
@@ -3809,7 +3823,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
         sbFetchTable('showcase_bars', null, '&order=sort_order.asc&limit=30', forceRefresh),
         sbFetchTable('brands', null, '&order=sort_order.asc&limit=200', forceRefresh),
         sbFetchTable('pricing_groups', null, '&limit=50', forceRefresh),
-        sbFetchTable('promo_codes', null, isAdmin ? '&limit=100' : '&active=eq.true&limit=15', forceRefresh)
+        (isAdmin ? sbFetchTable('promo_codes', null, '&limit=100', forceRefresh) : Promise.resolve(null))
       ]).then(([settingsRows, adsRows, barsRows, brandsRows, groupsRows, promosRows]) => {
         markIncomingWindow();
 
@@ -4170,6 +4184,48 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
     }
   };
 const [realtimeConnected, setRealtimeConnected] = useState(false);
+  // Section 1.1: Live server-first sync for open customer tabs WITHOUT manual page refresh.
+  // Listens for cross-tab cache bust + tab visibility + lightweight 45s get_cache_versions() check.
+  const lastSeenCacheVersRef = useRef({});
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let alive = true;
+    const checkServerVersions = async (force = false) => {
+      if (!alive || document.hidden) return;
+      const { sbUrl, sbKey, isValid } = getSupabaseConfig();
+      if (!isValid) return;
+      const prev = lastSeenCacheVersRef.current || {};
+      const fresh = await ensureCacheVersions(sbUrl, sbKey, force);
+      if (!alive || !fresh || typeof fresh !== 'object') return;
+      const watched = ['spare_parts', 'mobile_models', 'site_settings', 'store_ads'];
+      const changed = watched.some((t) => prev[t] !== undefined && fresh[t] !== undefined && String(prev[t]) !== String(fresh[t]));
+      lastSeenCacheVersRef.current = { ...fresh };
+      if (changed) {
+        watched.forEach((t) => {
+          if (String(prev[t]) !== String(fresh[t])) invalidateSessionTableCache(t);
+        });
+        pullFromSupabaseCloud(true, true);
+      }
+    };
+    const onStorage = (ev) => {
+      if (ev && ev.key === 'elzoghbi_cache_vers_bust_v1') {
+        checkServerVersions(true);
+      }
+    };
+    const onVis = () => {
+      if (!document.hidden) checkServerVersions(true);
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVis);
+    checkServerVersions(true);
+    const iv = setInterval(() => checkServerVersions(true), 45000);
+    return () => {
+      alive = false;
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVis);
+      clearInterval(iv);
+    };
+  }, []);
 useEffect(() => {
     // Safety fallback: ensure initial boot loader never blocks for more than 1.8s even on slow/offline networks
     const bootTimer = setTimeout(() => setIsInitialCloudBooting(false), 1800);
@@ -6546,6 +6602,18 @@ const calculatePartPrice = (part, groupObj = currentGroup, overrideTierId = null
       }
     }
 
+    // Flash offers (8.13): active offer price applies in cart/checkout too, not only badge.
+    try {
+      const offers = Array.isArray(siteSettings?.flashOffers) ? siteSettings.flashOffers : [];
+      const nowMs = Date.now();
+      const offer = offers.find(o => o && String(o.partId) === String(part.id) && o.active !== false && (!o.startsAt || Date.parse(o.startsAt) <= nowMs) && (!o.endsAt || Date.parse(o.endsAt) > nowMs) && (!(Number(o.stockCap) > 0) || Number(o.claimedCount || 0) < Number(o.stockCap)));
+      if (offer) {
+        let fp = baseEgpPrice;
+        if (Number(offer.flashPrice) > 0) fp = Math.min(baseEgpPrice, Math.round(Number(offer.flashPrice)));
+        else if (Number(offer.discountPct) > 0) fp = Math.max(1, Math.round(baseEgpPrice * (1 - Math.min(90, Number(offer.discountPct)) / 100)));
+        if (fp < baseEgpPrice) baseEgpPrice = fp;
+      }
+    } catch {}
     // Margin Safety Guard: a group modifier must never push the price
     // below zero (e.g. a flat −250 modifier on a cheap product).
     if (baseEgpPrice < 0) baseEgpPrice = 0;
@@ -10387,7 +10455,7 @@ const submitRegistrationRequestInner = async () => {
         phone: cleanPhone,
         email: regForm.email.trim(),
         birthDate: regForm.birthDate || '1996-12-30',
-        referralCode: `REF-${cleanPhone.slice(-5)}`,
+        referralCode: `REF-${cleanPhone.slice(-5)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
         referredByCode: (regForm.referredByCode || referralCodeInput || '').trim().toUpperCase(),
         savedFamilyDevices: [],
         password: regForm.password,
@@ -11522,11 +11590,11 @@ const submitStoreAnswer = async (qId, ansObj) => {
   return true;
 };
 useEffect(() => {
-  const parseSellHash = () => { if ((window.location.hash || '').toLowerCase().startsWith('#/sell')) setClientTab('sell'); };
+  const parseSellHash = () => { if (siteSettings?.enableMarketplace && (window.location.hash || '').toLowerCase().startsWith('#/sell')) setClientTab('sell'); };
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
   return () => window.removeEventListener('hashchange', parseSellHash);
-}, []);
+}, [siteSettings?.enableMarketplace]);
 useEffect(() => {
   const parseKaramboHash = () => {
     const h = window.location.hash || '';
@@ -12119,7 +12187,7 @@ return (
             {clientTab === 'checkout' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل صفحة إتمام الطلب..." />}><LazyCheckout ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'account' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل حسابك..." />}><LazyAccount ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'karambo' && renderKaramboPage()}
-            {clientTab === 'sell' && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
+            {clientTab === 'sell' && siteSettings?.enableMarketplace && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
             {clientTab === 'cms_page' && (() => {
               const allPages = Array.isArray(siteSettings?.cmsPages) && siteSettings.cmsPages.length > 0 ? siteSettings.cmsPages : DEFAULT_CMS_PAGES;
               const pg = allPages.find((p) => p.slug === activeCmsPageSlug && p.status === 'published');

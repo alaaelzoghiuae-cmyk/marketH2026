@@ -284,8 +284,12 @@ export function KaramboLiveRadarView({
     const diff = last.price - prev.price;
     if (diff === 0) return null;
     const pct = prev.price > 0 ? Math.round((Math.abs(diff) / prev.price) * 100) : 0;
+    const isIphone = /\biphone\b/i.test(p.name || '');
+    const alreadyTaxed = Boolean(p.taxIncluded || p.isUsed || /(?:خالص|مدفوع|شامل|مسدد|مسجل)\s*(?:ال)?ضريب[ةه]|tax[-\s]*(?:paid|included)|مستعمل|\bused\b/i.test(p.name || ''));
+    const mult = (isIphone && !alreadyTaxed) ? 1.385 : 1;
     return {
-      id: p.id, name: p.name, price: /\biphone\b/i.test(p.name||'') ? Math.round(p.price*1.385) : p.price, oldPrice: /\biphone\b/i.test(p.name||'') ? Math.round(prev.price*1.385) : prev.price, diff: /\biphone\b/i.test(p.name||'') ? Math.round(diff*1.385) : diff, pct, taxIncluded: /\biphone\b/i.test(p.name||''),
+      id: p.id, name: p.name, price: Math.round(p.price * mult), oldPrice: Math.round(prev.price * mult), diff: Math.round(diff * mult), pct, taxIncluded: isIphone && !p.isUsed,
+      priceBeforeTax: (isIphone && !alreadyTaxed) ? p.price : undefined,
       trend: diff < 0 ? 'down' : 'up', image: (p.images && p.images[0]) || '', localPhoneId: p.id
     };
   }).filter(Boolean);

@@ -9,6 +9,15 @@ import { AdminVersionHistoryPanel, AdminAdvancedRolesStudio } from '../component
 import AdminSiteControl from '../components/AdminSiteControl.jsx';
 import AdminCompatibilityManager from '../components/AdminCompatibilityManager.jsx';
 import AdminEngagementAndOpsHub from '../components/AdminEngagementAndOpsHub.jsx';
+import {
+  AdminInstallmentPartnersPanel,
+  AdminShowcasePickerPanel,
+  AdminLaunchBannersAndRepricingPanel,
+  AdminFlashOffersPanel,
+  AdminCartRecoveryPanel,
+  AdminIntegrationsAndLaunchPanel
+} from '../components/AdminLaunchControlSuite.jsx';
+import AdminModelMapper from '../components/AdminModelMapper.jsx';
 import AdminDashboardCustomizer from '../components/AdminDashboardCustomizer.jsx';
 import { GLOBAL_CONTROL_SEARCH_INDEX, readVersionHistory } from '../lib/adminControlCenter.js';
 import { User, Lock, Shield, Activity, TrendingUp, Palette, History, MousePointerClick, FileText, Printer, ClipboardList, LayoutGrid, Globe, RotateCcw, Layers, DollarSign, Upload, Camera, Database, Bell, Sparkles, Zap, Percent, Users, Tag, Building2, Cpu, X, Search, ChevronLeft, LogOut, Menu, RefreshCw, Save, Eye, AlertTriangle, Trash2, Plus, Phone, SlidersHorizontal, Download } from 'lucide-react';
@@ -194,7 +203,7 @@ export function renderAdminDashboard(ctx) {
 
     const navGroups = [
       {
-        groupTitle: 'الملخص والذكاء والتقارير',
+        groupTitle: 'الطلبات والمبيعات',
         items: [
           {
             id: 'overview',
@@ -206,29 +215,6 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
-            id: 'ops_intelligence',
-            label: 'مركز الذكاء والتحليلات (BI)',
-            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، تحليلات BI، وسجل التدقيق',
-            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل تحليلات bi ارباح audit risk segments heatmap',
-            icon: Shield,
-            badge: 'BI',
-            urgent: false
-          },
-          {
-            id: 'reports',
-            label: 'تقارير المدير العام',
-            desc: 'بناء وطباعة تقارير A4 PDF وتصدير Excel',
-            keywords: 'تقارير طباعة pdf excel مبيعات جرد مديونيات',
-            icon: Printer,
-            badge: 'PDF',
-            urgent: false
-          }
-        ]
-      },
-      {
-        groupTitle: 'المبيعات والطلبات',
-        items: [
-          {
             id: 'orders',
             label: 'الطلبات والفواتير + Kanban',
             desc: 'مراجعة وتجهيز وطباعة طلبات العملاء مع عرض المراحل Kanban',
@@ -236,6 +222,15 @@ export function renderAdminDashboard(ctx) {
             icon: ClipboardList,
             badge: newOrdersCount > 0 ? `${newOrdersCount} جديد` : orders.length,
             urgent: newOrdersCount > 0
+          },
+          {
+            id: 'cart_recovery',
+            label: 'استرداد السلات (واتساب)',
+            desc: 'السلات المتروكة وإرسال ملخص السلة يدوياً عبر wa.me',
+            keywords: 'سلات متروكة استرداد واتساب cart recovery',
+            icon: RefreshCw,
+            badge: Array.isArray(siteSettings?.abandonedCarts) && siteSettings.abandonedCarts.length > 0 ? siteSettings.abandonedCarts.length : null,
+            urgent: false
           },
           {
             id: 'sourcing',
@@ -254,11 +249,29 @@ export function renderAdminDashboard(ctx) {
             icon: RotateCcw,
             badge: pendingRetCount + openComplaintsCount > 0 ? pendingRetCount + openComplaintsCount : null,
             urgent: pendingRetCount > 0
+          },
+          {
+            id: 'ops_intelligence',
+            label: 'مركز الذكاء والتحليلات (BI)',
+            desc: 'مخاطر الطلبات، شرائح العملاء، ذروة المبيعات، تحليلات BI، وسجل التدقيق',
+            keywords: 'مخاطر شرائح ذروة مورد تدقيق ذكاء تشغيل تحليلات bi ارباح audit',
+            icon: Shield,
+            badge: 'BI',
+            urgent: false
+          },
+          {
+            id: 'reports',
+            label: 'تقارير المدير العام',
+            desc: 'بناء وطباعة تقارير A4 PDF وتصدير Excel',
+            keywords: 'تقارير طباعة pdf excel مبيعات جرد مديونيات',
+            icon: Printer,
+            badge: 'PDF',
+            urgent: false
           }
         ]
       },
       {
-        groupTitle: 'الكتالوج والمخزون والتوافقات',
+        groupTitle: 'الكتالوج والمخزون',
         items: [
           {
             id: 'catalog',
@@ -270,12 +283,21 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
+            id: 'model_mapper',
+            label: 'تعيين وتصنيف الموديلات (5.2)',
+            desc: 'تصنيف الموديلات المسماة بأسماء أقسام مع التعديل الجماعي والمعاينة',
+            keywords: 'تعيين تصنيف موديلات mapper 75 اقسام براند',
+            icon: Layers,
+            badge: 'Mapper',
+            urgent: false
+          },
+          {
             id: 'parts_compat',
             label: 'إدارة التوافقات (معلومات فقط)',
             desc: 'إضافة وتعديل واستيراد توافقات قطع الغيار بين الموديلات والشركات (CSV/JSON)',
             keywords: 'توافقات قطع غيار شاشات بطاريات استيراد csv json compatibility',
             icon: Layers,
-            badge: 'جديد',
+            badge: null,
             urgent: false
           },
           {
@@ -285,15 +307,6 @@ export function renderAdminDashboard(ctx) {
             keywords: 'مخزن جرد سريع اكسل excel جدول منتجات تعديل جماعي اسعار ستوك',
             icon: Database,
             badge: parts.length,
-            urgent: false
-          },
-          {
-            id: 'smart_pricing',
-            label: 'التسعير الذكي وجودة الصور',
-            desc: 'حساب الهوامش ومحاكاة التسعير وفحص جودة روابط الصور',
-            keywords: 'تسعير هامش ربح جودة صور روابط معطوبة smart pricing ai',
-            icon: DollarSign,
-            badge: 'AI',
             urgent: false
           },
           {
@@ -317,33 +330,42 @@ export function renderAdminDashboard(ctx) {
         ]
       },
       {
-        groupTitle: 'التفاعل والتسويق والواجهة',
+        groupTitle: 'الأسعار والعروض',
         items: [
           {
-            id: 'engagement_hub',
-            label: 'المراجعات والباكدجات والـEgress',
-            desc: 'تقييمات وأسئلة المنتجات، تنبيهات السعر، الباكدجات، دوران المخزون، ومراقب Egress',
-            keywords: 'تقييمات مراجعات اسئلة باكدجات تنبيه سعر قوالب واتساب دوران مخزون egress كاش',
-            icon: Activity,
-            badge: 'جديد',
+            id: 'smart_pricing',
+            label: 'التسعير الذكي والتكاليف والهوامش',
+            desc: 'إدخال تكاليف المنتجات، حساب الهوامش (داشبورد فقط)، وفحص جودة الصور',
+            keywords: 'تسعير تكلفة هامش ربح جودة صور روابط معطوبة smart pricing cost margin',
+            icon: DollarSign,
+            badge: 'AI',
             urgent: false
           },
           {
-            id: 'storefront_cms',
-            label: 'استوديو الواجهة والإعلانات',
-            desc: 'تصميم البنرات، التحكم الدقيق بالصور، الاختصارات، والنشرة',
-            keywords: 'اعلانات بنرات صور واجهة اختصارات بارات نشرة بريدية هيدر فوتر',
+            id: 'launch_repricing',
+            label: 'التسعير الجماعي وبنرات الإطلاق',
+            desc: 'إزالة بنرات التجربة/الصيانة وأداة إعادة التسعير الجماعي مع معاينة وسجل تدقيق',
+            keywords: 'تسعير جماعي بنرات اطلاق demo maintenance bulk reprice',
+            icon: Zap,
+            badge: null,
+            urgent: false
+          },
+          {
+            id: 'flash_offers',
+            label: 'عروض الفلاش المجدولة',
+            desc: 'جدولة عروض بوقت محدد وسقف كمية واستعادة السعر تلقائياً',
+            keywords: 'عروض فلاش خصم مؤقت عداد flash offers',
             icon: Sparkles,
-            badge: storeAds.length,
+            badge: Array.isArray(siteSettings?.flashOffers) && siteSettings.flashOffers.length > 0 ? siteSettings.flashOffers.length : null,
             urgent: false
           },
           {
-            id: 'site_control',
-            label: 'التحكم الشامل والثيم والصفحات',
-            desc: 'المحرر المرئي، الهوية والألوان، منشئ الصفحات، والنشر على السيرفر',
-            keywords: 'site control تحكم شامل محرر مرئي الوان ثيم theme منشئ صفحات اقسام نشر مسودة',
-            icon: SlidersHorizontal,
-            badge: 'Studio',
+            id: 'installments',
+            label: 'شركاء التقسيط وحاسبة الأقساط',
+            desc: 'إدارة شركات/بنوك التقسيط والنسب والمقدم (مخفية حتى إضافة شريك مفعّل)',
+            keywords: 'تقسيط اقساط بنوك فاليو installments partners',
+            icon: Percent,
+            badge: Array.isArray(siteSettings?.installmentPartners) && siteSettings.installmentPartners.filter(p => p.active).length > 0 ? siteSettings.installmentPartners.filter(p => p.active).length : null,
             urgent: false
           },
           {
@@ -356,18 +378,18 @@ export function renderAdminDashboard(ctx) {
             urgent: false
           },
           {
-            id: 'feature_flags',
-            label: 'محرك المبيعات والولاء (18)',
-            desc: 'الكاش باك، عجلة الحظ، الجودة، الكاشير، والواتساب',
-            keywords: 'مميزات كاش باك عجلة الحظ جودة ولاء عيد ميلاد احالة vip ضمان',
-            icon: Zap,
-            badge: '18',
+            id: 'groups',
+            label: 'شرائح الأسعار والشحن',
+            desc: 'مجموعات التسعير (جملة/قطاعي) وأسعار توصيل المحافظات',
+            keywords: 'مجموعات شرائح جملة قطاعي شحن محافظات عملات',
+            icon: Tag,
+            badge: groups.length,
             urgent: false
           }
         ]
       },
       {
-        groupTitle: 'منصة كرومبو والخدمات',
+        groupTitle: 'الخدمات ومنصة كرومبو',
         items: [
           {
             id: 'karambo',
@@ -398,34 +420,75 @@ export function renderAdminDashboard(ctx) {
           },
           {
             id: 'marketplace',
-            label: 'إعلانات بيع الموبايلات',
+            label: 'إعلانات بيع الموبايلات (السوق)',
             desc: 'مراجعة وقبول ورفض إعلانات «بيع عندنا» والبلاغات',
             keywords: 'بيع عندنا اعلانات موبايلات مستعملة مراجعة بلاغات marketplace',
             icon: Sparkles,
+            badge: siteSettings?.enableMarketplace ? 'مفتوح' : 'مخفي',
+            urgent: false
+          }
+        ]
+      },
+      {
+        groupTitle: 'العملاء والتفاعل',
+        items: [
+          {
+            id: 'clients',
+            label: 'العملاء والحسابات',
+            desc: 'ملفات العملاء، كلمات المرور، المحفظة، المديونيات، الدمج، واستعادة كلمة السر',
+            keywords: 'عملاء حسابات تجار مديونيات محفظة اجل باسورد كلمة مرور otp دمج تكرار',
+            icon: Users,
+            badge: pendingReqCount > 0 ? `${pendingReqCount} طلب` : clients.length,
+            urgent: pendingReqCount > 0
+          },
+          {
+            id: 'engagement_hub',
+            label: 'المراجعات وتنبيهات السعر والـEgress',
+            desc: 'تقييمات ومراجعات الصور، الأسئلة، قائمة انخفاض الأسعار (واتساب)، الباكدجات، ومراقب Egress',
+            keywords: 'تقييمات مراجعات صور اسئلة باكدجات تنبيه سعر قوالب واتساب دوران مخزون egress كاش',
+            icon: Activity,
             badge: null,
             urgent: false
           }
         ]
       },
       {
-        groupTitle: 'العملاء والإعدادات والنظام',
+        groupTitle: 'الإعدادات والواجهة والنظام',
         items: [
           {
-            id: 'clients',
-            label: 'العملاء والحسابات',
-            desc: 'ملفات العملاء، كلمات المرور، المحفظة، المديونيات، واستعادة كلمة السر',
-            keywords: 'عملاء حسابات تجار مديونيات محفظة اجل باسورد كلمة مرور otp',
-            icon: Users,
-            badge: pendingReqCount > 0 ? `${pendingReqCount} طلب` : clients.length,
-            urgent: pendingReqCount > 0
+            id: 'storefront_cms',
+            label: 'استوديو الواجهة والإعلانات',
+            desc: 'تصميم البنرات، التحكم الدقيق بالصور، الاختصارات، والنشرة',
+            keywords: 'اعلانات بنرات صور واجهة اختصارات بارات نشرة بريدية هيدر فوتر',
+            icon: Sparkles,
+            badge: storeAds.length,
+            urgent: false
           },
           {
-            id: 'groups',
-            label: 'شرائح الأسعار والشحن',
-            desc: 'مجموعات التسعير (جملة/قطاعي) وأسعار توصيل المحافظات',
-            keywords: 'مجموعات شرائح جملة قطاعي شحن محافظات عملات',
-            icon: Tag,
-            badge: groups.length,
+            id: 'showcase_picker',
+            label: 'اختيار وترتيب الواجهة الرئيسية',
+            desc: 'بحث وسحب وترتيب منتجات الواجهة الرئيسية مع معاينة فاتح/داكن',
+            keywords: 'واجهة رئيسية عرض منتجات ترتيب سحب showcase picker',
+            icon: Sparkles,
+            badge: null,
+            urgent: false
+          },
+          {
+            id: 'site_control',
+            label: 'التحكم الشامل والثيم والصفحات',
+            desc: 'المحرر المرئي، الهوية والألوان، منشئ الصفحات، والنشر على السيرفر',
+            keywords: 'site control تحكم شامل محرر مرئي الوان ثيم theme منشئ صفحات اقسام نشر مسودة',
+            icon: SlidersHorizontal,
+            badge: 'Studio',
+            urgent: false
+          },
+          {
+            id: 'feature_flags',
+            label: 'محرك المبيعات والولاء (18)',
+            desc: 'الكاش باك، عجلة الحظ، الجودة، الكاشير، والواتساب',
+            keywords: 'مميزات كاش باك عجلة الحظ جودة ولاء عيد ميلاد احالة vip ضمان',
+            icon: Zap,
+            badge: '18',
             urgent: false
           },
           {
@@ -435,6 +498,15 @@ export function renderAdminDashboard(ctx) {
             keywords: 'اعدادات دفع فودافون انستاباي شروط سياسة تواصل شريط متحرك',
             icon: Building2,
             badge: null,
+            urgent: false
+          },
+          {
+            id: 'launch_integrations',
+            label: 'مفاتيح الإطلاق والتكاملات (واتساب/Push/OTP/Places)',
+            desc: 'رقم واتساب الموحد، استضافة صور المراجعات، Web Push، OTP، Google Places، وفحص الصحة',
+            keywords: 'واتساب موحد push vapid otp google places photo host health cron marketplace budget',
+            icon: SlidersHorizontal,
+            badge: 'Launch',
             urgent: false
           },
           {
@@ -1188,6 +1260,71 @@ export function renderAdminDashboard(ctx) {
             {adminTab === 'krombo_platform' && canAdmin('krombo_platform') && renderAdminKromboPlatform()}
             {adminTab === 'lost_phones_admin' && canAdmin('lost_phones_admin') && renderAdminLostPhones()}
             {adminTab === 'marketplace' && canAdmin('marketplace') && (() => { const sc = ctx.getSupabaseConfig(); return <AdminMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={ctx.showToast} adminCredentials={adminCredentials} adminSession={adminSession} />; })()}
+            {adminTab === 'model_mapper' && canAdmin('catalog') && (
+              <AdminModelMapper
+                models={models}
+                brands={ctx.brands || []}
+                parts={parts}
+                setModels={ctx.setModels}
+                sbUpsert={ctx.sbUpsert}
+                markLocalUpsert={ctx.markLocalUpsert}
+                auditAdminAction={ctx.recordAdminAudit}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'installments' && canAdmin('site_control') && (
+              <AdminInstallmentPartnersPanel
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'showcase_picker' && canAdmin('site_control') && (
+              <AdminShowcasePickerPanel
+                parts={parts}
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                formatMoney={ctx.formatMoney}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'launch_repricing' && canAdmin('site_control') && (
+              <AdminLaunchBannersAndRepricingPanel
+                parts={parts}
+                models={models}
+                brands={ctx.brands || []}
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                setParts={ctx.setParts}
+                sbUpsert={ctx.sbUpsert}
+                markLocalUpsert={ctx.markLocalUpsert}
+                auditAdminAction={ctx.recordAdminAudit}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'flash_offers' && canAdmin('site_control') && (
+              <AdminFlashOffersPanel
+                parts={parts}
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'cart_recovery' && canAdmin('site_control') && (
+              <AdminCartRecoveryPanel
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                formatMoney={ctx.formatMoney}
+                showToast={showToast}
+              />
+            )}
+            {adminTab === 'launch_integrations' && canAdmin('site_control') && (
+              <AdminIntegrationsAndLaunchPanel
+                siteSettings={siteSettings}
+                saveSiteSettingsImmediate={saveSiteSettingsImmediate}
+                showToast={showToast}
+              />
+            )}
             {adminTab === 'visual_editor' && canAdmin('visual_editor') && (
               <AdminVisualEditor
                 siteSettings={siteSettings}

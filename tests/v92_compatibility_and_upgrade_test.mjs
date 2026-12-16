@@ -132,7 +132,7 @@ test('Egress Telemetry & Public Boot Cap Verification', () => {
   assert.equal(snap.kbTransferred, 4);
 
   const appSrc = fs.readFileSync('src/App.jsx', 'utf8');
-  assert.ok(appSrc.includes('&active=eq.true&limit=15'), 'Public boot promo_codes should be capped to active 15');
+  assert.ok(appSrc.includes('&active=eq.true&limit=15') || appSrc.includes("isAdmin ? sbFetchTable('promo_codes'"), 'Public boot promo_codes should be capped to active 15 or admin-only');
   assert.ok(appSrc.includes('limit=60&offset=48'), 'Public boot spare_parts wave 2 should be capped to 60');
 });
 
