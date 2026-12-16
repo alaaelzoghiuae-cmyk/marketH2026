@@ -1,4 +1,5 @@
 import AdminEnterpriseSuite from '../components/AdminEnterpriseSuite.jsx';
+import { formatNotificationTime } from '../lib/notificationTime.js';
 import AdminLookPanel from '../components/AdminLookPanel.jsx';
 import { AdminThemeToggle } from '../components/AdminThemeGuard.jsx';
 import AdminMarketplace from './AdminMarketplace.jsx';
@@ -1128,7 +1129,7 @@ export function renderAdminDashboard(ctx) {
                               </div>
                             </div>
                           )}
-                          {notifications.filter(n => n.target === 'admin').slice(0, 15).map(n => (
+                          {notifications.filter(n => n.target === 'admin' && n.id !== 'ntf_1' && n.id !== 'ntf_2').slice(0, 15).map(n => (
                             <div
                               key={n.id}
                               onClick={() => {
@@ -1170,7 +1171,7 @@ export function renderAdminDashboard(ctx) {
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-extrabold text-fg text-xs">{n.title}</span>
-                                <span className="text-[10px] text-muted shrink-0">{n.time}</span>
+                                <span className="text-[10px] text-muted shrink-0">{formatNotificationTime(n, orders)}</span>
                               </div>
                               <p className="text-[11px] text-muted mt-1 leading-relaxed">{n.msg}</p>
                             </div>
