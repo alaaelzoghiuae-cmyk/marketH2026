@@ -2,6 +2,7 @@ import { Plus, Lock, Check, Bell, Search, Eye, User, Wallet, FileText, Upload, S
 import { PasswordInput } from '../components/widgets.jsx';
 import { AVATAR_PRESETS } from '../data/constants.jsx';
 import { normalizeDigits } from '../lib/utils.jsx';
+import { detectDuplicatePhoneClients, detectTestAccountRows } from '../lib/storeConfig.js';
 
 export function renderAdminClients(ctx) {
  const { accountRequests, activeRole, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminEditClientForm, askConfirmDelete, clients, groups, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleSwitchRole, invalidateSessionTableCache, manualPayAmount, manualPayNote, orders, renderClientAvatar, sbUpsert, selectedAdminClient, selectedAdminClientId, setAccountRequests, setActiveRole, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCreateClientModalOpen, setAdminEditClientForm, setAdminTab, setApprovingRequestObj, setClients, setEditingOrder, setManualPayAmount, setManualPayNote, setSelectedAdminClientId, showToast, siteSettings } = ctx;
@@ -10,6 +11,7 @@ export function renderAdminClients(ctx) {
  const passwordResetClients = clients.filter(c => c && c.passwordResetRequest);
 
  const handleApprovePasswordReset = async (clientObj) => {
+  if (typeof window !== 'undefined' && !window.confirm(`تحذير أمني: هل اتصلت بالعميل "${clientObj.name || ''}" على رقمه (${clientObj.phone || ''}) وتحققت من هويته قبل اعتماد كلمة المرور الجديدة؟`)) return;
  const nextPass = String(clientObj.requestedNewPassword || clientObj.password || '123').trim();
  const updated = {
  ...clientObj,
@@ -171,6 +173,84 @@ export function renderAdminClients(ctx) {
  </div>
  </div>
 
+ {/* 1A. Section 1.9 & 1.10: Safe Duplicate Phone & Test-Row Cleanup Tooling (No Silent Deletes) */}
+ {(() => {
+   const dupGroups = detectDuplicatePhoneClients(clients);
+   const testRows = detectTestAccountRows(clients, accountRequests);
+   if (dupGroups.length === 0 && testRows.total === 0) return null;
+   return (
+     <div className="bg-surface2 border border-amber-500/40 rounded-2xl p-4 space-y-3 text-xs">
+       <div className="flex flex-wrap items-center justify-between gap-2">
+         <h3 className="text-sm font-black text-amber-700 dark:text-amber-300">
+           أدوات نظافة بيانات العملاء ({dupGroups.length} رقم مكرر · {testRows.total} سجل اختبار)
+         </h3>
+         <span className="text-[10px] font-bold text-muted">لا يتم حذف أي سجل تلقائياً — يتطلب تأكيداً صريحاً من الأدمن</span>
+       </div>
+       {dupGroups.length > 0 && (
+         <div className="space-y-2">
+           <div className="font-extrabold text-fg">أرقام مكررة ({dupGroups.length}) — مراجعة ودمج آمن:</div>
+           {dupGroups.map(g => (
+             <div key={g.phone} className="bg-surface rounded-xl p-2.5 border border-line flex flex-wrap items-center justify-between gap-2">
+               <div>
+                 <span className="font-mono font-black text-fg">{g.phone}</span>
+                 <span className="text-muted mr-2">({g.rows.map(r => `${r.name} [${r.id}]`).join(' | ')})</span>
+               </div>
+               <button
+                 type="button"
+                 onClick={async () => {
+                   const primary = g.rows[0];
+                   const extras = g.rows.slice(1);
+                   if (!window.confirm(`هل تريد دمج ${extras.length} حساب مكرر في الحساب الأساسي "${primary.name}" مع الاحتفاظ برصيد المحفظة؟`)) return;
+                   const mergedWallet = g.rows.reduce((sum, r) => sum + (Number(r.walletBalance) || 0), 0);
+                   const mergedPrimary = { ...primary, walletBalance: mergedWallet };
+                   const mergeOk = await sbUpsert('clients', mergedPrimary);
+                   if (!mergeOk) { showToast('فشل حفظ الدمج على السيرفر — لم يتم حذف أي حساب.', 'error'); return; }
+                   for (const ex of extras) {
+                     const delOk = ctx.sbDelete ? await ctx.sbDelete('clients', ex.id) : false;
+                     if (!delOk) { showToast('تم الدمج لكن فشل حذف حساب مكرر — راجع القائمة.', 'error'); return; }
+                   }
+                   setClients(prev => prev.filter(c => !extras.some(ex => ex.id === c.id)).map(c => (c.id === primary.id ? mergedPrimary : c)));
+                   showToast(`✓ تم دمج الرقم المكرر ${g.phone} بأمان.`, 'success');
+                 }}
+                 className="px-3 py-1 rounded-lg bg-amber-600 text-white font-extrabold"
+               >
+                 دمج آمن في الحساب الأول
+               </button>
+             </div>
+           ))}
+         </div>
+       )}
+       {testRows.total > 0 && (
+         <div className="flex flex-wrap items-center justify-between gap-2 bg-surface rounded-xl p-2.5 border border-line">
+           <div>
+             <span className="font-extrabold text-fg">سجلات اختبار مرصودة (cli_LIVE / req_LIVE / TEST): </span>
+             <span className="font-mono text-muted">{testRows.testClients.length} عميل، {testRows.testRequests.length} طلب</span>
+           </div>
+           <button
+             type="button"
+             onClick={async () => {
+               if (!window.confirm(`هل تريد حذف ${testRows.total} سجل اختبار نهائياً من السيرفر؟`)) return;
+               for (const tc of testRows.testClients) {
+                 const ok = ctx.sbDelete ? await ctx.sbDelete('clients', tc.id) : false;
+                 if (!ok) { showToast('فشل حذف سجل اختبار على السيرفر — توقف التنظيف.', 'error'); return; }
+               }
+               for (const tr of testRows.testRequests) {
+                 const ok = ctx.sbDelete ? await ctx.sbDelete('account_requests', tr.id) : false;
+                 if (!ok) { showToast('فشل حذف طلب اختبار على السيرفر — توقف التنظيف.', 'error'); return; }
+               }
+               setClients(prev => prev.filter(c => !testRows.testClients.some(tc => tc.id === c.id)));
+               setAccountRequests(prev => prev.filter(r => !testRows.testRequests.some(tr => tr.id === r.id)));
+               showToast(`✓ تم تنظيف ${testRows.total} سجل اختبار بأمان.`, 'success');
+             }}
+             className="px-3 py-1 rounded-lg bg-rose-600 text-white font-extrabold"
+           >
+             تنظيف سجلات الاختبار ({testRows.total})
+           </button>
+         </div>
+       )}
+     </div>
+   );
+ })()}
  {/* 1B. Password Reset Requests Banner (Shown when a client requests password recovery) */}
  {(passwordResetClients.length > 0 || pendingResetRequests.length > 0) && (
  <div className="bg-surface2 border-2 border-accent rounded-2xl p-4 space-y-3">
@@ -180,7 +260,7 @@ export function renderAdminClients(ctx) {
  <span>طلبات استعادة وتغيير كلمة المرور ({passwordResetClients.length + pendingResetRequests.length})</span>
  </h3>
  <span className="text-[11px] font-bold text-accent-text">
- اعتمد كلمة السر الجديدة بضغطة واحدة أو أرسل كود OTP للعميل عبر واتساب
+ ⚠️ تحذير أمني (4.4): كلمة المرور المطلوبة اختارها مقدم الطلب — اتصل بالعميل على رقمه المسجل للتحقق من هويته قبل الاعتماد (ممنوع الاعتماد الأعمى بضغطة واحدة)
  </span>
  </div>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -193,7 +273,7 @@ export function renderAdminClients(ctx) {
  <span className="font-extrabold text-fg">{rr.shopName || matchedCli?.name || 'عميل'}</span>
  <span className="px-2 py-0.5 rounded bg-accent/15 text-accent-text font-mono font-bold text-[10px]">{rr.createdAt || 'الآن'}</span>
  </div>
- <div className="text-muted font-bold">{rr.ownerName || matchedCli?.owner || ''} • <span className="font-mono text-fg font-extrabold">{rr.phone}</span></div>
+ <div className="text-muted font-bold">{rr.ownerName || matchedCli?.owner || ''} • <span className="font-mono text-fg font-extrabold">{rr.phone}</span> <a href={`tel:${String(rr.phone || "").replace(/[^0-9+]/g, "")}`} className="inline-block mr-2 px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-extrabold text-[10px]">📞 اتصال للتحقق</a></div>
  {rr.requestedPassword && (
  <div className="text-[11px] bg-surface2 px-2.5 py-1.5 rounded-lg border border-line">
  كلمة السر الجديدة المطلوبة: <span className="font-mono font-black text-accent-text">{rr.requestedPassword}</span>
@@ -204,6 +284,7 @@ export function renderAdminClients(ctx) {
  <button
  type="button"
  onClick={async () => {
+ if (typeof window !== 'undefined' && !window.confirm(`تحذير أمني: هل اتصلت بالعميل على الرقم (${rr.phone}) وتحققت من هويته فعلاً قبل اعتماد كلمة المرور التي اختارها مقدم الطلب؟`)) return;
  const approvedReq = { ...rr, status: 'approved' };
  if (matchedCli && rr.requestedPassword) {
  const updatedCli = { ...matchedCli, password: rr.requestedPassword, passwordResetRequest: false, requestedNewPassword: '' };

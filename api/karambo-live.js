@@ -241,12 +241,19 @@ export function isUnreleasedPhone(query, now = new Date()) {
     const launch = new Date(Date.UTC(2008 + gen, 8, 15));
     if (now < launch) return true;
   }
+  // iPhone Air 2 launches Sep 2027+ (iPhone Air 1 launched Sep 2025)
+  const airGen = Number((q.match(/\biphone\s+air\s+(\d{1,2})\b/) || [])[1] || 0);
+  if (airGen >= 2) {
+    const airLaunch = new Date(Date.UTC(2025 + airGen, 8, 15));
+    if (now < airLaunch) return true;
+  }
   return false;
 }
 
 export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
   if (isUnreleasedPhone(query)) return null;
   const floor = Math.max(minPhonePrice, minPhonePrice >= 1000 ? sanePriceFloorEgp(query) : 0);
+  const ceiling = minPhonePrice >= 1000 ? saneIphoneCeilingEgp(query) / 1.385 : Infinity; // hits are tax-unpaid; ceiling is tax-inclusive
   const cleanQ = buildCleanPhoneQuery(query).toLowerCase();
   const coreTokens = extractCoreTokens(query);
   if (!coreTokens.length) return null;
@@ -266,7 +273,7 @@ export function pickBestPhonePriceHit(hits, query, minPhonePrice = 2200) {
   for (const h of (hits || [])) {
     const rawTitle = String(h.name || h.title || '').trim();
     const price = Number(h.sale_price || h.price || 0);
-    if (!rawTitle || !isFinite(price) || price < floor) continue;
+    if (!rawTitle || !isFinite(price) || price < floor || price > ceiling) continue;
     if (ACCESSORY_RE.test(rawTitle)) continue;
     if (/\b(used|renewed|refurbished|pre-owned|open box)\b|مستعمل|مجدد/i.test(rawTitle)) continue;
 
@@ -578,34 +585,34 @@ async function fetchSmartRegionPrice(rawQuery, region = 'eg') {
     const egCat = await getLiveEgyptCatalog();
     best = pickBestPhonePriceHit(egCat, cleanQ, meta.minPrice);
 
-    // Stage 2: If not found in cached catalogs, race ALL 7 Egyptian stores in PARALLEL (3.8s max!)
+    // Stage 2: If not found in cached catalogs, race ALL 7 Egyptian stores in PARALLEL with hard 2.2s budget
     if (!best) {
       const probes = [
         fetchShopifySuggestSearch('dream2000.com', cleanQ, meta.minPrice),
         fetchShopifySuggestSearch('ipalacestore.com', cleanQ, meta.minPrice),
         fetchShopifySuggestSearch('shikostore.com', cleanQ, meta.minPrice),
         (async () => {
-          const r = await safeRequest(`https://btech.com/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 3800);
+          const r = await safeRequest(`https://btech.com/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 2100);
           return r.status === 200 ? parseGenericEgyptStoreHtml(r.body, meta.minPrice) : [];
         })(),
         (async () => {
-          const r = await safeRequest(`https://esterad.com.eg/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 3800);
+          const r = await safeRequest(`https://esterad.com.eg/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 2100);
           return r.status === 200 ? parseGenericEgyptStoreHtml(r.body, meta.minPrice) : [];
         })(),
         (async () => {
-          const r = await safeRequest(`https://mobilemasr.com/search?q=${encodeURIComponent(cleanQ)}`, {}, 3800);
+          const r = await safeRequest(`https://mobilemasr.com/search?q=${encodeURIComponent(cleanQ)}`, {}, 2100);
           return r.status === 200 ? parseGenericEgyptStoreHtml(r.body, meta.minPrice) : [];
         })(),
         (async () => {
-          const r = await safeRequest(`https://www.amanstores.com/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 3800);
+          const r = await safeRequest(`https://www.amanstores.com/ar/catalogsearch/result/?q=${encodeURIComponent(cleanQ)}`, {}, 2100);
           return r.status === 200 ? parseGenericEgyptStoreHtml(r.body, meta.minPrice) : [];
         })()
       ];
-      const settled = await Promise.allSettled(probes);
       const allHits = [];
-      for (const s of settled) {
-        if (s.status === 'fulfilled' && Array.isArray(s.value)) allHits.push(...s.value);
-      }
+      await Promise.race([
+        Promise.allSettled(probes.map(pr => pr.then(arr => { if (Array.isArray(arr)) allHits.push(...arr); }).catch(() => {}))),
+        new Promise(resolve => setTimeout(resolve, 2200))
+      ]);
       best = pickBestPhonePriceHit(allHits, cleanQ, meta.minPrice);
     }
   } else if (region === 'ae') {
@@ -689,16 +696,21 @@ async function fetchPriceMulti(rawQuery, region = 'eg') {
   let price = 0;
   let matchedTitle = '';
   let source = '';
+  let taxMeta = null;
   if (base && base.found) {
     price = base.price; matchedTitle = base.matchedTitle || ''; source = 'local-stores';
+    if (base.taxIncluded) taxMeta = { priceBeforeTax: base.priceBeforeTax, taxPct: base.taxPct, taxIncluded: true };
   }
   if (offers.length) {
     const cheapest = offers[0];
-    if (!price) { price = cheapest.price; matchedTitle = cheapest.title; source = cheapest.store; }
+    if (!price) {
+      price = cheapest.price; matchedTitle = cheapest.title; source = cheapest.store;
+      if (cheapest.taxIncluded) taxMeta = { priceBeforeTax: cheapest.priceBeforeTax, taxPct: cheapest.taxPct, taxIncluded: true };
+    }
   }
   const image = (offers.find(o => o.image) || {}).image || '';
   const result = price > 0
-    ? { found: true, price, ...(base && base.taxIncluded ? { priceBeforeTax: base.priceBeforeTax, taxPct: base.taxPct, taxIncluded: true } : {}), currency: meta.currency, region: meta.label, matchedTitle: scrubExternalBrands(matchedTitle), offers, image, source }
+    ? { found: true, price, ...(taxMeta || {}), currency: meta.currency, region: meta.label, matchedTitle: scrubExternalBrands(matchedTitle), offers, image, source }
     : { found: false, price: 0, currency: meta.currency, region: meta.label, offers: [] };
   cacheSet(ck, result, price > 0 ? CACHE_TTL_PRICE : 8 * 60 * 1000);
   return result;

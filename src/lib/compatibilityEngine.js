@@ -473,3 +473,38 @@ export async function fetchCompatData({ sbUrl, sbKey, authHeader = '', forceNetw
     return { partTypes: DEFAULT_COMPAT_PART_TYPES, entries: [], source: 'error', error: e?.message || 'network_error' };
   }
 }
+
+/**
+ * Section 5.3: Prevent duplicate compatibility entries on future imports
+ * (works cleanly both before and after SQL 49 dedupe 427 -> 399).
+ */
+
+export function normalizeModelKey(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, '')
+    .trim();
+}
+
+export function dedupeCompatibilityEntries(entries = []) {
+  const seen = new Set();
+  const unique = [];
+  let duplicatesSkipped = 0;
+  for (const row of entries || []) {
+    if (!row) continue;
+    const partType = String(row.part_type || row.partType || '').trim().toLowerCase();
+    const models = Array.isArray(row.compatible_models || row.compatibleModels)
+      ? (row.compatible_models || row.compatibleModels)
+      : [];
+    const normModels = [...new Set(models.map((m) => normalizeModelKey(m)).filter(Boolean))].sort();
+    const src = normalizeModelKey(row.source_model || row.sourceModel || row.model_name || '');
+    const sig = `${partType}|${src}|${normModels.join(',')}`;
+    if (seen.has(sig)) {
+      duplicatesSkipped += 1;
+      continue;
+    }
+    seen.add(sig);
+    unique.push(row);
+  }
+  return { unique, duplicatesSkipped };
+}

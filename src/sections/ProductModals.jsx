@@ -1,4 +1,5 @@
 import { InstallmentPreviewBox, PriceDropAlertBox } from '../components/GrowthWidgets.jsx';
+import { FlashOfferBadgeAndTimer } from '../components/StorefrontLaunchWidgets.jsx';
 import { ProductReviewsAndQaPanel } from '../components/StorefrontFeaturesSuite.jsx';
 import { X, Download, Printer, Share2, Search, Shield, Bell, Minus, Plus, ShoppingCart, AlertTriangle, Trash2, Layers, Smartphone, Upload, Sparkles } from 'lucide-react';
 import { ELZOGHBI_LOGO, PART_IMAGES, QUALITY_GRADE_SUGGESTIONS } from '../data/constants.jsx';
@@ -222,7 +223,7 @@ export function renderPrintModal(ctx) {
 }
 
 export function renderProductOrAdDetailModal(ctx) {
-  const { calculatePartPrice, cart, cartSummary, currencies, currentGroup, detailImageIdx, getPartImagesList, getPartQualityTiers, handleShareProduct, handleWaitlistRequest, models, parts, selectedColors, selectedDetailItem, selectedQualityTiers, setCart, setCartDrawerOpen, setCartQtyDirect, setDetailImageIdx, setLightbox, setSelectedColors, setSelectedDetailItem, setSheetDrag, setSheetDragging, setSheetExpanded, sharePartViaWhatsApp, sheetDrag, sheetDragging, sheetExpanded, sheetStartYRef, showToast, siteSettings, swipeProps, swipeSuppressRef, updateCartQty } = ctx;
+  const { calculatePartPrice, cart, cartSummary, currencies, currentGroup, detailImageIdx, getPartImagesList, getPartQualityTiers, handleShareProduct, handleWaitlistRequest, models, parts, selectedColors, selectedDetailItem, selectedQualityTiers, setCart, setCartDrawerOpen, setCartQtyDirect, setDetailImageIdx, setLightbox, setSelectedColors, setSelectedDetailItem, setSheetDrag, setSheetDragging, setSheetExpanded, sharePartViaWhatsApp, sheetDrag, formatMoney, sheetDragging, sheetExpanded, sheetStartYRef, showToast, siteSettings, swipeProps, swipeSuppressRef, updateCartQty } = ctx;
     if (!selectedDetailItem) return null;
     const { type, part, ad } = selectedDetailItem;
     const targetPart = part;
@@ -573,7 +574,8 @@ export function renderProductOrAdDetailModal(ctx) {
                 <Shield className="w-4 h-4 text-[#0071E3] shrink-0" />
                 <span>{targetPart.warrantyText} • معاينة وفحص كامل قبل الاستلام</span>
               </div>
-              <InstallmentPreviewBox priceEgp={Number(priceInfo?.displayPrice || targetPart.basePrice || 0)} />
+              <FlashOfferBadgeAndTimer part={targetPart} flashOffers={siteSettings?.flashOffers || []} formatMoney={formatMoney} />
+                  <InstallmentPreviewBox priceEgp={Number(priceInfo?.displayPrice || targetPart.basePrice || 0)} partners={siteSettings?.installmentPartners || []} />
               <PriceDropAlertBox
                 part={targetPart}
                 currentPrice={Number(priceInfo?.displayPrice || targetPart.basePrice || 0)}

@@ -2,6 +2,7 @@ import { Trash2, X, Sparkles, Bell, Shield, Lock, CheckCircle2, AlertTriangle, U
 import { DEFAULT_REGISTRATION_TERMS, DEFAULT_REGISTRATION_TERMS_EN, PART_IMAGES } from '../data/constants.jsx';
 import { normalizeDigits } from '../lib/utils.jsx';
 import { PasswordInput } from '../components/widgets.jsx';
+import { buildStoreWhatsappUrl } from '../lib/storeConfig.js';
 
 export function renderConfirmDialogModal(ctx) {
   const { confirmDialog, setConfirmDialog } = ctx;
@@ -983,7 +984,7 @@ export function renderLoginModal(ctx) {
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <a
-                      href={`https://wa.me/${String(siteSettings.whatsappNumber || '+44 7412 835581').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً إدارة ${siteSettings.storeName || 'ELZOGHBI'}، قمت بطلب استعادة كلمة المرور لحساب: ${forgotStepStatus.clientName} (${forgotStepStatus.phone})، يرجى التفعيل أو إرسال كود OTP.`)}`}
+                      href={buildStoreWhatsappUrl(siteSettings, `مرحباً إدارة ${siteSettings.storeName || 'ELZOGHBI'}، قمت بطلب استعادة كلمة المرور لحساب: ${forgotStepStatus.clientName} (${forgotStepStatus.phone})، يرجى التفعيل أو إرسال كود OTP.`)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex-1 py-2 px-3 rounded-xl bg-go text-go-ink font-extrabold text-center shadow-xs"

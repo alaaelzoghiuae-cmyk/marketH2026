@@ -238,8 +238,11 @@ export default function KaramboLiveGuideView({
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               {items.map(it => {
                 const localMatch = localPhones.find(lp => lp.slug === it.slug);
+                const localAlreadyTaxed = Boolean(localMatch && (localMatch.taxIncluded || localMatch.isUsed || /(?:خالص|مدفوع|شامل|مسدد|مسجل)\s*(?:ال)?ضريب[ةه]|tax[-\s]*(?:paid|included)|مستعمل|\bused\b/i.test(it.name || '')));
                 const localTaxed = localMatch && localMatch.price > 0 && /\biphone\b/i.test(it.name || '')
-                  ? { price: Math.round(localMatch.price * 1.385), priceBeforeTax: localMatch.price, taxPct: 38.5, taxIncluded: true }
+                  ? (localAlreadyTaxed
+                      ? { price: localMatch.price, taxIncluded: !localMatch.isUsed }
+                      : { price: Math.round(localMatch.price * 1.385), priceBeforeTax: localMatch.price, taxPct: 38.5, taxIncluded: true })
                   : null;
                 const pr = egyptPrices[it.id] || (localMatch && localMatch.price > 0 ? { loading: false, found: true, price: localTaxed ? localTaxed.price : localMatch.price, ...(localTaxed || {}) } : null);
                 return (

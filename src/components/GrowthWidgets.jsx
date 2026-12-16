@@ -1,11 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  computeInstallmentPlans,
   computeOrderRiskScore,
   segmentCustomers,
   computeSalesPeakHeatmap,
   buildSupplierPoDraft
 } from '../lib/smartCommerce.js';
+import { computePartnerInstallments } from '../lib/storeConfig.js';
 
 // ---------------------------------------------------------------------------
 // 1. Public Order Tracking Modal (Idea #10 — backed by track_customer_order RPC)
@@ -156,9 +156,10 @@ export function OrderTrackingModal({ open, onClose, sbCallRpcJson, localOrders =
 // ---------------------------------------------------------------------------
 // 2. Egyptian Installment Preview Box (Idea #6)
 // ---------------------------------------------------------------------------
-export function InstallmentPreviewBox({ priceEgp }) {
+export function InstallmentPreviewBox({ priceEgp, partners = [] }) {
   const [expanded, setExpanded] = useState(false);
-  const plans = useMemo(() => computeInstallmentPlans(priceEgp), [priceEgp]);
+  // Section 8.1: Hidden until at least one active admin-managed partner exists.
+  const plans = useMemo(() => computePartnerInstallments(priceEgp, partners), [priceEgp, partners]);
   if (plans.length === 0) return null;
   const lowest = plans.reduce((a, b) => (a.monthly < b.monthly ? a : b), plans[0]);
 
@@ -180,19 +181,23 @@ export function InstallmentPreviewBox({ priceEgp }) {
         <>
         <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {plans.map(p => (
-            <div key={p.id} className="rounded-xl border border-line bg-surface p-2.5 text-xs flex items-center justify-between">
-              <div>
-                <div className="font-extrabold text-fg">{p.name}</div>
-                <div className="text-[10px] text-muted">{p.months} شهر · {p.note}</div>
+            <div key={p.id} className="rounded-xl border border-line bg-surface p-2.5 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-extrabold text-fg">{p.name} ({p.months} شهر)</div>
+                <div className="font-black text-[#0071E3] dark:text-[#2997FF]">
+                  {p.monthly.toLocaleString()} ج.م/شهر
+                </div>
               </div>
-              <div className="text-left font-black text-[#0071E3] dark:text-[#2997FF]">
-                {p.monthly.toLocaleString()} ج.م
+              <div className="text-[10px] text-muted flex flex-wrap gap-x-2">
+                <span>المقدم: {p.downPayment.toLocaleString()} ج.م ({p.downPaymentPct}%)</span>
+                <span>• الإجمالي: <b className="text-fg">{p.totalCost.toLocaleString()} ج.م</b></span>
+                {p.totalInterest > 0 && <span>• الفارق عن الكاش: +{p.totalInterest.toLocaleString()} ج.م ({p.ratePct}%)</span>}
               </div>
             </div>
           ))}
         </div>
         <div className="mt-2 text-[10px] text-muted">
-          الأقساط تقديرية بقسمة السعر على عدد الشهور فقط، والمبلغ النهائي بيختلف حسب البنك أو شركة التقسيط وشروطها.
+          إفصاح إجمالي التكلفة: الأرقام محسوبة وفق شروط الشركاء المعتمدة في لوحة التحكم وتخضع لموافقة جهة التمويل.
         </div>
         </>
       )}

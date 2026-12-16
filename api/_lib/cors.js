@@ -109,3 +109,12 @@ export function createRateLimiter(maxReq = 45, windowMs = 60_000) {
     return true;
   };
 }
+
+const _limiters = new Map();
+export function enforceRateLimit(req, res, { key = 'default', limit = 30, windowMs = 60000 } = {}) {
+  if (!_limiters.has(key)) _limiters.set(key, createRateLimiter(limit, windowMs));
+  if (_limiters.get(key)(req)) return true;
+  res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+  res.status(429).json({ ok: false, error: 'rate_limited' });
+  return false;
+}

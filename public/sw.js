@@ -107,3 +107,24 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Section 8.14: Web Push Notification listener (active once VAPID keys are configured)
+self.addEventListener('push', (event) => {
+  try {
+    const data = event.data ? event.data.json() : {};
+    const title = data.title || 'ELZOGHBI MARKET — الزغبي ماركت';
+    const options = {
+      body: data.body || 'تحديث جديد من الزغبي ماركت',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: data.url || '/' }
+    };
+    event.waitUntil(self.registration.showNotification(title, options));
+  } catch {}
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(self.clients.openWindow(targetUrl));
+});
