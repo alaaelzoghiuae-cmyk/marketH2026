@@ -11590,7 +11590,13 @@ const submitStoreAnswer = async (qId, ansObj) => {
   return true;
 };
 useEffect(() => {
-  const parseSellHash = () => { if (siteSettings?.enableMarketplace && (window.location.hash || '').toLowerCase().startsWith('#/sell')) setClientTab('sell'); };
+  const parseSellHash = () => {
+    if (!(window.location.hash || '').toLowerCase().startsWith('#/sell')) return;
+    if (siteSettings?.enableMarketplace) { setClientTab('sell'); return; }
+    // Marketplace disabled: never leave a blank sell tab — go home and clear hash.
+    setClientTab('home');
+    try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/'); } catch {}
+  };
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
   return () => window.removeEventListener('hashchange', parseSellHash);
