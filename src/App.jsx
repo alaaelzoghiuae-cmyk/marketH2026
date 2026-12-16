@@ -455,26 +455,7 @@ const [promoCodes, setPromoCodes] = useState(() => loadPersisted('promoCodes', I
 const [storeAds, setStoreAds] = useState(() => loadPersisted('storeAds', INITIAL_STORE_ADS));
 const [showcaseBars, setShowcaseBars] = useState(() => loadPersisted('showcaseBars', INITIAL_SHOWCASE_BARS));
 const [cloudSyncStatus, setCloudSyncStatus] = useState('local_ready');
-const [notifications, setNotifications] = useState(() => loadPersisted('notifications', [
-    {
-      id: 'ntf_1',
-      target: 'admin',
-      title: 'طلبية جديدة #INV-1048',
-      msg: 'شركة النور للتجارة والتوريدات الحديثة أرسلت طلبية جديدة بقيمة 28,175 ج.م',
-      time: 'منذ 10 دقائق',
-      read: false,
-      orderId: 'INV-1048'
-    },
-    {
-      id: 'ntf_2',
-      target: 'cli_2',
-      title: 'تحديث على فاتورتك #INV-1048',
-      msg: 'تم تحديث حالة طلبك إلى (جاري التجهيز) ومراجعة الأصناف بالمخزن',
-      time: 'منذ 5 دقائق',
-      read: false,
-      orderId: 'INV-1048'
-    }
-  ]));
+const [notifications, setNotifications] = useState(() => loadPersisted('notifications', []));
 const [sourcingRequests, setSourcingRequests] = useState(() => loadPersisted('sourcingRequests', []));
 const [guidePhones, setGuidePhones] = useState(() => loadPersisted('guidePhones', []));
 const [karamboUi, setKaramboUi] = useState({ page: 'guide', compare: [] });
@@ -4359,7 +4340,7 @@ useEffect(() => {
                   type: 'new_order',
                   title: `⚡ أوردر جديد فوري (${camelRow.id})`,
                   msg: `العميل ${camelRow.clientName || 'زائر'} أرسل طلباً جديداً الآن عبر Realtime`,
-                  time: 'الآن',
+                  time: 'الآن', createdAt: new Date().toISOString(),
                   read: false,
                   orderId: camelRow.id
                 };
@@ -4377,7 +4358,7 @@ useEffect(() => {
                   type: 'sourcing',
                   title: `🌍 طلب توفير خاص جديد (${camelRow.id})`,
                   msg: `${camelRow.clientName || 'عميل'}: ${camelRow.partName || camelRow.name || 'قطعة خاصة'}`,
-                  time: 'الآن',
+                  time: 'الآن', createdAt: new Date().toISOString(),
                   read: false
                 };
                 setNotifications(prev => [notif, ...prev]);
@@ -4472,7 +4453,7 @@ useEffect(() => {
                     type: 'new_order',
                     title: `🔔 طلبية جديدة #${bo.id} (${bo.clientName || 'عميل'})`,
                     msg: `وصل الآن طلب جديد من "${bo.clientName || 'عميل'}" بقيمة ${(bo.items || []).reduce((s, i) => s + (Number(i.unitPriceBase) || 0) * (Number(i.qty) || 1), 0)} ج.م`,
-                    time: 'الآن',
+                    time: 'الآن', createdAt: new Date().toISOString(),
                     read: false,
                     orderId: bo.id
                   };
@@ -6117,7 +6098,7 @@ const handleSubmitCustomerRestockNotify = async (e) => {
       type: 'restock_waitlist',
       title: `🔔 طلب "نبهني عند التوفر": ${restockNotifyModalPart.name}`,
       msg: `العميل "${cleanName}" (${cleanPhone}) يطلب تنبيهه على واتساب فور توفر "${restockNotifyModalPart.name}".`,
-      time: 'الآن',
+      time: 'الآن', createdAt: new Date().toISOString(),
       read: false,
       partId: restockNotifyModalPart.id
     };
@@ -6342,7 +6323,7 @@ const handleRequestWarrantyReplacement = async (orderObj, itemObj) => {
         type: 'return',
         title: `🛡️ طلب استبدال بالضمان (${newRet.id})`,
         msg: `العميل "${orderObj.clientName}" طلب استبدال "${itemObj.name}" من فاتورة ${orderObj.id} ضمن فترة الضمان.`,
-        time: 'الآن',
+        time: 'الآن', createdAt: new Date().toISOString(),
         read: false
       },
       ...prev
@@ -7902,7 +7883,7 @@ const placeOrderInner = async () => {
       type: 'new_order',
       title: `طلبية جديدة #${newOrderId} (${currentClient.name})`,
       msg: `أرسل "${currentClient.name}" (${currentClient.phone}) طلبية جديدة (${cartSummary.totalQty} قطع) بقيمة ${formatMoney(cartSummary.finalPayableBase)}`,
-      time: 'الآن',
+      time: 'الآن', createdAt: new Date().toISOString(),
       read: false,
       orderId: newOrderId
     };
@@ -7911,7 +7892,7 @@ const placeOrderInner = async () => {
       target: currentClient.id,
       title: `استلمنا طلبك #${newOrderId}`,
       msg: `فاتورتك اتسجّلت وبنجهّز القطع في المخزن (${cartSummary.totalQty} قطع).`,
-      time: 'الآن',
+      time: 'الآن', createdAt: new Date().toISOString(),
       read: false,
       orderId: newOrderId
     };
@@ -8146,7 +8127,7 @@ const handleSaveLiveInvoiceEdit = async (restockRemoved = true) => {
           target: editingOrder.clientId,
           title: `تحديث على طلبك #${editingOrder.id}`,
           msg: notifMsg,
-          time: 'الآن',
+          time: 'الآن', createdAt: new Date().toISOString(),
           read: false,
           orderId: editingOrder.id
         },
@@ -8428,7 +8409,7 @@ const handleUpdateOrderStatus = (orderId, newStatus, byClient = false) => {
             target: String(referrerClientObj.id),
             title: `🎁 مبروك! صديقك (${targetOrder.clientName}) استلم أول طلب وكسبت هدية الإحالة!`,
             msg: `تم إيداع +${referralRewardAmount} ج.م في محفظتك + إصدار كوبون هدية خاص بك (${generatedReferrerCouponCode}) لاستخدامه في طلبك القادم!`,
-            time: 'الآن',
+            time: 'الآن', createdAt: new Date().toISOString(),
             read: false
           },
           {
@@ -8436,7 +8417,7 @@ const handleUpdateOrderStatus = (orderId, newStatus, byClient = false) => {
             target: String(targetClientIdStr),
             title: `🎁 مبروك! كسبت هدية دعوة الأصدقاء مع (${referrerClientObj.name})!`,
             msg: `تم إيداع +${referralRewardAmount} ج.م في محفظتك + إصدار كوبون هدية خاص بك (${generatedReferredCouponCode})!`,
-            time: 'الآن',
+            time: 'الآن', createdAt: new Date().toISOString(),
             read: false
           },
           ...prev
@@ -8481,7 +8462,7 @@ const handleUpdateOrderStatus = (orderId, newStatus, byClient = false) => {
           msg: eligibleCashbackTotal > 0
             ? `استلمت طلبك رقم ${orderId} بنجاح وتم إيداع ${eligibleCashbackTotal} ج.م كاش باك في محفظتك لاستخدامها في طلباتك القادمة!`
             : `تغيرت حالة فاتورتك رقم ${orderId} إلى: (${newStatus})`,
-          time: 'الآن',
+          time: 'الآن', createdAt: new Date().toISOString(),
           read: false,
           orderId
         },
@@ -8502,7 +8483,7 @@ const handleUpdateOrderStatus = (orderId, newStatus, byClient = false) => {
         msg: byClient
           ? `قام العميل "${targetOrder.clientName}" بإلغاء الطلب ${orderId} قبل التوصيل وتم استرجاع المخزون.`
           : `تغيرت حالة فاتورتك رقم ${orderId} إلى: (${newStatus})`,
-        time: 'الآن',
+        time: 'الآن', createdAt: new Date().toISOString(),
         read: false,
         orderId
       },
@@ -10490,7 +10471,7 @@ const submitRegistrationRequestInner = async () => {
         type: 'new_client',
         title: `عميل جديد سجّل بنفسه: ${clientName}`,
         msg: `"${clientName}" (حساب شخصي) برقم ${cleanPhone} فتح حسابه تلقائي ووافق على الشروط والأحكام.`,
-        time: 'الآن',
+        time: 'الآن', createdAt: new Date().toISOString(),
         read: false
       };
 
@@ -10547,7 +10528,7 @@ const submitRegistrationRequestInner = async () => {
       type: 'account_request',
       title: isIndiv ? `طلب حساب شخصي جديد: ${clientName}` : `طلب حساب محل/تاجر جديد: ${clientName}`,
       msg: `قدم "${clientName}" (${isIndiv ? 'شخص عادي' : regForm.shopType}) برقم هاتف (${cleanPhone}) طلباً لإنشاء حساب وبانتظار تأكيدك وإضافته.`,
-      time: 'الآن',
+      time: 'الآن', createdAt: new Date().toISOString(),
       read: false,
       reqId: newReq.id
     };
@@ -10652,7 +10633,7 @@ const adminNotify = (title, msg, extra = {}) => {
     type: 'sourcing',
     title,
     msg,
-    time: 'الآن',
+    time: 'الآن', createdAt: new Date().toISOString(),
     read: false,
     ...extra
   };
@@ -10663,7 +10644,7 @@ const clientNotify = (clientId, title, msg) => ({
     type: 'sourcing',
     title,
     msg,
-    time: 'الآن',
+    time: 'الآن', createdAt: new Date().toISOString(),
     read: false
   });
 const cloudSourcingUpdate = (mapper, extraNotif) => {

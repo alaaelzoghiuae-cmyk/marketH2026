@@ -550,7 +550,7 @@ export function renderClientComplaintsView(ctx) {
             type: 'complaint',
             title: `💬 رسالة عميل جديدة (${newTck.id})`,
             msg: `${newTck.clientName}: ${newTck.subject}`,
-            time: 'الآن',
+            time: 'الآن', createdAt: new Date().toISOString(),
             read: false
           },
           ...prev

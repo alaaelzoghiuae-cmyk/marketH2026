@@ -1652,7 +1652,7 @@ export function renderAddPartToModelModal(ctx) {
                 type: 'family_arrival',
                 title: `🎉 نزل منتج جديد لـ (${dev.ownerLabel})!`,
                 msg: `توفر الآن "${newPart.name}" مناسب لـ ${dev.ownerLabel} (${dev.modelName}) بسعر ${newPart.basePrice} ج.م!`,
-                time: 'الآن',
+                time: 'الآن', createdAt: new Date().toISOString(),
                 read: false
               });
             }

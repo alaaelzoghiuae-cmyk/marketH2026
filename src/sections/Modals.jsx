@@ -1450,7 +1450,7 @@ export function renderReturnRequestModal(ctx) {
           type: 'return',
           title: `↩️ طلب إرجاع جديد (${newRet.id})`,
           msg: `العميل "${newRet.clientName}" طلب إرجاع "${newRet.partName}" من فاتورة ${newRet.orderId}.`,
-          time: 'الآن',
+          time: 'الآن', createdAt: new Date().toISOString(),
           read: false
         },
         ...prev
