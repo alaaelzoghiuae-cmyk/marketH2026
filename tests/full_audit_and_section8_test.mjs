@@ -7,6 +7,7 @@ import {
   saneIphoneCeilingEgp
 } from '../api/karambo-live.js';
 import { computeOrderTotals, reconcileOrderTotals } from '../src/lib/orderTotals.js';
+import { formatNotificationTime } from '../src/lib/notificationTime.js';
 import {
   getStoreWhatsappNumber,
   buildStoreWhatsappUrl,
@@ -259,6 +260,13 @@ test('8.14–8.17 & SQL 51: Endpoints, Egyptian legal checklist, and SQL 51 inte
   assert.ok(sql51.includes('active_flash_offers'), 'SQL 51 missing active_flash_offers view');
   assert.ok(sql51.includes('ROLLBACK NOTES'), 'SQL 51 missing rollback notes');
   assert.ok(!/create\s+(or\s+replace\s+)?function\s+public\.is_admin\s*\(/i.test(sql51), 'SQL 51 must never redefine is_admin()');
+});
+
+test('notification labels age with real timestamps (no frozen الآن)', () => {
+  const now = Date.parse('2026-12-17T00:00:00Z');
+  assert.equal(formatNotificationTime({ time: 'الآن', orderId: 'INV-1' }, [{ id: 'INV-1', createdAt: '2026-11-17 10:00' }], now), 'منذ 29 يوم');
+  assert.equal(formatNotificationTime({ time: 'الآن', createdAt: '2026-12-16T23:30:00Z' }, [], now), 'منذ 30 دقيقة');
+  assert.equal(formatNotificationTime({ time: 'الآن' }, [], now), '');
 });
 
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
