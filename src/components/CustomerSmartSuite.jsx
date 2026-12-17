@@ -6,6 +6,7 @@ import {
   Trash2, Archive, ShoppingCart, Copy, ArrowLeftRight, Star, ChevronDown
 } from 'lucide-react';
 import { optimizeSupabaseImageUrl } from '../lib/reliabilityEngine.js';
+import { formatNotificationTime } from '../lib/notificationTime.js';
 
 /**
  * ELZOGHBI Market — Customer Smart Suite (v27)
@@ -680,7 +681,7 @@ export default function CustomerSmartSuite({ ctx, open, onClose }) {
                       <div className="flex items-center gap-2">
                         {!n.read && <span className="w-2 h-2 rounded-full bg-[#0071E3] shrink-0" />}
                         <span className="text-xs font-black text-fg">{n.title}</span>
-                        <span className="text-[10px] text-muted">{n.time || ''}</span>
+                        <span className="text-[10px] text-muted">{formatNotificationTime(n, orders)}</span>
                       </div>
                       <p className="text-xs text-muted mt-1">{n.msg}</p>
                     </div>
