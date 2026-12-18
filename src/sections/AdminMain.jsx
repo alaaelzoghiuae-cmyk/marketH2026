@@ -639,7 +639,7 @@ export function renderAdminDashboard(ctx) {
     // Full Expanded Sidebar Content (Fits 100vh Cleanly + Zero Vertical or Horizontal Scrollbars Ever!)
     const renderExpandedSidebar = (isMobileDrawer = false) => (
       <div className="flex flex-col h-full min-h-0 w-full max-w-full select-none">
-        <div className="space-y-2 p-2.5 w-full max-w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className="elz-admin-sidebar-scroll space-y-2 p-2.5 w-full max-w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
           {/* Top Brand + 1-Click Tuck/Collapse Button */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
             <div

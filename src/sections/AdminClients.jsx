@@ -187,6 +187,19 @@ export function renderAdminClients(ctx) {
          </h3>
          <span className="text-[10px] font-bold text-muted">لا يتم حذف أي سجل تلقائياً — يتطلب تأكيداً صريحاً من الأدمن</span>
        </div>
+       {ctx.cleanupNotice && (
+         <div className="bg-rose-600/10 border border-rose-500/50 rounded-xl p-3 space-y-2">
+           <div className="flex items-start justify-between gap-2">
+             <p className="font-extrabold text-rose-700 dark:text-rose-300 leading-relaxed">{ctx.cleanupNotice.title}</p>
+             <button type="button" onClick={() => ctx.setCleanupNotice && ctx.setCleanupNotice(null)} className="shrink-0 px-2 py-0.5 rounded-lg bg-surface border border-line font-extrabold">إغلاق</button>
+           </div>
+           {Array.isArray(ctx.cleanupNotice.details) && ctx.cleanupNotice.details.length > 0 && (
+             <ul className="max-h-40 overflow-y-auto space-y-1 font-bold text-muted">
+               {ctx.cleanupNotice.details.map((d, i) => <li key={i} className="break-words">• {d}</li>)}
+             </ul>
+           )}
+         </div>
+       )}
        {dupGroups.length > 0 && (
          <div className="space-y-2">
            <div className="font-extrabold text-fg">أرقام مكررة ({dupGroups.length}) — مراجعة ودمج آمن:</div>
@@ -231,27 +244,38 @@ export function renderAdminClients(ctx) {
              <button
                type="button"
                onClick={async () => {
+                 // Preflight FIRST: legacy username login has no JWT and
+                 // every delete would 42501. Zero attempts, one message.
+                 if (ctx.checkAdminDeleteSession) {
+                   const pre = await ctx.checkAdminDeleteSession();
+                   if (!pre.ok) {
+                     if (ctx.setCleanupNotice) ctx.setCleanupNotice({ title: `⛔ التنظيف متوقف قبل ما يبدأ: ${pre.message}`, details: [] });
+                     showToast('⛔ التنظيف محتاج تسجيل دخول بالإيميل الأول — التفاصيل في التنبيه الأحمر فوق.', 'error');
+                     return;
+                   }
+                 }
                  const listText = [
                    ...testRows.testClients.map(c => `عميل: ${c.name || ''} (${c.phone || c.id})`),
                    ...testRows.testRequests.map(r => `طلب: ${r.shopName || r.name || ''} (${r.phone || r.id})`)
                  ].join('\n');
                  if (!window.confirm(`هل تريد حذف ${testRows.total} سجل اختبار نهائياً من السيرفر؟\n\n${listText}`)) return;
+                 if (ctx.setCleanupNotice) ctx.setCleanupNotice(null);
                  const del = ctx.sbDeleteDetailed
                    ? (t, id) => ctx.sbDeleteDetailed(t, id)
                    : async (t, id) => ({ ok: ctx.sbDelete ? await ctx.sbDelete(t, id) : false, error: 'الحذف غير متاح في هذه الجلسة.' });
                  const deletedClientIds = [];
                  const deletedRequestIds = [];
                  const failures = [];
-                 // Requests first, then clients; never stop at the first
-                 // failure (2026-12-18: one stuck row blocked the rest and
-                 // the count only moved 24->23). Report every failure with
-                 // the server's own reason.
+                 let authAbort = false;
+                 const isAuthFailure = (r) => r && (r.status === 401 || r.status === 403 || r.code === '42501');
                  for (const tr of testRows.testRequests) {
+                   if (authAbort) break;
                    const r = await del('account_requests', tr.id);
                    if (r.ok) deletedRequestIds.push(tr.id);
-                   else failures.push(`طلب ${tr.shopName || tr.name || tr.id}: ${r.error || 'فشل الحذف'}`);
+                   else { failures.push(`طلب ${tr.shopName || tr.name || tr.id}: ${r.error || 'فشل الحذف'}`); if (isAuthFailure(r)) authAbort = true; }
                  }
                  for (const tc of testRows.testClients) {
+                   if (authAbort) break;
                    const linkedOrders = (orders || []).filter(o => o.clientId === tc.id);
                    if (linkedOrders.length > 0) {
                      failures.push(`عميل ${tc.name || tc.id}: مرتبط بـ${linkedOrders.length} طلب — احذف طلباته الأول أو انقلها.`);
@@ -259,7 +283,7 @@ export function renderAdminClients(ctx) {
                    }
                    const r = await del('clients', tc.id);
                    if (r.ok) deletedClientIds.push(tc.id);
-                   else failures.push(`عميل ${tc.name || tc.id}: ${r.error || 'فشل الحذف'}`);
+                   else { failures.push(`عميل ${tc.name || tc.id}: ${r.error || 'فشل الحذف'}`); if (isAuthFailure(r)) authAbort = true; }
                  }
                  if (deletedClientIds.length) setClients(prev => prev.filter(c => !deletedClientIds.includes(c.id)));
                  if (deletedRequestIds.length) setAccountRequests(prev => prev.filter(r => !deletedRequestIds.includes(r.id)));
@@ -267,7 +291,14 @@ export function renderAdminClients(ctx) {
                  if (failures.length === 0) {
                    showToast(`✓ تم تنظيف ${deletedTotal} سجل اختبار بأمان.`, 'success');
                  } else {
-                   showToast(`اتحذف ${deletedTotal} من ${testRows.total} سجل اختبار. اللي فشل:\n${failures.join('\n')}`, 'error');
+                   const firstReason = String(failures[0] || '').slice(0, 120);
+                   if (ctx.setCleanupNotice) ctx.setCleanupNotice({
+                     title: authAbort
+                       ? `⛔ الحذف اترفض بصلاحيات السيرفر فوقفنا بعد أول محاولة. اتحذف ${deletedTotal} من ${testRows.total}. سجّل خروج وادخل بالإيميل، ولو المشكلة فضلت شغّل SQL 52.`
+                       : `اتحذف ${deletedTotal} من ${testRows.total} سجل اختبار، وفشل ${failures.length}:`,
+                     details: failures
+                   });
+                   showToast(`اتحذف ${deletedTotal} من ${testRows.total}. أول سبب فشل: ${firstReason} — التفاصيل في التنبيه فوق.`, 'error');
                  }
                }}
                className="px-3 py-1 rounded-lg bg-rose-600 text-white font-extrabold"

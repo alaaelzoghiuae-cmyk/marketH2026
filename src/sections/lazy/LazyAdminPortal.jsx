@@ -91,10 +91,10 @@ export default function LazyAdminPortal({ ctx }) {
 
   return (
     <>
-      <main className="flex-1 flex flex-col">
+      <main className="flex-1 flex flex-col min-h-0 lg:h-[100dvh] lg:max-h-[100dvh] lg:overflow-hidden">
         <AdminThemeGuard />
         {sbSessionMissing && (
-          <div dir="rtl" className="bg-rose-600 text-white px-4 py-3 text-center text-[13px] font-black leading-relaxed">
+          <div dir="rtl" className="shrink-0 bg-rose-600 text-white px-4 py-3 text-center text-[13px] font-black leading-relaxed">
             ⚠️ تنبيه مهم: إنت داخل بلوحة التحكم من غير جلسة بريد إلكتروني مؤكدة — أي موافقة أو تعديل أو حذف هنا مش هيتحفظ على السيرفر وهيختفي أول ما تعمل تحديث للصفحة. سجّل خروج وادخل بالإيميل وكلمة المرور عشان شغلك يتحفظ فعلاً.
           </div>
         )}
