@@ -638,8 +638,8 @@ export function renderAdminDashboard(ctx) {
 
     // Full Expanded Sidebar Content (Fits 100vh Cleanly + Zero Vertical or Horizontal Scrollbars Ever!)
     const renderExpandedSidebar = (isMobileDrawer = false) => (
-      <div className="flex flex-col min-h-full w-full max-w-full justify-between select-none">
-        <div className="space-y-2 p-2.5 w-full max-w-full">
+      <div className="flex flex-col h-full min-h-0 w-full max-w-full select-none">
+        <div className="space-y-2 p-2.5 w-full max-w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
           {/* Top Brand + 1-Click Tuck/Collapse Button */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
             <div
@@ -805,7 +805,7 @@ export function renderAdminDashboard(ctx) {
         </div>
 
         {/* Bottom Credentials & Logout Row */}
-        <div className={"p-2.5 border-t border-line bg-surface grid gap-1.5 w-full " + (isAdminOwner ? "grid-cols-2" : "grid-cols-1")}>
+        <div className={"p-2.5 border-t border-line bg-surface grid gap-1.5 w-full shrink-0 " + (isAdminOwner ? "grid-cols-2" : "grid-cols-1")}>
           {isAdminOwner && (
           <button
             type="button"
@@ -840,7 +840,7 @@ export function renderAdminDashboard(ctx) {
 
     // Tucked / Collapsed Slim Icon Rail (70px wide, fixed full height, 1-click Expand 'فرد')
     const renderDockedIconRail = () => (
-      <div className="flex flex-col items-center justify-between min-h-full w-full py-2.5 px-1.5 select-none">
+      <div className="flex flex-col items-center justify-between h-full min-h-0 w-full py-2.5 px-1.5 select-none overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="flex flex-col items-center gap-1 w-full">
           <button
             type="button"

@@ -380,13 +380,23 @@ export function detectDuplicatePhoneClients(clients = []) {
  * Section 1.10: Detect test/live-graft rows (cli_LIVE_GRAFT, req_LIVE_SHOP*, TEST_*) safely.
  */
 const TEST_ROW_RE = /^(?:cli_LIVE_|req_LIVE_|TEST_|test_|smoke_|qa_)/i;
+// Owner-created QA rows are named "TEST فحص / TEST عميل واجهة / TEST ترقية"
+// with synthetic phones like 01000000006. A TEST-prefixed name alone is NOT
+// enough (a real shop could brand itself TEST) — require the synthetic phone
+// pattern too: Egyptian mobile whose subscriber part is mostly zeros.
+const TEST_NAME_RE = /^\s*TEST(?:\b|[_\-\s])/i;
+const TEST_PHONE_RE = /^(?:\+?20|0)?1[0125]0{5,}\d{1,3}$/;
+export function isTestAccountRow(row = {}) {
+  if (!row) return false;
+  if (TEST_ROW_RE.test(String(row.id || ''))) return true;
+  const name = String(row.shopName || row.name || '');
+  if (/\b(LIVE_GRAFT|LIVE_SHOP|TEST_USER)\b/i.test(name)) return true;
+  const phone = String(row.phone || '').replace(/[^0-9+]/g, '');
+  return TEST_NAME_RE.test(name) && TEST_PHONE_RE.test(phone);
+}
 export function detectTestAccountRows(clients = [], accountRequests = []) {
-  const testClients = (clients || []).filter(
-    (c) => c && (TEST_ROW_RE.test(String(c.id || '')) || /\b(LIVE_GRAFT|LIVE_SHOP|TEST_USER)\b/i.test(String(c.name || '')))
-  );
-  const testRequests = (accountRequests || []).filter(
-    (r) => r && (TEST_ROW_RE.test(String(r.id || '')) || /\b(LIVE_GRAFT|LIVE_SHOP|TEST_USER)\b/i.test(String(r.shopName || r.name || '')))
-  );
+  const testClients = (clients || []).filter((c) => isTestAccountRow(c));
+  const testRequests = (accountRequests || []).filter((r) => isTestAccountRow(r));
   return { testClients, testRequests, total: testClients.length + testRequests.length };
 }
 
