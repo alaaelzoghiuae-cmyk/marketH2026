@@ -701,13 +701,25 @@ main { overflow-wrap: anywhere; }
   .elz-admin-sidebar-desktop {
     position: sticky;
     top: 0;
-    height: 100dvh;
-    max-height: 100dvh;
+    /* Subtract the fixed bottom dock (pill height + bottom offset + gap)
+       so the sidebar footer (credentials/logout row) ends ABOVE the dock
+       instead of being covered by it (2026-12-18: «لسه شريط جانبي مخفي
+       من تحت بسبب شريط»). Page scroll stays natural — this only shortens
+       the sticky sidebar column, it does not cage the document. */
+    --elz-admin-dock-clearance: calc(3.25rem + max(0.75rem, env(safe-area-inset-bottom)) + 0.75rem);
+    height: calc(100dvh - var(--elz-admin-dock-clearance));
+    max-height: calc(100dvh - var(--elz-admin-dock-clearance));
     min-height: 0;
     flex-shrink: 0;
     /* Inner column owns scrolling so the bottom credentials/logout row
        stays pinned instead of being cut off below the fold. */
     overflow: hidden;
+  }
+  /* Extra breathing room at the end of the sidebar nav scroll area so the
+     last item (فريق العمل والصلاحيات) is never flush against the footer. */
+  .elz-admin-sidebar-desktop .elz-admin-sidebar-scroll {
+    padding-bottom: 1rem;
+    scroll-padding-bottom: 1rem;
   }
   .elz-admin-workspace {
     flex: 1 1 0%;
