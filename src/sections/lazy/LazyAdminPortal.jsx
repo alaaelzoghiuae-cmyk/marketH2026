@@ -91,7 +91,7 @@ export default function LazyAdminPortal({ ctx }) {
 
   return (
     <>
-      <main className="flex-1 flex flex-col min-h-0 lg:h-[100dvh] lg:max-h-[100dvh] lg:overflow-hidden">
+      <main className="flex-1 flex flex-col min-h-0">
         <AdminThemeGuard />
         {sbSessionMissing && (
           <div dir="rtl" className="shrink-0 bg-rose-600 text-white px-4 py-3 text-center text-[13px] font-black leading-relaxed">

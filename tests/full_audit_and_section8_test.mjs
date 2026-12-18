@@ -309,15 +309,28 @@ test('cleanup preflight, toast cap, sidebar banner offset (2026-12-18)', () => {
   assert.ok(!clients.includes("failures.join('\\n')"), 'cleanup must not dump per-record errors into toast');
   // Global toast cap
   assert.ok(app.includes('text.length > 240'), 'toast must be length-capped');
-  // Sidebar: shell sized by flex parent, banner cannot push it off-screen
-  assert.ok(css.includes('flex: 1 1 0%;\n    min-height: 0;\n    height: 100%;'), 'admin shell must not be 100dvh under banner');
-  assert.ok(portal.includes('lg:h-[100dvh]'), 'admin portal main must bound height');
+  // Sidebar: natural page scroll, sticky sidebar (2026-12-18 scroll freeze)
+  assert.ok(css.includes('.elz-admin-sidebar-desktop {\n    position: sticky;'), 'sidebar must be sticky, not fixed-height shell');
+  assert.ok(!portal.includes('lg:overflow-hidden'), 'admin portal must not clip page scroll');
   assert.ok(css.includes('.elz-admin-sidebar-scroll'), 'sidebar scroll area styling missing');
   // SQL 52 grants
   const sql52 = fs.readFileSync('sql/52_admin_delete_grants_clients_requests.sql', 'utf8');
   assert.ok(sql52.includes('GRANT SELECT, INSERT, UPDATE, DELETE'), 'SQL52 grant missing');
   assert.ok(sql52.includes("'clients', 'account_requests'"), 'SQL52 tables missing');
   assert.ok(!/create\s+(or\s+replace\s+)?function\s+public\.is_admin\s*\(/i.test(sql52), 'SQL52 must not redefine is_admin');
+});
+
+test('admin scroll/dock regression (2026-12-18): no fixed-height scroll cage', () => {
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  const main = fs.readFileSync('src/sections/AdminMain.jsx', 'utf8');
+  const app = fs.readFileSync('src/App.jsx', 'utf8');
+  const shellStart = css.indexOf('Natural page scroll'); const shellBlock = css.slice(shellStart, css.indexOf('@media (max-width: 1023px)', shellStart));
+  assert.ok(!shellBlock.includes('overflow: hidden;\n  }\n  .elz-admin-workspace') || shellBlock.includes('overflow: visible'), 'workspace must not clip scroll');
+  assert.ok(shellBlock.includes('.elz-admin-main-scroll {\n    overflow: visible;'), 'main area must use document scroll');
+  assert.ok(!shellBlock.includes('height: 100%;'), 'no percentage-height cage in admin shell');
+  assert.ok(main.includes('env(safe-area-inset-bottom)'), 'bottom dock must pin to viewport bottom safely');
+  assert.ok(main.includes('pb-32'), 'content needs bottom padding clear of dock');
+  assert.ok(!app.includes('#elz-admin-sidebar *::-webkit-scrollbar'), 'sidebar scrollbar must stay visible');
 });
 
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
