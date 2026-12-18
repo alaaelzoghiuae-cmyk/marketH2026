@@ -356,4 +356,12 @@ test('dock pill floats alone, no grey full-width bar (2026-12-18)', () => {
   assert.ok(css.includes('pointer-events: none;'), 'dock wrapper must be click-through');
 });
 
+test('sidebar footer buttons consistent, snug above dock (2026-12-18)', () => {
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  const main = fs.readFileSync('src/sections/AdminMain.jsx', 'utf8');
+  assert.ok((main.match(/elz-admin-sidebar-footer-btn h-9/g) || []).length === 2, 'login/logout must share equal fixed height');
+  assert.ok(main.includes('border border-rose-500/25'), 'logout needs same border box as login');
+  assert.ok(css.includes('--elz-admin-dock-clearance: calc(2.625rem + max(0.75rem, env(safe-area-inset-bottom)) + 0.25rem);'), 'dock clearance must be snug, not over-subtracted');
+});
+
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);

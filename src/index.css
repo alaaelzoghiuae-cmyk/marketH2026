@@ -706,7 +706,7 @@ main { overflow-wrap: anywhere; }
        instead of being covered by it (2026-12-18: «لسه شريط جانبي مخفي
        من تحت بسبب شريط»). Page scroll stays natural — this only shortens
        the sticky sidebar column, it does not cage the document. */
-    --elz-admin-dock-clearance: calc(3.25rem + max(0.75rem, env(safe-area-inset-bottom)) + 0.75rem);
+    --elz-admin-dock-clearance: calc(2.625rem + max(0.75rem, env(safe-area-inset-bottom)) + 0.25rem);
     height: calc(100dvh - var(--elz-admin-dock-clearance));
     max-height: calc(100dvh - var(--elz-admin-dock-clearance));
     min-height: 0;
