@@ -1216,7 +1216,7 @@ export function renderAdminDashboard(ctx) {
 
           {/* SINGLE MAIN SCROLL AREA (100% remaining viewport height, zero competing scrollbars) */}
           <div id="elz-admin-main-scroll" className="elz-admin-main-scroll">
-            <div className="w-full max-w-[1480px] mx-auto p-3 sm:p-5 pb-24 min-w-0">
+            <div className="w-full max-w-[1480px] mx-auto p-3 sm:p-5 pb-32 min-w-0">
             {adminSession?.authMode !== 'supabase' && (
               <div className="mb-4 rounded-2xl bg-amber-500/12 border border-amber-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 font-bold">
@@ -1706,7 +1706,7 @@ export function renderAdminDashboard(ctx) {
         />
 
         {/* Sleek Responsive Floating Bottom Bar & Scrollable Mobile Popup (Zero Clipping on Any Phone!) */}
-        <div className="fixed bottom-3 inset-x-0 px-2.5 z-40 flex flex-col items-center pointer-events-none">
+        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-0 px-2.5 z-40 flex flex-col items-center pointer-events-none">
           {/* Pop-up Directory of All Pages — Bounded Height & Scrollable on Mobile */}
           {floatingBottomMenuOpen && (
             <>

@@ -689,19 +689,20 @@ main { overflow-wrap: anywhere; }
 }
 
 @media (min-width: 1024px) {
+  /* Natural page scroll (2026-12-18 regression): the fixed-height
+     100dvh shell + inner scroll container froze scrolling entirely on
+     the owner's viewport and left the bottom dock floating over a
+     clipped page. The document scrolls; the sidebar is sticky with
+     its own independent scroll; the header sticks under it. */
   .elz-admin-shell {
-    /* 100% of the flex parent, NOT 100dvh: the no-session banner above
-       the shell otherwise pushes the sidebar bottom off-screen
-       (2026-12-18: last nav item hidden under a white bar). */
-    flex: 1 1 0%;
-    min-height: 0;
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden;
+    align-items: flex-start;
+    overflow: visible;
   }
   .elz-admin-sidebar-desktop {
-    height: 100%;
-    max-height: 100%;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    max-height: 100dvh;
     min-height: 0;
     flex-shrink: 0;
     /* Inner column owns scrolling so the bottom credentials/logout row
@@ -711,20 +712,16 @@ main { overflow-wrap: anywhere; }
   .elz-admin-workspace {
     flex: 1 1 0%;
     min-width: 0;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: visible;
+  }
+  .elz-admin-workspace > header {
+    position: sticky;
+    top: 0;
   }
   .elz-admin-main-scroll {
-    flex: 1 1 0%;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior-y: contain;
-    scroll-behavior: smooth;
+    overflow: visible;
   }
 }
 

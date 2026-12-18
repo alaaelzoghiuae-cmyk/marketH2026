@@ -12028,18 +12028,10 @@ return (
           width: 100% !important;
           overflow-x: clip !important;
         }
-        #elz-admin-sidebar,
-        #elz-admin-sidebar *,
-        #elz-admin-sidebar-mobile,
-        #elz-admin-sidebar-mobile *,
         .no-scrollbar {
           -ms-overflow-style: none !important;
           scrollbar-width: none !important;
         }
-        #elz-admin-sidebar::-webkit-scrollbar,
-        #elz-admin-sidebar *::-webkit-scrollbar,
-        #elz-admin-sidebar-mobile::-webkit-scrollbar,
-        #elz-admin-sidebar-mobile *::-webkit-scrollbar,
         .no-scrollbar::-webkit-scrollbar {
           display: none !important;
           width: 0px !important;
