@@ -60,6 +60,31 @@ test('1.9 & 1.10: Duplicate phone detector & TEST row detector work safely witho
   assert.equal(testRows.total, 2);
 });
 
+test('1.10b: TEST-prefixed QA clients with synthetic phones are detected; real TEST-branded shop is not', () => {
+  const rows = detectTestAccountRows([
+    { id: 'cli_111', name: 'TEST فحص', phone: '01000000006' },
+    { id: 'cli_222', name: 'TEST عميل واجهة', phone: '01000000011' },
+    { id: 'cli_333', name: 'TEST ترقية', phone: '01000000013' },
+    { id: 'cli_444', name: 'TEST Mobile Store', phone: '01028803473' },
+    { id: 'cli_555', name: 'عبد الرحمن حسين الزغي', phone: '01028803473' }
+  ], []);
+  assert.equal(rows.testClients.length, 3);
+  assert.equal(rows.total, 3);
+});
+
+test('1.10c: delete failures surface server reason, permanent refusals stop re-queueing, cleanup continues past failures', () => {
+  const appSrc = fs.readFileSync('src/App.jsx', 'utf8');
+  assert.ok(appSrc.includes('const sbDeleteDetailed'), 'Missing detailed delete helper');
+  assert.ok(appSrc.includes('permanentDeleteErrors'), 'Flush still re-queues permanent delete refusals forever');
+  assert.ok(appSrc.includes('42501'), 'Delete error does not classify permission-denied');
+  const clientsSrc = fs.readFileSync('src/sections/AdminClients.jsx', 'utf8');
+  assert.ok(!clientsSrc.includes('فشل حذف سجل اختبار على السيرفر — توقف التنظيف'), 'Cleanup still stops at first failure');
+  assert.ok(clientsSrc.includes('sbDeleteDetailed'), 'Cleanup does not use detailed delete errors');
+  assert.ok(!clientsSrc.includes('bg-surface hover:bg-surface text-white'), 'White invisible preview pill still present');
+  const mainSrc = fs.readFileSync('src/sections/AdminMain.jsx', 'utf8');
+  assert.ok(mainSrc.includes('flex-1 min-h-0 overflow-y-auto'), 'Sidebar nav does not own scrolling / bottom row can be cut off');
+});
+
 // 2. Section 2: Karambo Matching, Tax & Ceiling Regression Tests
 test('2.1: iPhone Air 2 = 2,490 EGP false match is IMPOSSIBLE (unreleased + floor + family/variant)', () => {
   assert.equal(isUnreleasedPhone('iPhone Air 2', new Date('2026-12-16T00:00:00Z')), true);

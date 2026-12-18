@@ -222,31 +222,63 @@ export function renderAdminClients(ctx) {
          </div>
        )}
        {testRows.total > 0 && (
-         <div className="flex flex-wrap items-center justify-between gap-2 bg-surface rounded-xl p-2.5 border border-line">
-           <div>
-             <span className="font-extrabold text-fg">سجلات اختبار مرصودة (cli_LIVE / req_LIVE / TEST): </span>
-             <span className="font-mono text-muted">{testRows.testClients.length} عميل، {testRows.testRequests.length} طلب</span>
+         <div className="bg-surface rounded-xl p-2.5 border border-line space-y-2">
+           <div className="flex flex-wrap items-center justify-between gap-2">
+             <div>
+               <span className="font-extrabold text-fg">سجلات اختبار مرصودة (cli_LIVE / req_LIVE / TEST): </span>
+               <span className="font-mono text-muted">{testRows.testClients.length} عميل، {testRows.testRequests.length} طلب</span>
+             </div>
+             <button
+               type="button"
+               onClick={async () => {
+                 const listText = [
+                   ...testRows.testClients.map(c => `عميل: ${c.name || ''} (${c.phone || c.id})`),
+                   ...testRows.testRequests.map(r => `طلب: ${r.shopName || r.name || ''} (${r.phone || r.id})`)
+                 ].join('\n');
+                 if (!window.confirm(`هل تريد حذف ${testRows.total} سجل اختبار نهائياً من السيرفر؟\n\n${listText}`)) return;
+                 const del = ctx.sbDeleteDetailed
+                   ? (t, id) => ctx.sbDeleteDetailed(t, id)
+                   : async (t, id) => ({ ok: ctx.sbDelete ? await ctx.sbDelete(t, id) : false, error: 'الحذف غير متاح في هذه الجلسة.' });
+                 const deletedClientIds = [];
+                 const deletedRequestIds = [];
+                 const failures = [];
+                 // Requests first, then clients; never stop at the first
+                 // failure (2026-12-18: one stuck row blocked the rest and
+                 // the count only moved 24->23). Report every failure with
+                 // the server's own reason.
+                 for (const tr of testRows.testRequests) {
+                   const r = await del('account_requests', tr.id);
+                   if (r.ok) deletedRequestIds.push(tr.id);
+                   else failures.push(`طلب ${tr.shopName || tr.name || tr.id}: ${r.error || 'فشل الحذف'}`);
+                 }
+                 for (const tc of testRows.testClients) {
+                   const linkedOrders = (orders || []).filter(o => o.clientId === tc.id);
+                   if (linkedOrders.length > 0) {
+                     failures.push(`عميل ${tc.name || tc.id}: مرتبط بـ${linkedOrders.length} طلب — احذف طلباته الأول أو انقلها.`);
+                     continue;
+                   }
+                   const r = await del('clients', tc.id);
+                   if (r.ok) deletedClientIds.push(tc.id);
+                   else failures.push(`عميل ${tc.name || tc.id}: ${r.error || 'فشل الحذف'}`);
+                 }
+                 if (deletedClientIds.length) setClients(prev => prev.filter(c => !deletedClientIds.includes(c.id)));
+                 if (deletedRequestIds.length) setAccountRequests(prev => prev.filter(r => !deletedRequestIds.includes(r.id)));
+                 const deletedTotal = deletedClientIds.length + deletedRequestIds.length;
+                 if (failures.length === 0) {
+                   showToast(`✓ تم تنظيف ${deletedTotal} سجل اختبار بأمان.`, 'success');
+                 } else {
+                   showToast(`اتحذف ${deletedTotal} من ${testRows.total} سجل اختبار. اللي فشل:\n${failures.join('\n')}`, 'error');
+                 }
+               }}
+               className="px-3 py-1 rounded-lg bg-rose-600 text-white font-extrabold"
+             >
+               تنظيف سجلات الاختبار ({testRows.total})
+             </button>
            </div>
-           <button
-             type="button"
-             onClick={async () => {
-               if (!window.confirm(`هل تريد حذف ${testRows.total} سجل اختبار نهائياً من السيرفر؟`)) return;
-               for (const tc of testRows.testClients) {
-                 const ok = ctx.sbDelete ? await ctx.sbDelete('clients', tc.id) : false;
-                 if (!ok) { showToast('فشل حذف سجل اختبار على السيرفر — توقف التنظيف.', 'error'); return; }
-               }
-               for (const tr of testRows.testRequests) {
-                 const ok = ctx.sbDelete ? await ctx.sbDelete('account_requests', tr.id) : false;
-                 if (!ok) { showToast('فشل حذف طلب اختبار على السيرفر — توقف التنظيف.', 'error'); return; }
-               }
-               setClients(prev => prev.filter(c => !testRows.testClients.some(tc => tc.id === c.id)));
-               setAccountRequests(prev => prev.filter(r => !testRows.testRequests.some(tr => tr.id === r.id)));
-               showToast(`✓ تم تنظيف ${testRows.total} سجل اختبار بأمان.`, 'success');
-             }}
-             className="px-3 py-1 rounded-lg bg-rose-600 text-white font-extrabold"
-           >
-             تنظيف سجلات الاختبار ({testRows.total})
-           </button>
+           <ul className="text-[11px] font-bold text-muted space-y-0.5">
+             {testRows.testClients.map(c => <li key={`tc-${c.id}`}>عميل اختبار: {c.name} · <span className="font-mono">{c.phone || c.id}</span></li>)}
+             {testRows.testRequests.map(r => <li key={`tr-${r.id}`}>طلب اختبار: {r.shopName || r.name} · <span className="font-mono">{r.phone || r.id}</span></li>)}
+           </ul>
          </div>
        )}
      </div>
@@ -606,7 +638,7 @@ export function renderAdminClients(ctx) {
  <button
  type="button"
  onClick={() => handleSwitchRole(selectedClient.id)}
- className="px-3 py-1.5 rounded-xl bg-surface hover:bg-surface text-white text-xs font-bold flex items-center gap-1"
+ className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-bold flex items-center gap-1 shrink-0"
  title="معاينة المتجر بحساب هذا العميل"
  >
  <Eye className="w-3.5 h-3.5 text-[#2997FF]" />

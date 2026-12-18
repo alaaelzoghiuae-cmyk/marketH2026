@@ -698,9 +698,9 @@ main { overflow-wrap: anywhere; }
     height: 100dvh;
     max-height: 100dvh;
     flex-shrink: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior-y: contain;
+    /* Inner column owns scrolling so the bottom credentials/logout row
+       stays pinned instead of being cut off below the fold. */
+    overflow: hidden;
   }
   .elz-admin-workspace {
     flex: 1 1 0%;
