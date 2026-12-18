@@ -294,4 +294,30 @@ test('notification labels age with real timestamps (no frozen الآن)', () => 
   assert.equal(formatNotificationTime({ time: 'الآن' }, [], now), '');
 });
 
+
+test('cleanup preflight, toast cap, sidebar banner offset (2026-12-18)', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8');
+  const clients = fs.readFileSync('src/sections/AdminClients.jsx', 'utf8');
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  const portal = fs.readFileSync('src/sections/lazy/LazyAdminPortal.jsx', 'utf8');
+  // Preflight exists and cleanup calls it before any delete attempt
+  assert.ok(app.includes('checkAdminDeleteSession'), 'missing delete-session preflight');
+  const preIdx = clients.indexOf('checkAdminDeleteSession');
+  const delIdx = clients.indexOf("del('account_requests'");
+  assert.ok(preIdx > -1 && delIdx > preIdx, 'preflight must run before first delete');
+  assert.ok(clients.includes('authAbort'), 'cleanup must abort on first auth failure');
+  assert.ok(!clients.includes("failures.join('\\n')"), 'cleanup must not dump per-record errors into toast');
+  // Global toast cap
+  assert.ok(app.includes('text.length > 240'), 'toast must be length-capped');
+  // Sidebar: shell sized by flex parent, banner cannot push it off-screen
+  assert.ok(css.includes('flex: 1 1 0%;\n    min-height: 0;\n    height: 100%;'), 'admin shell must not be 100dvh under banner');
+  assert.ok(portal.includes('lg:h-[100dvh]'), 'admin portal main must bound height');
+  assert.ok(css.includes('.elz-admin-sidebar-scroll'), 'sidebar scroll area styling missing');
+  // SQL 52 grants
+  const sql52 = fs.readFileSync('sql/52_admin_delete_grants_clients_requests.sql', 'utf8');
+  assert.ok(sql52.includes('GRANT SELECT, INSERT, UPDATE, DELETE'), 'SQL52 grant missing');
+  assert.ok(sql52.includes("'clients', 'account_requests'"), 'SQL52 tables missing');
+  assert.ok(!/create\s+(or\s+replace\s+)?function\s+public\.is_admin\s*\(/i.test(sql52), 'SQL52 must not redefine is_admin');
+});
+
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
