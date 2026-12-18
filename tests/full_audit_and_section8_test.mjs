@@ -333,4 +333,16 @@ test('admin scroll/dock regression (2026-12-18): no fixed-height scroll cage', (
   assert.ok(!app.includes('#elz-admin-sidebar *::-webkit-scrollbar'), 'sidebar scrollbar must stay visible');
 });
 
+test('sidebar bottom clear of dock (2026-12-18): sticky height subtracts dock clearance', () => {
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  const shellStart = css.indexOf('Natural page scroll'); const shellBlock = css.slice(shellStart, css.indexOf('@media (max-width: 1023px)', shellStart));
+  assert.ok(shellBlock.includes('--elz-admin-dock-clearance:'), 'dock clearance variable missing');
+  assert.ok(shellBlock.includes('height: calc(100dvh - var(--elz-admin-dock-clearance));'), 'sidebar height must subtract dock clearance');
+  assert.ok(shellBlock.includes('max-height: calc(100dvh - var(--elz-admin-dock-clearance));'), 'sidebar max-height must subtract dock clearance');
+  assert.ok(!/\.elz-admin-sidebar-desktop \{[^}]*height: 100dvh;/.test(shellBlock), 'sidebar must not be full 100dvh (dock covers its footer)');
+  assert.ok(shellBlock.includes('.elz-admin-sidebar-desktop .elz-admin-sidebar-scroll'), 'sidebar scroll bottom padding missing');
+  // Page scroll must stay natural (no PR #39 cage regression)
+  assert.ok(shellBlock.includes('.elz-admin-main-scroll {\n    overflow: visible;'), 'main area must keep document scroll');
+});
+
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
