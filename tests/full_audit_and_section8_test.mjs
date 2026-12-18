@@ -364,4 +364,18 @@ test('sidebar footer buttons consistent, snug above dock (2026-12-18)', () => {
   assert.ok(css.includes('--elz-admin-dock-clearance: calc(2.625rem + max(0.75rem, env(safe-area-inset-bottom)) + 0.25rem);'), 'dock clearance must be snug, not over-subtracted');
 });
 
+test('team management works for email (JWT) owner, not only legacy username (2026-12-18)', () => {
+  const app = fs.readFileSync('src/App.jsx', 'utf8');
+  const main = fs.readFileSync('src/sections/AdminMain.jsx', 'utf8');
+  const sql = fs.readFileSync('sql/53_team_management_jwt_owner.sql', 'utf8');
+  assert.ok(app.includes("admin_users_list_jwt") && app.includes("admin_user_save_jwt") && app.includes("admin_user_delete_jwt"), 'JWT team RPCs must be wired');
+  assert.ok(app.includes('teamAuthReady'), 'team auth preflight missing');
+  assert.ok(app.includes('sql53_missing'), 'missing-SQL-53 must be reported clearly');
+  assert.ok(main.includes('teamReady'), 'team page must warn before form fill when not owner session');
+  assert.ok(sql.includes("role = 'owner'") && sql.includes('auth.uid()'), 'SQL53 must verify owner via admin_profiles');
+  assert.ok(sql.includes('revoke all on function public.admin_user_save_jwt'), 'JWT save RPC must not be anon-callable');
+  assert.ok(main.includes('أكّد الحذف') && main.includes('تعديل'), 'team list must keep edit + confirmed delete');
+});
+
+
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
