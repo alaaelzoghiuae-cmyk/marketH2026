@@ -2750,7 +2750,8 @@ const TEAM_ROLE_PRESETS = [
 ];
 
 export function renderAdminTeam(ctx) {
-  const { teamUsers, teamLoading, teamForm, setTeamForm, teamDeleteId, setTeamDeleteId, loadTeamUsers, saveTeamUser, deleteTeamUser, toggleTeamUserActive } = ctx;
+  const { teamUsers, teamLoading, teamForm, setTeamForm, teamDeleteId, setTeamDeleteId, loadTeamUsers, saveTeamUser, deleteTeamUser, toggleTeamUserActive, teamAuthReady } = ctx;
+  const teamReady = typeof teamAuthReady === 'function' ? teamAuthReady() : true;
   const blankForm = { id: '', username: '', displayName: '', roleLabel: '', permissions: [], isActive: true, newPassword: '' };
   const togglePerm = (tabId) => {
     const cur = Array.isArray(teamForm.permissions) ? teamForm.permissions : [];
@@ -2778,7 +2779,7 @@ export function renderAdminTeam(ctx) {
           </h2>
           <p className="text-[11px] text-muted mt-1">اعمل حساب دخول لكل موظف وحدد بنفسك الأقسام اللي يقدر يشوفها ويشتغل عليها في الداشبورد. حسابك انت (المالك) صلاحياته كاملة دايمًا وبرّه النظام ده.</p>
         </div>
-        {!teamForm && (
+        {!teamForm && teamReady && (
           <button
             type="button"
             onClick={() => setTeamForm(blankForm)}
@@ -2789,6 +2790,13 @@ export function renderAdminTeam(ctx) {
           </button>
         )}
       </div>
+
+      {!teamReady && (
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl px-4 py-3 text-[11px] text-fg flex items-start gap-2">
+          <Shield className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <span>إدارة الفريق محتاجة تسجيل دخول بحساب المالك نفسه — سجّل خروج وادخل <b>بالإيميل وكلمة المرور</b> (أو اسم مستخدم المالك)، وبعدين ارجع هنا. الموظفين العاديين مبيقدروش يديروا الفريق.</span>
+        </div>
+      )}
 
       <AdminAdvancedRolesStudio
         siteSettings={ctx.siteSettings}
