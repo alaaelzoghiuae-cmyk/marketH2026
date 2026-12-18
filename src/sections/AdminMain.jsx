@@ -805,7 +805,7 @@ export function renderAdminDashboard(ctx) {
         </div>
 
         {/* Bottom Credentials & Logout Row */}
-        <div className={"p-2.5 border-t border-line bg-surface grid gap-1.5 w-full shrink-0 " + (isAdminOwner ? "grid-cols-2" : "grid-cols-1")}>
+        <div className={"elz-admin-sidebar-footer px-2.5 pt-2 pb-2 border-t border-line bg-surface grid gap-1.5 w-full shrink-0 " + (isAdminOwner ? "grid-cols-2" : "grid-cols-1")}>
           {isAdminOwner && (
           <button
             type="button"
@@ -814,9 +814,9 @@ export function renderAdminDashboard(ctx) {
               setAdminNewPassword(adminCredentials.password);
               setAdminSecurityModalOpen(true);
             }}
-            className="py-1.5 px-2 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg text-[10.5px] font-extrabold flex items-center justify-center gap-1 transition"
+            className="elz-admin-sidebar-footer-btn h-9 px-2 rounded-xl bg-surface2 hover:border-[#0071E3] border border-line text-fg text-[11px] font-extrabold flex items-center justify-center gap-1.5 leading-none transition"
           >
-            <Lock className="w-3 h-3 text-[#0066CC]" />
+            <Lock className="w-3.5 h-3.5 shrink-0 text-[#0066CC] dark:text-[#2997FF]" />
             <span>الدخول</span>
           </button>
           )}
@@ -829,9 +829,9 @@ export function renderAdminDashboard(ctx) {
               switchPortal('storefront');
               showToast('تم قفل لوحة التحكم والعودة للمتجر.', 'info');
             }}
-            className="py-1.5 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 text-rose-500 hover:text-white text-[10.5px] font-extrabold flex items-center justify-center gap-1 transition"
+            className="elz-admin-sidebar-footer-btn h-9 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 border border-rose-500/25 hover:border-rose-600 text-rose-500 hover:text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 leading-none transition"
           >
-            <LogOut className="w-3 h-3" />
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span>خروج</span>
           </button>
         </div>
