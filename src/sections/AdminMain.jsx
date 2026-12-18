@@ -1706,12 +1706,12 @@ export function renderAdminDashboard(ctx) {
         />
 
         {/* Sleek Responsive Floating Bottom Bar & Scrollable Mobile Popup (Zero Clipping on Any Phone!) */}
-        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-0 px-2.5 z-40 flex flex-col items-center pointer-events-none">
+        <div className="elz-admin-dock-wrap fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-fit max-w-[calc(100vw-1.25rem)] z-40 flex flex-col items-center pointer-events-none bg-transparent">
           {/* Pop-up Directory of All Pages — Bounded Height & Scrollable on Mobile */}
           {floatingBottomMenuOpen && (
             <>
               <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[-1] pointer-events-auto" onClick={() => setFloatingBottomMenuOpen(false)} />
-              <div className="pointer-events-auto mb-2 w-full max-w-[660px] max-h-[70vh] rounded-3xl bg-surface dark:bg-[#1D1D1F] border-2 border-[#0071E3]/50 shadow-2xl flex flex-col overflow-hidden">
+              <div className="pointer-events-auto mb-2 w-[min(660px,calc(100vw-1.25rem))] max-h-[70vh] rounded-3xl bg-surface dark:bg-[#1D1D1F] border-2 border-[#0071E3]/50 shadow-2xl flex flex-col overflow-hidden">
                 <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-line bg-surface dark:bg-[#1D1D1F]">
                   <span className="font-black text-xs sm:text-sm text-fg truncate">🧭 جميع صفحات الداشبورد</span>
                   <div className="flex items-center gap-1.5 shrink-0">

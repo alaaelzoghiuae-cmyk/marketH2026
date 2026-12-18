@@ -737,6 +737,20 @@ main { overflow-wrap: anywhere; }
   }
 }
 
+/* Floating shortcut dock: pill only, NO full-width grey bar behind it
+   (2026-12-18 owner: «خلي شريط الاختصارات الاسود يظهر من غير الشريط
+   الرمادي الي مكمله»). Wrapper is fit-content + transparent and
+   click-through; only the pill itself receives pointer events. */
+.elz-admin-dock-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+.elz-admin-dock-wrap > div:last-child {
+  pointer-events: auto;
+}
+
 @media (max-width: 1023px) {
   .elz-admin-workspace {
     flex: 1 1 0%;

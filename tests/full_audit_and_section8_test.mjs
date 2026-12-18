@@ -345,4 +345,15 @@ test('sidebar bottom clear of dock (2026-12-18): sticky height subtracts dock cl
   assert.ok(shellBlock.includes('.elz-admin-main-scroll {\n    overflow: visible;'), 'main area must keep document scroll');
 });
 
+test('dock pill floats alone, no grey full-width bar (2026-12-18)', () => {
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  const main = fs.readFileSync('src/sections/AdminMain.jsx', 'utf8');
+  assert.ok(main.includes('elz-admin-dock-wrap fixed'), 'dock wrapper class missing');
+  assert.ok(main.includes('left-1/2 -translate-x-1/2 w-fit'), 'dock wrapper must be fit-content centered, not full-width');
+  assert.ok(!main.includes('inset-x-0 px-2.5 z-40 flex flex-col items-center pointer-events-none'), 'dock wrapper must not span full width');
+  assert.ok(css.includes('.elz-admin-dock-wrap {'), 'dock wrap CSS missing');
+  assert.ok(css.includes('background: transparent !important;'), 'dock wrapper must be transparent');
+  assert.ok(css.includes('pointer-events: none;'), 'dock wrapper must be click-through');
+});
+
 console.log(`\nALL ${passed} FULL AUDIT & SECTION 8 TESTS PASSED ✓`);
