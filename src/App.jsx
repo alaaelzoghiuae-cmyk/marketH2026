@@ -512,6 +512,7 @@ const [clientTab, setClientTab] = useState(() => {
     try { return isSellHash(window.location.hash) ? 'sell' : 'home'; } catch { return 'home'; }
   });
 const [sellSettingsSettled, setSellSettingsSettled] = useState(false);
+const [sellSessionOpen, setSellSessionOpen] = useState(false); // marketplace list rendered this session -> detail clicks never exit
 // Leaving the marketplace tab must clear its #/sell hash — otherwise the
 // URL (and the lazy marketplace host) stay stuck on "sell" forever.
 useEffect(() => {
@@ -2259,7 +2260,7 @@ const mergeServerWithLocal = (sliceKey, currentLocalArray, serverRows, allowEmpt
   };
 const STATIC_SESSION_TABLES = new Set([
     'spare_parts', 'mobile_models', 'brands', 'pricing_groups',
-    'store_ads', 'showcase_bars', 'promo_codes', 'auto_templates', 'site_settings'
+    'store_ads', 'showcase_bars', 'promo_codes', 'auto_templates' /* site_settings NEVER cached: a stale enableMarketplace=false copy kicked visitors out of listing details (2026-12-19) */
   ]);
 const SESSION_CACHE_PREFIX = 'elzoghbi_lcache_v31_';
 try {
@@ -3897,6 +3898,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
             };
             if (prevSlicesRef.current) prevSlicesRef.current.siteSettings = mergedSettings;
             setSiteSettings(mergedSettings);
+            setSellSettingsSettled(true); // only a real server settings row settles the sell guard
             try { window.localStorage.setItem('elzoghbi_v2_siteSettings', JSON.stringify(mergedSettings)); } catch (e) {}
           }
           if (cfgRow.credentials && typeof cfgRow.credentials === 'object' && cfgRow.credentials.username) {
@@ -4065,7 +4067,6 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
 
       // Immediately unlock the UI so the user sees the real ads & products in ~0.3s!
       setIsInitialCloudBooting(false);
-      setSellSettingsSettled(true);
       setCloudSyncStatus('cloud_synced');
       hasCloudInitialPullCompletedRef.current = true;
 
@@ -4219,8 +4220,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
 
       if (!silent) showToast('تمت مزامنة وتحديث كافة الجداول من السيرفر بنجاح ✓', 'success');
     } catch (err) {
-      setIsInitialCloudBooting(false);
-      setSellSettingsSettled(true);
+      setIsInitialCloudBooting(false); // settings unknown -> sell guard keeps waiting, never kicks on a failed pull
       hasCloudInitialPullCompletedRef.current = true;
     }
   };
@@ -11644,6 +11644,9 @@ const submitStoreAnswer = async (qId, ansObj) => {
   return true;
 };
 useEffect(() => {
+  if (clientTab === 'sell' && (siteSettings?.enableMarketplace || (adminAuthenticated && sellAdminPreview))) setSellSessionOpen(true);
+}, [clientTab, siteSettings?.enableMarketplace, adminAuthenticated, sellAdminPreview]);
+useEffect(() => {
   const parseSellHash = () => {
     const hash = window.location.hash || '';
     if (!isSellHash(hash)) return;
@@ -11657,7 +11660,8 @@ useEffect(() => {
       enableMarketplace: siteSettings?.enableMarketplace,
       adminAuthenticated,
       sellAdminPreview,
-      settingsSettled: sellSettingsSettled
+      settingsSettled: sellSettingsSettled,
+      sellSessionOpen
     });
     if (decision === 'sell' || decision === 'wait') { setClientTab('sell'); return; }
     // Marketplace genuinely disabled (settings settled): never leave a
@@ -11668,7 +11672,7 @@ useEffect(() => {
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
   return () => window.removeEventListener('hashchange', parseSellHash);
-}, [siteSettings?.enableMarketplace, adminAuthenticated, sellAdminPreview, sellSettingsSettled]);
+}, [siteSettings?.enableMarketplace, adminAuthenticated, sellAdminPreview, sellSettingsSettled, sellSessionOpen]);
 // Safety net: if the settings pull never settles, stop waiting after 10s so
 // a genuinely hidden marketplace still redirects home instead of hanging.
 useEffect(() => {
@@ -12260,8 +12264,8 @@ return (
             {clientTab === 'checkout' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل صفحة إتمام الطلب..." />}><LazyCheckout ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'account' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل حسابك..." />}><LazyAccount ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'karambo' && renderKaramboPage()}
-            {clientTab === 'sell' && (siteSettings?.enableMarketplace || (adminAuthenticated && sellAdminPreview)) && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
-            {clientTab === 'sell' && !siteSettings?.enableMarketplace && !(adminAuthenticated && sellAdminPreview) && !sellSettingsSettled && <PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}
+            {clientTab === 'sell' && (siteSettings?.enableMarketplace || sellSessionOpen || (adminAuthenticated && sellAdminPreview)) && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
+            {clientTab === 'sell' && !siteSettings?.enableMarketplace && !sellSessionOpen && !(adminAuthenticated && sellAdminPreview) && !sellSettingsSettled && <PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}
             {clientTab === 'cms_page' && (() => {
               const allPages = Array.isArray(siteSettings?.cmsPages) && siteSettings.cmsPages.length > 0 ? siteSettings.cmsPages : DEFAULT_CMS_PAGES;
               const pg = allPages.find((p) => p.slug === activeCmsPageSlug && p.status === 'published');
