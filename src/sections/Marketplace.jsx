@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, ShieldAlert, MessageCircle, Flag, MapPin, Smartphone, Plus, Upload, Check, Loader2, Star, Clock, Pencil, BadgeCheck, ChevronLeft, FileText, Eye, EyeOff } from 'lucide-react';
 import { compressImageFile } from '../lib/imageCompress.js';
 import { MP_CLAUSES, MP_SAFETY_TIPS, MP_SAFETY_TITLE, MP_DISCLAIMER, MP_TERMS_SECTIONS, MP_LEGAL_NOTE, MP_TERMS_VERSION } from '../data/marketplaceTerms.js';
+import { sellDetailHash, sellListHash } from '../lib/marketplaceRoute.js';
 
 // ----------------------------------------------------------------------------- constants
 export const STATUS_META = {
@@ -396,8 +397,8 @@ export function MarketplacePage({ sbUrl, sbKey, currentClient, openLogin, showTo
 
   const m = /#\/sell\/(\d+)/.exec(route || '');
   const detailId = m ? Number(m[1]) : null;
-  const open = (l) => { window.location.hash = `#/sell/${l.public_id}`; window.scrollTo({ top: 0 }); };
-  const back = () => { window.location.hash = '#/sell'; };
+  const open = (l) => { window.location.hash = sellDetailHash(l.public_id, window.location.hash); window.scrollTo({ top: 0 }); };
+  const back = () => { window.location.hash = sellListHash(window.location.hash); };
 
   const filtered = useMemo(() => {
     let a = (rows || []).filter((l) => {
@@ -470,7 +471,7 @@ export function MarketplacePage({ sbUrl, sbKey, currentClient, openLogin, showTo
             : <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">{filtered.map((l) => <ListingCard key={l.id} l={l} onOpen={open} />)}</div>}
         </section>
       )}
-      <MarketTermsModal open={termsOpen} onClose={() => { setTermsOpen(false); if (/terms/.test(window.location.hash)) window.location.hash = '#/sell'; }} />
+      <MarketTermsModal open={termsOpen} onClose={() => { setTermsOpen(false); if (/terms/.test(window.location.hash)) window.location.hash = sellListHash(window.location.hash); }} />
     </div>
   );
 }
