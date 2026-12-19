@@ -68,8 +68,9 @@ const REASON_MAP = {
 function mapResult(resp, action) {
   if (!resp.ok) {
     const code = String(resp.json?.code || resp.status);
-    console.error('[marketplace]', action, 'rpc_http', code);
+    console.error('[marketplace]', action, 'rpc_http', code, String(resp.json?.message || '').slice(0, 200));
     if (code === 'PGRST202' || resp.status === 404) return [503, NOT_READY];
+    if (['23502', '23514', '22P02', '22001'].includes(code)) return [400, 'بيانات الإعلان ناقصة أو غير صالحة — راجع الحقول وحاول تاني'];
     return [500, 'تعذر تنفيذ العملية الآن — جرّب تاني بعد شوية'];
   }
   const reason = resp.json && resp.json.ok === false ? String(resp.json.reason || '') : '';
@@ -299,6 +300,14 @@ export default async function handler(req, res) {
       if (!body.image) return send(400, { ok: false, error: 'صورة الجهاز مطلوبة' });
       const img = validateImageDataUrl(body.image);
       if (img.error) return send(400, { ok: false, error: img.error });
+      // marketplace_listings.defects/description/area are NOT NULL in the
+      // live DB and the RPC NULLIFs empty strings, so an ad with those
+      // optional fields left blank crashed with 23502 (generic toast).
+      // Fill sensible defaults here so submission works even before
+      // SQL 57 relaxes the columns; admin can edit before approving.
+      v.value.defects = v.value.defects || 'لا يوجد عيوب مذكورة';
+      v.value.description = v.value.description || v.value.title;
+      v.value.area = v.value.area || v.value.city;
       const r = await rpc('mp_submit_listing_v2', {
         p_token: token, p_payload: v.value, p_image_data_url: img.dataUrl,
         p_terms: { version: TERMS_VERSION, clauses: Array.isArray(body.clauses) ? body.clauses.map((x) => x === true) : [] },
