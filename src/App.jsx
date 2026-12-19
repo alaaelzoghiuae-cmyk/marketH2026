@@ -6,7 +6,7 @@ import { matchesSmartArabicQuery } from './lib/smartCommerce.js';
 import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
-import { isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
+import { backSentinelDecision, isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
 const LazyCheckout = lazy(() => import('./sections/lazy/LazyCheckout.jsx'));
@@ -11260,7 +11260,10 @@ const backCandidates = [
     [newPartModalOpen, () => setNewPartModalOpen(false)],
     [newModelModalOpen, () => setNewModelModalOpen(false)],
     [appPortal === 'admin' && adminTab !== 'overview', () => setAdminTab('overview')],
-    [appPortal !== 'admin' && clientTab !== 'home' && clientTab !== 'store', () => setClientTab('home')]
+    // Hash-routed tabs (sell/karambo) navigate by fragment and get real
+    // history entries; arming the sentinel for them only added a duplicate
+    // entry and made fragment popstates look like Back presses.
+    [appPortal !== 'admin' && clientTab !== 'home' && clientTab !== 'store' && clientTab !== 'sell' && clientTab !== 'karambo', () => setClientTab('home')]
   ];
 const backAction = (backCandidates.find(c => c[0]) || [])[1] || null;
 const backActionRef = React.useRef(null);
@@ -11277,7 +11280,19 @@ useEffect(() => {
   }, [canGoBackInApp]);
 useEffect(() => {
     const onPop = () => {
-      if (!hasBackSentinelRef.current) return;
+      // Fragment navigation inside hash-routed tabs (#/sell -> #/sell/8)
+      // also fires popstate in Chrome. That is NOT a Back press: running
+      // the back action here kicked every listing-detail click home
+      // (Ala, 2026-12-19). The hash router owns those transitions.
+      const decision = backSentinelDecision({ hash: window.location.hash || '', sentinelArmed: hasBackSentinelRef.current });
+      if (decision === 'ignore') { hasBackSentinelRef.current = false; return; }
+      if (decision === 'pass') return;
+      if (decision === 'sync-home') {
+        const syncAction = backActionRef.current;
+        if (syncAction) syncAction();
+        else setClientTab('home');
+        return;
+      }
       hasBackSentinelRef.current = false;
       const action = backActionRef.current;
       if (action) {

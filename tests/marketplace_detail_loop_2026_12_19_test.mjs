@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { isSellHash, sellDetailHash, sellListHash, sellRouteDecision } from '../src/lib/marketplaceRoute.js';
+import { backSentinelDecision, isHashRoutedTabHash, isSellHash, sellDetailHash, sellListHash, sellRouteDecision } from '../src/lib/marketplaceRoute.js';
 
 // Ala 2026-12-19: listing visible, clicking it exited the marketplace;
 // re-entering / refresh / opening details repeated the loop.
@@ -51,5 +51,27 @@ assert.ok(!app.includes("'auto_templates', 'site_settings'"), 'site_settings rem
 assert.ok(app.includes('only a real server settings row settles the sell guard'), 'settled only on server settings row');
 assert.ok(app.includes('sellSessionOpen'), 'session-open guard wired');
 assert.ok(mp.includes('Number(x.public_id) === detailId'), 'detail id compare type-safe');
+
+
+// Ala third report, after PR #51, with screen recording: list renders,
+// «عرض التفاصيل» instantly kicked home; re-entering flashed then home.
+// Proven by instrumented local run (headless Chromium, fixture server):
+// fragment navigation #/sell -> #/sell/8 fires popstate in Chrome, and the
+// back-button sentinel treated ANY popstate as Back, running its fallback
+// action setClientTab('home') because tab 'sell' is not home/store. The
+// route guard never even ran. Fix: sentinel ignores popstates landing on
+// hash-routed tabs; Back to the home hash syncs the tab once.
+assert.equal(backSentinelDecision({ hash: '#/sell/8', sentinelArmed: true }), 'ignore', 'detail fragment nav is not Back');
+assert.equal(backSentinelDecision({ hash: '#/sell', sentinelArmed: true }), 'ignore', 'back to list stays in marketplace');
+assert.equal(backSentinelDecision({ hash: '#/sell/8?preview=1', sentinelArmed: true }), 'ignore');
+assert.equal(backSentinelDecision({ hash: '#/karambo?page=guide', sentinelArmed: true }), 'ignore');
+assert.equal(backSentinelDecision({ hash: '#/compatibility', sentinelArmed: true }), 'ignore');
+assert.equal(backSentinelDecision({ hash: '#/', sentinelArmed: false }), 'sync-home', 'back past list syncs tab home');
+assert.equal(backSentinelDecision({ hash: '', sentinelArmed: false }), 'sync-home');
+assert.equal(backSentinelDecision({ hash: '#/store', sentinelArmed: true }), 'action', 'genuine Back still runs back action');
+assert.equal(backSentinelDecision({ hash: '#/store', sentinelArmed: false }), 'pass');
+assert.ok(isHashRoutedTabHash('#/sell/8') && !isHashRoutedTabHash('#/'));
+assert.ok(app.includes('backSentinelDecision({'), 'sentinel uses shared decision');
+assert.ok(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes("CACHE_VERSION = 'v4'"), 'SW cache bumped so fix reaches devices');
 
 console.log('marketplace_detail_loop_2026_12_19_test: OK');

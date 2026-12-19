@@ -108,6 +108,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>,
 )
 
+// Build marker so a stale cached bundle is identifiable from the console /
+// DOM when a fix "does not reach" a device (marketplace detail, 2026-12-19).
+if (typeof window !== 'undefined') {
+  window.__ELZ_BUILD__ = '2026-12-19-sell-sentinel-fix';
+  try { document.documentElement.setAttribute('data-elz-build', window.__ELZ_BUILD__); } catch (e) {}
+}
+
 // Register lightweight PWA Service Worker in production (static asset caching only)
 if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
