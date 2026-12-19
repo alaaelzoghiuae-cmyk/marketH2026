@@ -10554,7 +10554,15 @@ const submitRegistrationRequestInner = async () => {
       if (!regResult || !regResult.ok) {
         if (regResult && regResult.reason === 'phone_exists') {
           showToast('رقم الموبايل ده مسجّل عندنا بالفعل. جرّب تسجيل الدخول، أو استعادة كلمة المرور لو ناسيها.', 'error');
+        } else if (regResult && regResult.reason === 'weak_password') {
+          showToast('كلمة المرور قصيرة — اكتب 6 حروف أو أرقام على الأقل.', 'error');
+        } else if (regResult && regResult.reason === 'invalid') {
+          showToast('راجع الاسم ورقم الموبايل وكمل البيانات المطلوبة.', 'error');
         } else {
+          // Server-side failure (e.g. SQL 54 not run yet on the DB):
+          // customer accounts never need admin review, so never route
+          // them into the trader approval queue as a fallback.
+          console.error('register_client_account failed', regResult);
           showToast('معلش، مقدرناش نسجّل حسابك على السيرفر. اتأكد من النت وجرّب تاني.', 'error');
         }
         return;

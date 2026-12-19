@@ -184,10 +184,11 @@ test('8.3 & 8.4: Reshaped 6-group AdminMain preserves all tabs; WhatsApp single 
   for (const grp of ['الطلبات والمبيعات', 'الكتالوج والمخزون', 'الأسعار والعروض', 'الخدمات ومنصة كرومبو', 'العملاء والتفاعل', 'الإعدادات والواجهة والنظام']) {
     assert.ok(adminSrc.includes(grp), `Missing reshaped nav group: ${grp}`);
   }
-  for (const tab of ['orders', 'catalog', 'model_mapper', 'smart_pricing', 'launch_repricing', 'flash_offers', 'installments', 'cart_recovery', 'showcase_picker', 'launch_integrations', 'clients', 'karambo', 'krombo_platform', 'lost_phones_admin', 'marketplace']) {
+  for (const tab of ['orders', 'catalog', 'model_mapper', 'smart_pricing', 'launch_repricing', 'flash_offers', 'installments', 'cart_recovery', 'showcase_picker', 'launch_integrations', 'clients', 'karambo', 'lost_phones_admin', 'marketplace']) {
     assert.ok(adminSrc.includes(`id: '${tab}'`), `Missing tab id: ${tab}`);
   }
 
+  assert.ok(adminSrc.includes('KromboUnifiedPanel'), 'Krombo entries merged into unified panel (2026-12-19)');
   assert.equal(getStoreWhatsappNumber({ whatsappNumber: '+20 100 555 4444' }), '+20 100 555 4444');
   assert.equal(buildStoreWhatsappUrl({ whatsappNumber: '01005554444' }, 'مرحبا'), 'https://wa.me/201005554444?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7');
 });

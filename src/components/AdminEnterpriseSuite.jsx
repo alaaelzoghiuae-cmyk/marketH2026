@@ -8,6 +8,7 @@ import {
   getEgressTelemetry, resetEgressTelemetry, readAdminAuditLog, recordAdminAudit, runReliableMutation
 } from '../lib/reliabilityEngine.js';
 import { hasStoredAdminSession, readAdminSession } from '../lib/sbAuth.js';
+import { pendingAccountRequestCount } from '../lib/accountRequests.js';
 
 /**
  * ELZOGHBI Market — Admin Enterprise Suite (v27)
@@ -319,7 +320,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     { id: 'analytics', label: 'تحليلات و SLA والرادار', icon: BarChart3 },
     { id: 'search', label: 'بحث شامل وتصدير', icon: Search },
     { id: 'bulk', label: 'تعديل جماعي للمنتجات', icon: Layers },
-    { id: 'shops', label: `مراجعة المحلات (${accountRequests.filter(r => r.status === 'pending').length})`, icon: Store },
+    { id: 'shops', label: `مراجعة المحلات (${pendingAccountRequestCount(accountRequests, ctx?.clients || [])})`, icon: Store },
     { id: 'notifs', label: `مركز الإشعارات (${adminNotifs.filter(n => !n.read && !n.archived).length})`, icon: Bell },
     { id: 'audit', label: `سجل التدقيق (${auditLogs.length})`, icon: ShieldCheck },
     { id: 'ops', label: 'التحكم و RBAC والملاحظات', icon: Sliders },
