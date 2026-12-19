@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import { applyCors } from './_lib/cors.js';
 import {
-  validateListingPayload, inspectImage, decodeDataUrl, buildWhatsAppUrl, REPORT_REASONS
+  validateListingPayload, inspectImage, decodeDataUrl, buildWhatsAppUrl, normalizePhone, REPORT_REASONS
 } from './_lib/marketplaceValidate.js';
 
 const SB_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://pomuumsgsujcgvamaxmr.supabase.co').replace(/\/$/, '');
@@ -169,8 +169,12 @@ export default async function handler(req, res) {
         const args = {
           p_username: adminUser, p_password: adminPass, p_listing_id: lid, p_op: op,
           p_reason: body.reason ? String(body.reason).slice(0, 500) : null,
-          p_patch: body.patch && typeof body.patch === 'object' ? body.patch : null
+          p_patch: body.patch && typeof body.patch === 'object' ? { ...body.patch } : null
         };
+        if (args.p_patch && args.p_patch.contact_phone !== undefined) {
+          const rawPhone = String(args.p_patch.contact_phone).trim().slice(0, 32);
+          args.p_patch.contact_phone = normalizePhone(rawPhone) || rawPhone;
+        }
         // JWT admins: same RPC, identity from verified profile is not enough
         // for the RPC (it checks credentials), so JWT path patches via RLS.
         if (jwtAdmin && !adminUser) {
@@ -190,6 +194,12 @@ export default async function handler(req, res) {
           else if (op === 'edit' && args.p_patch) {
             const p = args.p_patch;
             if (p.title !== undefined) updates.title = String(p.title).trim().slice(0, 140);
+            if (p.brand !== undefined) updates.brand = String(p.brand).trim().slice(0, 60);
+            if (p.model !== undefined) updates.model = String(p.model).trim().slice(0, 80);
+            if (p.contact_phone !== undefined) {
+              const rawPhone = String(p.contact_phone).trim().slice(0, 32);
+              if (rawPhone) updates.contact_phone = normalizePhone(rawPhone) || rawPhone;
+            }
             if (p.price !== undefined && Number(p.price) > 0) updates.price = Number(p.price);
             if (p.city !== undefined) updates.city = String(p.city).trim().slice(0, 80);
             if (p.area !== undefined) updates.area = String(p.area).trim().slice(0, 120);
