@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Check, X, EyeOff, Eye, Star, Trash2, Save, Clock, Flag, ShieldCheck } from 'lucide-react';
+import { RefreshCw, Check, X, EyeOff, Eye, Star, Trash2, Save, Clock, Flag, ShieldCheck, ExternalLink } from 'lucide-react';
 import { PhoneStage, StatusBadge, STATUS_META, COND, SCREEN, BODY } from './Marketplace.jsx';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
 
@@ -9,7 +9,7 @@ const ACTION_AR = { submitted: 'إرسال الإعلان', approve: 'موافق
 const REPORT_AR = { scam: 'احتيال', fake_device: 'مقلد', stolen: 'مسروق', wrong_info: 'بيانات خاطئة', spam: 'مزعج', abusive: 'مسيء', other: 'آخر' };
 const inp = 'rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-fg outline-none focus:border-[#0071E3]';
 
-export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredentials, adminSession }) {
+export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredentials, adminSession, siteSettings, saveSiteSettingsImmediate }) {
   const [rows, setRows] = useState([]);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -165,6 +165,56 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
           <button type="button" onClick={load} className="px-3 py-2 rounded-xl bg-surface2 border border-line text-xs font-black inline-flex items-center gap-1"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> تحديث</button>
         </div>
       </div>
+
+
+      {/* Customer visibility control — server-first via saveSiteSettingsImmediate */}
+      {(() => {
+        const mpVisible = Boolean(siteSettings?.enableMarketplace);
+        return (
+          <div className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="font-black flex items-center gap-2">
+                  {mpVisible ? <Eye className="w-5 h-5 text-emerald-500" /> : <EyeOff className="w-5 h-5 text-muted" />}
+                  ظهور السوق للعملاء:
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black border ${mpVisible ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' : 'bg-surface2 text-muted border-line'}`}>{mpVisible ? 'ظاهر' : 'مخفي'}</span>
+                </div>
+                <p className="text-[12px] font-semibold text-muted leading-relaxed">
+                  {mpVisible
+                    ? 'السوق ظاهر دلوقتي: العميل بيلاقي زر «بيع عندنا» في شريط خدمات كرومبو تحت الهيدر وفي شريط الخدمات، وبيفتح صفحة السوق على #/sell.'
+                    : 'السوق مخفي عن العملاء دلوقتي: مفيش زر «بيع عندنا» في صفحة العميل، ولو حد فتح رابط #/sell بيتحول للرئيسية. الإعلانات والمراجعة هنا شغالة عادي وانت بس اللي شايفها.'}
+                </p>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer shrink-0" title="إظهار أو إخفاء السوق عن العملاء">
+                <span className="text-xs font-black">{mpVisible ? 'إخفاء عن العملاء' : 'إظهار للعملاء'}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="إظهار سوق بيع الموبايلات للعملاء"
+                  checked={mpVisible}
+                  onChange={(e) => {
+                    const nextVisible = e.target.checked;
+                    if (saveSiteSettingsImmediate) saveSiteSettingsImmediate((prev) => ({ ...prev, enableMarketplace: nextVisible }));
+                    showToast && showToast(nextVisible ? 'السوق بقى ظاهر للعملاء — زر «بيع عندنا» ظهر في شريط خدمات كرومبو ✓' : 'السوق اتخفى عن العملاء ✓', 'success');
+                  }}
+                  className="w-5 h-5 accent-[#0071E3]"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={mpVisible ? '/#/sell' : '/#/sell?preview=1'}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-xl bg-[#0071E3] text-white text-xs font-black inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-4 h-4" /> معاينة صفحة السوق زي ما العميل بيشوفها
+              </a>
+              {!mpVisible && <span className="text-[11px] font-bold text-muted">المعاينة دي ليك انت بس وانت مسجل دخول كمدير — العملاء لسه مش شايفين السوق.</span>}
+            </div>
+          </div>
+        );
+      })()}
 
       {bannerError && (
         <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 px-4 py-3 text-xs font-extrabold text-amber-700 dark:text-amber-300">

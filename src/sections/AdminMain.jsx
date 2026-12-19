@@ -418,7 +418,7 @@ export function renderAdminDashboard(ctx) {
             desc: 'مراجعة وقبول ورفض إعلانات «بيع عندنا» والبلاغات',
             keywords: 'بيع عندنا اعلانات موبايلات مستعملة مراجعة بلاغات marketplace',
             icon: Sparkles,
-            badge: siteSettings?.enableMarketplace ? 'مفتوح' : 'مخفي',
+            badge: siteSettings?.enableMarketplace ? 'ظاهر' : 'مخفي',
             urgent: false
           }
         ]
@@ -1260,7 +1260,7 @@ export function renderAdminDashboard(ctx) {
               />
             )}
             {adminTab === 'lost_phones_admin' && canAdmin('lost_phones_admin') && renderAdminLostPhones()}
-            {adminTab === 'marketplace' && canAdmin('marketplace') && (() => { const sc = ctx.getSupabaseConfig(); return <AdminMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={ctx.showToast} adminCredentials={adminCredentials} adminSession={adminSession} />; })()}
+            {adminTab === 'marketplace' && canAdmin('marketplace') && (() => { const sc = ctx.getSupabaseConfig(); return <AdminMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={ctx.showToast} adminCredentials={adminCredentials} adminSession={adminSession} siteSettings={siteSettings} saveSiteSettingsImmediate={saveSiteSettingsImmediate} />; })()}
             {adminTab === 'model_mapper' && canAdmin('catalog') && (
               <AdminModelMapper
                 models={models}
