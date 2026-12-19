@@ -537,6 +537,7 @@ const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
 const [smartNotifsOpen, setSmartNotifsOpen] = useState(false);
   const [smartHubOpen, setSmartHubOpen] = useState(false);
 const [adminAuthenticated, setAdminAuthenticated] = useState(() => loadPersisted('adminAuth', false));
+const [sellAdminPreview, setSellAdminPreview] = useState(false); // admin-only preview of hidden marketplace via #/sell?preview=1
 const [adminPwMap, setAdminPwMap] = useState({});
 useEffect(() => {
     if (!adminAuthenticated) return;
@@ -11634,6 +11635,9 @@ useEffect(() => {
   const parseSellHash = () => {
     if (!(window.location.hash || '').toLowerCase().startsWith('#/sell')) return;
     if (siteSettings?.enableMarketplace) { setClientTab('sell'); return; }
+    // Hidden from customers, but a signed-in admin may preview it exactly as
+    // customers will see it via #/sell?preview=1 (dashboard preview button).
+    if (adminAuthenticated && /[?&]preview=1/.test(window.location.hash || '')) { setSellAdminPreview(true); setClientTab('sell'); return; }
     // Marketplace disabled: never leave a blank sell tab — go home and clear hash.
     setClientTab('home');
     try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/'); } catch {}
@@ -11641,7 +11645,7 @@ useEffect(() => {
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
   return () => window.removeEventListener('hashchange', parseSellHash);
-}, [siteSettings?.enableMarketplace]);
+}, [siteSettings?.enableMarketplace, adminAuthenticated]);
 useEffect(() => {
   const parseKaramboHash = () => {
     const h = window.location.hash || '';
@@ -12226,7 +12230,7 @@ return (
             {clientTab === 'checkout' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل صفحة إتمام الطلب..." />}><LazyCheckout ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'account' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل حسابك..." />}><LazyAccount ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'karambo' && renderKaramboPage()}
-            {clientTab === 'sell' && siteSettings?.enableMarketplace && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
+            {clientTab === 'sell' && (siteSettings?.enableMarketplace || (adminAuthenticated && sellAdminPreview)) && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
             {clientTab === 'cms_page' && (() => {
               const allPages = Array.isArray(siteSettings?.cmsPages) && siteSettings.cmsPages.length > 0 ? siteSettings.cmsPages : DEFAULT_CMS_PAGES;
               const pg = allPages.find((p) => p.slug === activeCmsPageSlug && p.status === 'published');
