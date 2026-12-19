@@ -86,8 +86,71 @@ export function validateListingPayload(p, { partial = false } = {}) {
 }
 
 // ---------------------------- image inspection -----------------------------
-export function inspectImage(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 32) return { ok: false, error: 'ملف الصورة غير صالح' };
+// Strip privacy metadata (EXIF/GPS/XMP/text chunks) server-side instead of
+// rejecting the user: some browsers (iOS Safari canvas JPEG) re-embed EXIF
+// even after client compression. Returns a cleaned copy; image data untouched.
+export function stripImageMetadata(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 32) return buf;
+  // JPEG: drop APPn segments (except JFIF APP0 / Adobe APP14) and comments
+  // before SOS; compressed scan data after SOS is copied verbatim.
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    const parts = [buf.slice(0, 2)];
+    let i = 2;
+    while (i + 4 <= buf.length) {
+      if (buf[i] !== 0xff) return buf; // malformed — leave for inspect to reject
+      const m = buf[i + 1];
+      if (m === 0xda) { parts.push(buf.slice(i)); return Buffer.concat(parts); } // SOS + scan + EOI
+      if (m === 0xd9) { parts.push(buf.slice(i, i + 2)); return Buffer.concat(parts); }
+      if (m >= 0xd0 && m <= 0xd7 || m === 0x01) { parts.push(buf.slice(i, i + 2)); i += 2; continue; }
+      const len = buf.readUInt16BE(i + 2);
+      if (len < 2 || i + 2 + len > buf.length) return buf;
+      const isApp = m >= 0xe0 && m <= 0xef;
+      if (!((isApp && m !== 0xe0 && m !== 0xee) || m === 0xfe)) parts.push(buf.slice(i, i + 2 + len));
+      i += 2 + len;
+    }
+    return Buffer.concat(parts);
+  }
+  // PNG: drop eXIf and text/time ancillary chunks.
+  if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    const drop = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+    const parts = [buf.slice(0, 8)];
+    let i = 8;
+    while (i + 12 <= buf.length) {
+      const len = buf.readUInt32BE(i);
+      const type = buf.slice(i + 4, i + 8).toString('latin1');
+      if (i + 12 + len > buf.length) return buf;
+      if (!drop.has(type)) parts.push(buf.slice(i, i + 12 + len));
+      i += 12 + len;
+      if (type === 'IEND') break;
+    }
+    return Buffer.concat(parts);
+  }
+  // WebP: drop EXIF/XMP chunks, fix RIFF size and VP8X feature flags.
+  if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') {
+    const parts = [Buffer.from(buf.slice(0, 12))];
+    let i = 12;
+    while (i + 8 <= buf.length) {
+      const type = buf.slice(i, i + 4).toString('latin1');
+      const len = buf.readUInt32LE(i + 4);
+      const total = 8 + len + (len % 2);
+      if (i + total > buf.length) return buf;
+      if (type !== 'EXIF' && type !== 'XMP ') {
+        const chunk = Buffer.from(buf.slice(i, i + total));
+        if (type === 'VP8X' && chunk.length > 8) chunk[8] &= ~0x0c; // clear EXIF/XMP flags
+        parts.push(chunk);
+      }
+      i += total;
+    }
+    const out = Buffer.concat(parts);
+    out.writeUInt32LE(out.length - 8, 4);
+    return out;
+  }
+  return buf;
+}
+
+export function inspectImage(rawBuf) {
+  if (!Buffer.isBuffer(rawBuf) || rawBuf.length < 32) return { ok: false, error: 'ملف الصورة غير صالح' };
+  const buf = stripImageMetadata(rawBuf);
   if (buf.length > MAX_IMAGE_BYTES) return { ok: false, error: 'حجم الصورة أكبر من الحد المسموح (350 ك.ب بعد الضغط)' };
   let type = null; let w = 0; let h = 0;
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
@@ -96,7 +159,6 @@ export function inspectImage(buf) {
     while (i + 9 < buf.length) {
       if (buf[i] !== 0xff) { i++; continue; }
       const m = buf[i + 1];
-      if (m === 0xe1 && buf.slice(i + 4, i + 10).toString('latin1') === 'Exif\u0000\u0000') return { ok: false, error: 'الصورة تحتوي بيانات EXIF — أعد تحميلها من صفحة الرفع ليتم تنظيفها' };
       if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { h = buf.readUInt16BE(i + 5); w = buf.readUInt16BE(i + 7); break; }
       i += 2 + buf.readUInt16BE(i + 2);
     }
@@ -108,14 +170,12 @@ export function inspectImage(buf) {
     if (chunk === 'VP8 ') { w = buf.readUInt16LE(26) & 0x3fff; h = buf.readUInt16LE(28) & 0x3fff; }
     else if (chunk === 'VP8L') { const b = buf.readUInt32LE(21); w = (b & 0x3fff) + 1; h = ((b >> 14) & 0x3fff) + 1; }
     else if (chunk === 'VP8X') { w = 1 + buf.readUIntLE(24, 3); h = 1 + buf.readUIntLE(27, 3); }
-    const head = buf.slice(0, Math.min(buf.length, 4096)).toString('latin1');
-    if (head.includes('EXIF') || head.includes('XMP ')) return { ok: false, error: 'الصورة تحتوي بيانات وصفية غير مسموحة' };
   }
   if (!type) return { ok: false, error: 'نوع الملف غير مسموح — الصيغ المسموحة: WebP / JPEG / PNG' };
   if (!w || !h) return { ok: false, error: 'تعذر قراءة أبعاد الصورة' };
   if (Math.max(w, h) > MAX_IMAGE_SIDE) return { ok: false, error: 'أبعاد الصورة كبيرة جدًا' };
   if (Math.min(w, h) < MIN_IMAGE_SIDE) return { ok: false, error: 'الصورة صغيرة جدًا — اختر صورة أوضح للجهاز' };
-  return { ok: true, type, width: w, height: h, ext: type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg' };
+  return { ok: true, type, width: w, height: h, ext: type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg', buffer: buf };
 }
 
 export function decodeDataUrl(s) {
