@@ -423,7 +423,7 @@ export function MarketplacePage({ sbUrl, sbKey, currentClient, openLogin, showTo
   const filtersOn = q || model || pMin || pMax || brand !== 'ALL' || city !== 'ALL' || cond !== 'ALL';
 
   if (detailId) {
-    const l = (rows || []).find((x) => x.public_id === detailId);
+    const l = (rows || []).find((x) => Number(x.public_id) === detailId);
     if (rows === null) return <div className="py-24 text-center text-muted font-bold"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>;
     if (!l) return (<div className="max-w-xl mx-auto py-20 px-4 text-center space-y-3"><p className="font-black text-lg">الإعلان غير متاح (ممكن يكون اتباع أو انتهى)</p><button type="button" onClick={back} className="px-6 py-2.5 rounded-full bg-[#0071E3] text-white font-black text-sm">تصفح كل الإعلانات</button></div>);
     return <ListingDetail l={l} onBack={back} showToast={showToast} />;

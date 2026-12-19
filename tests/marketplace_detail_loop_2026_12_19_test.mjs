@@ -38,4 +38,18 @@ assert.ok(app.includes('setSellSettingsSettled(true)'), 'settings settle flag wi
 assert.ok(mp.includes('sellDetailHash(l.public_id, window.location.hash)'), 'detail open preserves preview');
 assert.ok(mp.includes('sellListHash(window.location.hash)'), 'back preserves preview');
 
+
+// Ala again after PR #50: list rendered, «عرض التفاصيل» still exited.
+// Root cause: site_settings was in the 24h local table cache, so a stale
+// enableMarketplace=false copy could settle the guard and kick on the
+// detail hashchange. Fixes: settings never cached, guard settles only on a
+// real server settings row, and an already-open marketplace session never
+// exits on a detail click.
+assert.equal(sellRouteDecision({ hash: '#/sell/8', enableMarketplace: false, adminAuthenticated: false, sellAdminPreview: false, settingsSettled: true, sellSessionOpen: true }), 'sell', 'open session detail click never exits on stale false');
+assert.equal(sellRouteDecision({ hash: '#/sell/8', enableMarketplace: false, adminAuthenticated: true, sellAdminPreview: false, settingsSettled: true, sellSessionOpen: true }), 'sell', 'admin/customer open session stays');
+assert.ok(!app.includes("'auto_templates', 'site_settings'"), 'site_settings removed from 24h static cache');
+assert.ok(app.includes('only a real server settings row settles the sell guard'), 'settled only on server settings row');
+assert.ok(app.includes('sellSessionOpen'), 'session-open guard wired');
+assert.ok(mp.includes('Number(x.public_id) === detailId'), 'detail id compare type-safe');
+
 console.log('marketplace_detail_loop_2026_12_19_test: OK');
