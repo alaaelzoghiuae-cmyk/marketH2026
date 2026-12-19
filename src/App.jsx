@@ -6,6 +6,7 @@ import { matchesSmartArabicQuery } from './lib/smartCommerce.js';
 import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
+import { isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
 const LazyCheckout = lazy(() => import('./sections/lazy/LazyCheckout.jsx'));
@@ -504,7 +505,13 @@ const [appPortal, setAppPortal] = useState(() => {
   });
 useEffect(() => { try { document.documentElement.setAttribute('data-portal', appPortal); } catch (e) {} }, [appPortal]);
 const [activeRole, setActiveRole] = useState(() => loadPersisted('activeClientRole', 'guest'));
-const [clientTab, setClientTab] = useState('home');
+const [clientTab, setClientTab] = useState(() => {
+    // Deep link straight into the marketplace (list or listing detail):
+    // start on the sell tab so the hash-clearing effect below does not
+    // wipe #/sell/<id> before the route guard/settings load.
+    try { return isSellHash(window.location.hash) ? 'sell' : 'home'; } catch { return 'home'; }
+  });
+const [sellSettingsSettled, setSellSettingsSettled] = useState(false);
 // Leaving the marketplace tab must clear its #/sell hash — otherwise the
 // URL (and the lazy marketplace host) stay stuck on "sell" forever.
 useEffect(() => {
@@ -537,7 +544,9 @@ const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
 const [smartNotifsOpen, setSmartNotifsOpen] = useState(false);
   const [smartHubOpen, setSmartHubOpen] = useState(false);
 const [adminAuthenticated, setAdminAuthenticated] = useState(() => loadPersisted('adminAuth', false));
-const [sellAdminPreview, setSellAdminPreview] = useState(false); // admin-only preview of hidden marketplace via #/sell?preview=1
+const [sellAdminPreview, setSellAdminPreview] = useState(() => {
+    try { return isSellHash(window.location.hash) && sellHashHasPreview(window.location.hash); } catch { return false; }
+  }); // admin-only preview of hidden marketplace via #/sell?preview=1
 const [adminPwMap, setAdminPwMap] = useState({});
 useEffect(() => {
     if (!adminAuthenticated) return;
@@ -3810,6 +3819,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
     const { sbUrl, sbKey, isValid } = getSupabaseConfig();
     if (!isValid) {
       setIsInitialCloudBooting(false);
+      setSellSettingsSettled(true);
       hasCloudInitialPullCompletedRef.current = true;
       return;
     }
@@ -4055,6 +4065,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
 
       // Immediately unlock the UI so the user sees the real ads & products in ~0.3s!
       setIsInitialCloudBooting(false);
+      setSellSettingsSettled(true);
       setCloudSyncStatus('cloud_synced');
       hasCloudInitialPullCompletedRef.current = true;
 
@@ -4209,6 +4220,7 @@ const pullFromSupabaseCloud = async (silent = false, forcePull = false) => {
       if (!silent) showToast('تمت مزامنة وتحديث كافة الجداول من السيرفر بنجاح ✓', 'success');
     } catch (err) {
       setIsInitialCloudBooting(false);
+      setSellSettingsSettled(true);
       hasCloudInitialPullCompletedRef.current = true;
     }
   };
@@ -11633,19 +11645,37 @@ const submitStoreAnswer = async (qId, ansObj) => {
 };
 useEffect(() => {
   const parseSellHash = () => {
-    if (!(window.location.hash || '').toLowerCase().startsWith('#/sell')) return;
-    if (siteSettings?.enableMarketplace) { setClientTab('sell'); return; }
+    const hash = window.location.hash || '';
+    if (!isSellHash(hash)) return;
     // Hidden from customers, but a signed-in admin may preview it exactly as
     // customers will see it via #/sell?preview=1 (dashboard preview button).
-    if (adminAuthenticated && /[?&]preview=1/.test(window.location.hash || '')) { setSellAdminPreview(true); setClientTab('sell'); return; }
-    // Marketplace disabled: never leave a blank sell tab — go home and clear hash.
+    // The preview session survives list -> detail navigation even if the
+    // hash no longer carries ?preview=1 (see marketplaceRoute.js).
+    if (adminAuthenticated && sellHashHasPreview(hash)) setSellAdminPreview(true);
+    const decision = sellRouteDecision({
+      hash,
+      enableMarketplace: siteSettings?.enableMarketplace,
+      adminAuthenticated,
+      sellAdminPreview,
+      settingsSettled: sellSettingsSettled
+    });
+    if (decision === 'sell' || decision === 'wait') { setClientTab('sell'); return; }
+    // Marketplace genuinely disabled (settings settled): never leave a
+    // blank sell tab — go home and clear hash.
     setClientTab('home');
     try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/'); } catch {}
   };
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
   return () => window.removeEventListener('hashchange', parseSellHash);
-}, [siteSettings?.enableMarketplace, adminAuthenticated]);
+}, [siteSettings?.enableMarketplace, adminAuthenticated, sellAdminPreview, sellSettingsSettled]);
+// Safety net: if the settings pull never settles, stop waiting after 10s so
+// a genuinely hidden marketplace still redirects home instead of hanging.
+useEffect(() => {
+  if (sellSettingsSettled) return undefined;
+  const t = setTimeout(() => setSellSettingsSettled(true), 10000);
+  return () => clearTimeout(t);
+}, [sellSettingsSettled]);
 useEffect(() => {
   const parseKaramboHash = () => {
     const h = window.location.hash || '';
@@ -12231,6 +12261,7 @@ return (
             {clientTab === 'account' && <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل حسابك..." />}><LazyAccount ctx={ctxBag} /></Suspense></ChunkErrorBoundary>}
             {clientTab === 'karambo' && renderKaramboPage()}
             {clientTab === 'sell' && (siteSettings?.enableMarketplace || (adminAuthenticated && sellAdminPreview)) && (() => { const sc = getSupabaseConfig(); return <ChunkErrorBoundary><Suspense fallback={<PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}><LazyMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} currentClient={currentClient} openLogin={() => setLoginModalOpen(true)} showToast={showToast} /></Suspense></ChunkErrorBoundary>; })()}
+            {clientTab === 'sell' && !siteSettings?.enableMarketplace && !(adminAuthenticated && sellAdminPreview) && !sellSettingsSettled && <PageSkeleton label="جاري تحميل سوق بيع عندنا..." />}
             {clientTab === 'cms_page' && (() => {
               const allPages = Array.isArray(siteSettings?.cmsPages) && siteSettings.cmsPages.length > 0 ? siteSettings.cmsPages : DEFAULT_CMS_PAGES;
               const pg = allPages.find((p) => p.slug === activeCmsPageSlug && p.status === 'published');
