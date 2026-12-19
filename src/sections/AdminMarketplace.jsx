@@ -109,7 +109,7 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
   const openRow = async (r) => {
     setSel(r);
     setReason('');
-    setEdit({ title: r.title, price: r.price, city: r.city, area: r.area || '', description: r.description || '', defects: r.defects || '', admin_note: r.admin_note || '' });
+    setEdit({ title: r.title, brand: r.brand || '', model: r.model || '', contact_phone: r.contact_phone || '', price: r.price, city: r.city, area: r.area || '', description: r.description || '', defects: r.defects || '', admin_note: r.admin_note || '' });
     const res = await callRpc('mp_dashboard_history', { p_listing_id: r.id });
     setHist(res.ok && res.data?.ok ? (res.data.history || []) : []);
   };
@@ -293,8 +293,10 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
               <div className="rounded-2xl border border-line p-3 space-y-2">
                 <div className="text-xs font-black text-muted">تعديل إداري (يُسجَّل في السجل)</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {[['title', 'العنوان'], ['price', 'السعر'], ['city', 'المدينة'], ['area', 'المنطقة']].map(([k, l]) => <input key={k} value={edit[k] ?? ''} onChange={(e) => setEdit((p) => ({ ...p, [k]: e.target.value }))} placeholder={l} className={inp} />)}
+                  {[['title', 'العنوان'], ['brand', 'الماركة'], ['model', 'الموديل'], ['price', 'السعر'], ['city', 'المدينة'], ['area', 'المنطقة']].map(([k, l]) => <input key={k} value={edit[k] ?? ''} onChange={(e) => setEdit((p) => ({ ...p, [k]: e.target.value }))} placeholder={l} className={inp} />)}
+                  <input value={edit.contact_phone ?? ''} onChange={(e) => setEdit((p) => ({ ...p, contact_phone: e.target.value }))} placeholder="رقم واتساب (مثال: 01012345678 أو +971501234567)" dir="ltr" inputMode="tel" className={`${inp} col-span-2`} />
                   <textarea value={edit.description ?? ''} onChange={(e) => setEdit((p) => ({ ...p, description: e.target.value }))} placeholder="الوصف" rows={2} className={`${inp} col-span-2`} />
+                  <textarea value={edit.defects ?? ''} onChange={(e) => setEdit((p) => ({ ...p, defects: e.target.value }))} placeholder="العيوب" rows={2} className={`${inp} col-span-2`} />
                   <input value={edit.admin_note ?? ''} onChange={(e) => setEdit((p) => ({ ...p, admin_note: e.target.value }))} placeholder="ملاحظة داخلية (لا تظهر للعميل)" className={`${inp} col-span-2`} />
                 </div>
                 <button type="button" onClick={() => act('edit', { ...edit, price: Number(edit.price) })} className="px-4 py-2 rounded-xl bg-[#0071E3] text-white text-xs font-black inline-flex items-center gap-1"><Save className="w-4 h-4" /> حفظ التعديل</button>

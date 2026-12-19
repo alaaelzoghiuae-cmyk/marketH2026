@@ -11,13 +11,30 @@ export const MIN_IMAGE_SIDE = 200;
 const URL_RE = /(https?:\/\/|www\.|\.com\b|\.net\b|t\.me\/|wa\.me\/|bit\.ly|@[a-z0-9_]{4,})/i;
 const LONG_DIGITS_RE = /\d[\d\s\-]{8,}\d/;
 
+// Normalize a WhatsApp number to digits-only E.164 (wa.me-ready).
+// Accepts Egyptian local/international, UAE local (05…)/international, and
+// generic international numbers, with spaces/dashes/parentheses and
+// Arabic-Indic (٠-٩) or Eastern Arabic (۰-۹) digits.
 export function normalizePhone(raw) {
-  let d = String(raw || '').replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\D/g, '');
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim()
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));
+  if (!/^\+?[\d\s().-]+$/.test(s)) return null;
+  let d = s.replace(/\D/g, '');
+  if (!d || /^(\d)\1+$/.test(d)) return null;
   if (d.startsWith('00')) d = d.slice(2);
-  if (d.length === 11 && d.startsWith('0')) d = '20' + d.slice(1);
-  else if (d.length === 10 && d.startsWith('1')) d = '20' + d;
+  // Local formats (no country code)
+  if (/^01[0125][0-9]{8}$/.test(d)) d = '20' + d.slice(1);        // Egypt 010…
+  else if (/^1[0125][0-9]{8}$/.test(d)) d = '20' + d;             // Egypt 10… (no trunk 0)
+  else if (/^05[0-9]{8}$/.test(d)) d = '971' + d.slice(1);        // UAE 050…
+  // Trunk 0 written after the country code, e.g. +971 050… / +20 010…
+  for (const code of ['971', '966', '965', '974', '973', '968', '962', '961', '20', '44', '33', '49', '34', '90', '61', '81', '86', '91']) {
+    if (d.startsWith(code + '0')) { d = code + d.slice(code.length + 1); break; }
+  }
   if (!/^[1-9][0-9]{9,14}$/.test(d)) return null;
   if (d.startsWith('20') && !/^20(10|11|12|15)[0-9]{8}$/.test(d)) return null;
+  if (d.startsWith('971') && !/^971[0-9]{8,9}$/.test(d)) return null;
   return d;
 }
 
@@ -52,9 +69,12 @@ export function validateListingPayload(p, { partial = false } = {}) {
   if (!partial || has('city')) { out.city = clean(p.city, 40); need('city', out.city.length >= 2, 'اختر المدينة'); }
   if (has('area')) out.area = clean(p.area, 60) || null;
   if (!partial || has('contact_phone')) {
-    const ph = normalizePhone(p.contact_phone);
-    out.contact_phone = ph;
-    need('contact_phone', !!ph, 'رقم واتساب غير صحيح (مثال: 01012345678)');
+    // Ala's rule (2026-12-19): never block submission on number format.
+    // Normalize when possible; otherwise keep as entered so admin can
+    // verify/fix it in the dashboard before approving. Only non-empty required.
+    const rawPhone = clean(p.contact_phone, 32);
+    out.contact_phone = normalizePhone(rawPhone) || rawPhone;
+    need('contact_phone', rawPhone.length > 0, 'اكتب رقم واتساب للتواصل');
   }
   if (has('show_contact')) out.show_contact = p.show_contact !== false && p.show_contact !== 'false';
 
