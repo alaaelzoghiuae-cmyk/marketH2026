@@ -13,6 +13,29 @@ export function isSellHash(hash) {
   return String(hash || '').toLowerCase().startsWith('#/sell');
 }
 
+// Hash-routed tabs navigate by fragment (#/sell -> #/sell/8). Chrome fires
+// popstate for fragment navigation too, so the back-button sentinel must
+// never treat a popstate landing on one of these hashes as a Back press:
+// doing so ran setClientTab('home') on every listing-detail click
+// (Ala, 2026-12-19, third report — proven by instrumented local run).
+export function isHashRoutedTabHash(hash) {
+  const h = String(hash || '').toLowerCase();
+  return h.startsWith('#/sell') || h.startsWith('#/karambo') || h.startsWith('#/compatibility');
+}
+
+// Decide what the back-button sentinel should do on popstate.
+// 'ignore'    — fragment navigation inside a hash-routed tab; router owns it.
+// 'sync-home' — Back landed on the home hash while a hash-routed tab is
+//               still active; run the back action once to sync the tab.
+// 'action'    — genuine Back press against an armed sentinel.
+// 'pass'      — nothing armed, nothing to sync; let history proceed.
+export function backSentinelDecision({ hash, sentinelArmed }) {
+  if (isHashRoutedTabHash(hash)) return 'ignore';
+  const h = String(hash || '');
+  if (!sentinelArmed) return (h === '' || h === '#' || h === '#/') ? 'sync-home' : 'pass';
+  return 'action';
+}
+
 export function sellHashHasPreview(hash) {
   return /[?&]preview=1/.test(String(hash || ''));
 }
