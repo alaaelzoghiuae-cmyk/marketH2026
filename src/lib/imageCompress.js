@@ -9,6 +9,29 @@ export const HARD_LIMIT_BYTES = 340 * 1024;
 const toBlob = (canvas, type, q) => new Promise((res) => canvas.toBlob((b) => res(b), type, q));
 const blobToDataUrl = (b) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
 
+// Some browsers (iOS Safari) re-embed EXIF in canvas JPEG output — strip
+// APPn/comment segments client-side too so the upload is clean first time.
+export async function stripJpegMetadata(blob) {
+  if (!blob || blob.type !== 'image/jpeg') return blob;
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) return blob;
+    const parts = [buf.slice(0, 2)];
+    let i = 2;
+    while (i + 4 <= buf.length) {
+      if (buf[i] !== 0xff) return blob;
+      const m = buf[i + 1];
+      if (m === 0xda || m === 0xd9) { parts.push(buf.slice(i)); break; }
+      const len = (buf[i + 2] << 8) | buf[i + 3];
+      if (len < 2 || i + 2 + len > buf.length) return blob;
+      const isApp = m >= 0xe0 && m <= 0xef;
+      if (!((isApp && m !== 0xe0 && m !== 0xee) || m === 0xfe)) parts.push(buf.slice(i, i + 2 + len));
+      i += 2 + len;
+    }
+    return new Blob(parts, { type: 'image/jpeg' });
+  } catch (e) { return blob; }
+}
+
 async function decode(file) {
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fallback below */ }
@@ -49,5 +72,6 @@ export async function compressImageFile(file, { maxSide = 1280 } = {}) {
   }
   if (bmp.close) bmp.close();
   if (!best) throw new Error('تعذر ضغط الصورة للحجم المطلوب — جرّب صورة أبسط');
-  return { dataUrl: await blobToDataUrl(best.blob), bytes: best.blob.size, width: best.w, height: best.h, type: best.blob.type, originalBytes: file.size };
+  const clean = await stripJpegMetadata(best.blob);
+  return { dataUrl: await blobToDataUrl(clean), bytes: clean.size, width: best.w, height: best.h, type: clean.type, originalBytes: file.size };
 }

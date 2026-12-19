@@ -92,9 +92,9 @@ async function verifyAdminJwt(req) {
 function validateImageDataUrl(dataUrl) {
   const buf = decodeDataUrl(dataUrl);
   if (!buf) return { error: 'صيغة الصورة غير صالحة' };
-  const info = inspectImage(buf);
+  const info = inspectImage(buf); // strips EXIF/metadata server-side, never blocks on it
   if (!info.ok) return { error: info.error };
-  return { ok: true };
+  return { ok: true, dataUrl: `data:${info.type};base64,${info.buffer.toString('base64')}` };
 }
 
 const MINE_COLS = 'id,public_id,title,brand,model,storage,condition,battery_health,screen_condition,body_condition,has_repairs,defects,description,price,city,area,contact_phone,show_contact,image_url,status,hidden_by,is_featured,reject_reason,published_at,expires_at,sold_at,created_at,updated_at';
@@ -300,7 +300,7 @@ export default async function handler(req, res) {
       const img = validateImageDataUrl(body.image);
       if (img.error) return send(400, { ok: false, error: img.error });
       const r = await rpc('mp_submit_listing_v2', {
-        p_token: token, p_payload: v.value, p_image_data_url: body.image,
+        p_token: token, p_payload: v.value, p_image_data_url: img.dataUrl,
         p_terms: { version: TERMS_VERSION, clauses: Array.isArray(body.clauses) ? body.clauses.map((x) => x === true) : [] },
         p_ip_hash: ipHash(req)
       });
@@ -314,6 +314,7 @@ export default async function handler(req, res) {
       if (!['edit', 'mark_sold', 'request_hide', 'reactivate'].includes(op)) return send(400, { ok: false, error: 'إجراء غير معروف' });
       if (!allow('u:' + ip, 30, 60 * 60_000)) return send(429, { ok: false, error: 'محاولات كثيرة' });
       let patch = {};
+      let cleanImage = null;
       if (op === 'edit') {
         const v = validateListingPayload(body.patch || {}, { partial: true });
         if (!v.ok) return send(400, { ok: false, error: v.errors[0], errors: v.errors });
@@ -321,11 +322,12 @@ export default async function handler(req, res) {
         if (body.image) {
           const img = validateImageDataUrl(body.image);
           if (img.error) return send(400, { ok: false, error: img.error });
+          cleanImage = img.dataUrl;
         }
       }
       const r = await rpc('mp_seller_update_v2', {
         p_token: token, p_listing_id: String(body.listingId || ''), p_action: op,
-        p_patch: patch, p_image_data_url: body.image || null
+        p_patch: patch, p_image_data_url: cleanImage
       });
       const err = mapResult(r, action);
       if (err) return send(err[0], { ok: false, error: err[1], needAuth: err[0] === 401 });
