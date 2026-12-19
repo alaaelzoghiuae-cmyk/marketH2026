@@ -4,10 +4,11 @@ import { AVATAR_PRESETS } from '../data/constants.jsx';
 import { normalizeDigits } from '../lib/utils.jsx';
 import { detectDuplicatePhoneClients, detectTestAccountRows } from '../lib/storeConfig.js';
 import { formatNotificationTime } from '../lib/notificationTime.js';
+import { pendingAccountRequests, approvalPasswordForRequest } from '../lib/accountRequests.js';
 
 export function renderAdminClients(ctx) {
  const { accountRequests, activeRole, adminClientDossierTab, adminClientSearch, adminClientsFilterType, adminClientsGroupFilter, adminEditClientForm, askConfirmDelete, clients, groups, handleAdminSaveClientFullEdits, handleAdminUploadClientAvatar, handleSwitchRole, invalidateSessionTableCache, manualPayAmount, manualPayNote, orders, renderClientAvatar, sbUpsert, selectedAdminClient, selectedAdminClientId, setAccountRequests, setActiveRole, setAdminClientDossierTab, setAdminClientSearch, setAdminClientsFilterType, setAdminClientsGroupFilter, setAdminCreateClientModalOpen, setAdminEditClientForm, setAdminTab, setApprovingRequestObj, setClients, setEditingOrder, setManualPayAmount, setManualPayNote, setSelectedAdminClientId, showToast, siteSettings } = ctx;
- const pendingRequests = accountRequests.filter(r => r.status === 'pending' && r.accountCategory !== 'password_reset');
+ const pendingRequests = pendingAccountRequests(accountRequests, clients);
  const pendingResetRequests = accountRequests.filter(r => r.status === 'pending' && r.accountCategory === 'password_reset');
  const passwordResetClients = clients.filter(c => c && c.passwordResetRequest);
 
@@ -492,7 +493,7 @@ export function renderAdminClients(ctx) {
  req.accountCategory === 'individual' || (req.shopType || '').includes('فردي')
  ? 0
  : 15000,
- password: req.requestedPassword || String(Math.floor(100000 + Math.random() * 900000)),
+ password: approvalPasswordForRequest(req, `ELZ${Math.floor(1000 + Math.random() * 9000)}`),
  avatar: (req.shopName || req.name || 'EL').slice(0, 2),
  avatarBg: 'from-emerald-600 to-slate-700'
  })
@@ -1664,6 +1665,8 @@ export function renderAdminApproveRequestModal(ctx) {
  setAccountRequests(prev => prev.map(r => (r.id === req.id ? approvedReq : r)));
  setSelectedAdminClientId(finalClient.id);
  setApprovingRequestObj(null);
+ if (ctx.setNotifications) ctx.setNotifications(prev => prev.filter(n => !(n && (n.reqId === req.id || (n.type === 'account_request' && String(n.msg || '').includes(req.phone || '___'))))));
+ if (ctx.invalidateSessionTableCache) { ctx.invalidateSessionTableCache('account_requests'); ctx.invalidateSessionTableCache('clients'); }
  showToast(
  `تمت الموافقة وإنشاء حساب "${finalClient.name}" وحفظه في قاعدة البيانات بنجاح! ✓`,
  'success'

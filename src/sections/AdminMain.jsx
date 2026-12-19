@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import AdminEnterpriseSuite from '../components/AdminEnterpriseSuite.jsx';
+import { pendingAccountRequestCount } from '../lib/accountRequests.js';
 import { formatNotificationTime } from '../lib/notificationTime.js';
 import AdminLookPanel from '../components/AdminLookPanel.jsx';
 import { AdminThemeToggle } from '../components/AdminThemeGuard.jsx';
@@ -82,7 +84,7 @@ export function renderAdminSubTabBar(ctx, tabs, activeId, onSelect) {
 export function renderAdminDashboard(ctx) {
   const { accountRequests, adminAuthenticated, adminCredentials, adminLoginPass, adminLoginUser, adminMenuOpen, adminNotifPanelOpen, adminSidebarMode, adminSidebarSearch, adminTab, aiCommandOpen, brands, clients, cloudSyncStatus, cmdPaletteOpen, complaints, floatingBottomMenuOpen, fetchSparePartsSliceOnDemand, groups, handleAdminLoginSubmit, handleToggleSoundAndRequestPermission, handleUpdateOrderStatus, i18nActive, markLocalUpsert, models, notifications, openSidebarGroups, orders, parts, promoCodes, pullFromSupabaseCloud, pushToSupabaseCloud, renderAdminCatalog, renderAdminClients, renderAdminKromboPlatform, renderAdminLostPhones, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminReturnsAndComplaints, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, returnsList, saveSiteSettingsImmediate, sbUpsert, setAdminAuthenticated, setAdminCmsSubTab, setAdminFlagsSubTab, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSettingsSubTab, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminTab, setAiCommandOpen, setBulkPriceToolOpen, setCmdPaletteOpen, setFloatingBottomMenuOpen, setNotifications, setOpenAdminCards, setOpenSidebarGroups, setParts, setSmartNotifsOpen, showToast, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingRequests, storeAds, switchPortal, toggleUiTheme, uiTheme } = ctx;
   const { adminAuthChecking, adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession } = ctx;
-    const pendingReqCount = accountRequests.filter(r => r.status === 'pending').length;
+    const pendingReqCount = pendingAccountRequestCount(accountRequests, clients);
     const pendingRetCount = returnsList.filter(r => r.status === 'قيد المراجعة' && !r.closed).length;
     const openComplaintsCount = complaints.filter(c => c.status !== 'مغلق').length;
     const newOrdersCount = orders.filter(o => o.status === 'تم الاستلام').length;
@@ -395,18 +397,9 @@ export function renderAdminDashboard(ctx) {
           {
             id: 'karambo',
             label: 'كرومبو الشغلانة',
-            desc: 'دليل الموبايلات، أدوات كرومبو، المزامنة والتنبيهات',
-            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط',
+            desc: 'دليل الموبايلات وأدوات كرومبو + صحة الخدمات والإطلاق التدريجي في مكان واحد',
+            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط صحة خدمات سجلات اطلاق rollout health',
             icon: Search,
-            badge: null,
-            urgent: false
-          },
-          {
-            id: 'krombo_platform',
-            label: 'منصة كرومبو: الصحة والإطلاق',
-            desc: 'صحة الخدمات، السجلات، المصادر، الاختبارات، والإطلاق التدريجي وKill Switch',
-            keywords: 'كرومبو صحة خدمات سجلات مصادر اختبارات حداثة اطلاق تدريجي rollout health logs',
-            icon: Activity,
             badge: null,
             urgent: false
           },
@@ -1257,8 +1250,15 @@ export function renderAdminDashboard(ctx) {
                 />
               );
             })()}
-            {adminTab === 'karambo' && canAdmin('karambo') && renderAdminKarambo()}
-            {adminTab === 'krombo_platform' && canAdmin('krombo_platform') && renderAdminKromboPlatform()}
+            {(adminTab === 'karambo' || adminTab === 'krombo_platform') && (canAdmin('karambo') || canAdmin('krombo_platform')) && (
+              <KromboUnifiedPanel
+                initialSub={adminTab === 'krombo_platform' ? 'platform' : 'tools'}
+                canTools={canAdmin('karambo')}
+                canPlatform={canAdmin('krombo_platform')}
+                renderTools={renderAdminKarambo}
+                renderPlatform={renderAdminKromboPlatform}
+              />
+            )}
             {adminTab === 'lost_phones_admin' && canAdmin('lost_phones_admin') && renderAdminLostPhones()}
             {adminTab === 'marketplace' && canAdmin('marketplace') && (() => { const sc = ctx.getSupabaseConfig(); return <AdminMarketplace sbUrl={sc.sbUrl} sbKey={sc.sbKey} showToast={ctx.showToast} adminCredentials={adminCredentials} adminSession={adminSession} />; })()}
             {adminTab === 'model_mapper' && canAdmin('catalog') && (
@@ -1951,7 +1951,7 @@ export function renderAdminOverview(ctx) {
     const individualsCount = clients.filter(c => c.accountType === 'individual').length;
     const shopsCount = clients.length - individualsCount;
     const newOrdersCount = orders.filter(o => o.status === 'تم الاستلام').length;
-    const pendingRegCount = accountRequests.filter(r => r.status === 'pending').length;
+    const pendingRegCount = pendingAccountRequestCount(accountRequests, clients);
     const reviewRetCount = returnsList.filter(r => r.status === 'قيد المراجعة' && !r.closed).length;
     const lowStockCount = parts.filter(pt => (Number(pt.stock) || 0) <= (Number(pt.lowStockThreshold) || 5)).length;
     const restockAlertsCount = (() => {
@@ -2979,6 +2979,42 @@ export function renderAdminTeam(ctx) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+
+// Unified Krombo panel (2026-12-19): Ala asked for the two sidebar
+// entries («كرومبو الشغلانة» + «منصة كرومبو: الصحة والإطلاق») merged
+// internally with no duplicated code. One entry point, two sub-tabs,
+// both original panels preserved in full.
+function KromboUnifiedPanel({ initialSub, canTools, canPlatform, renderTools, renderPlatform }) {
+  const [sub, setSub] = useState(initialSub === 'platform' && canPlatform ? 'platform' : 'tools');
+  const tabs = [
+    canTools && { id: 'tools', label: 'كرومبو الشغلانة — الدليل والأدوات' },
+    canPlatform && { id: 'platform', label: 'منصة كرومبو — الصحة والإطلاق' },
+  ].filter(Boolean);
+  const active = tabs.some(t => t.id === sub) ? sub : tabs[0]?.id;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="كرومبو">
+        {tabs.map(t => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={active === t.id}
+            onClick={() => setSub(t.id)}
+            className={active === t.id
+              ? 'px-4 py-2 rounded-xl bg-[#0071E3] text-white font-extrabold text-xs'
+              : 'px-4 py-2 rounded-xl bg-surface2 text-fg border border-line font-extrabold text-xs'}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {active === 'tools' && renderTools()}
+      {active === 'platform' && renderPlatform()}
     </div>
   );
 }
