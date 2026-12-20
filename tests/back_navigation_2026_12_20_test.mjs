@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import {
   navSnapshot, navSnapshotKey, navSnapshotFromHash, hashForNavSnapshot,
-  decideNavPush, decidePopstate, decideSentinelSkip,
+  decideNavPush, decidePopstate, decideSentinelSkip, isNavHash,
 } from '../src/lib/navHistory.js';
 import { backSentinelDecision } from '../src/lib/marketplaceRoute.js';
 
@@ -196,8 +196,78 @@ assert.ok(!app.includes('backSentinelDecision({'), 'old sentinel decision no lon
 assert.ok(app.includes('hmSentinel: true, hmIdx: navIndexRef.current + 0.5'), 'modal sentinel kept');
 assert.ok(!app.includes("window.history.replaceState(null,"), 'no replaceState wiping elzNav state');
 const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-assert.ok(/CACHE_VERSION = 'v([6-9]|\d{2,})'/.test(sw), 'SW cache bumped v6+');
+assert.ok(/CACHE_VERSION = 'v([7-9]|\d{2,})'/.test(sw), 'SW cache bumped v7+');
 const main = fs.readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
-assert.ok(main.includes('2026-12-20-back-navigation-fix'), 'build marker updated');
+assert.ok(main.includes('2026-12-20-url-per-page-fix'), 'build marker updated');
+
+// --- URL per page (Ala 2026-12-20 follow-up: address bar never changed) ---
+// PR #54 pushed entries, but store/search/account/checkout/vip and every
+// admin tab mapped to '#/' / '#/AlaaDB'. Every snapshot now has its own
+// shareable hash, parsed back by navSnapshotFromHash (round-trip).
+{
+  const routes = [
+    [S({ tab: 'home' }), '#/'],
+    [S({ tab: 'store' }), '#/store'],
+    [S({ tab: 'search' }), '#/search'],
+    [S({ tab: 'vip' }), '#/vip'],
+    [S({ tab: 'checkout' }), '#/checkout'],
+    [S({ tab: 'account', accountSubTab: 'profile' }), '#/account/profile'],
+    [S({ tab: 'account', accountSubTab: 'orders' }), '#/account/orders'],
+    [S({ tab: 'karambo', karamboPage: 'radar' }), '#/karambo?page=radar'],
+    [S({ tab: 'sell' }), '#/sell'],
+    [S({ tab: 'cms_page', cmsSlug: 'about' }), '#/page/about'],
+    [S({ portal: 'admin', adminTab: 'overview' }), '#/AlaaDB'],
+    [S({ portal: 'admin', adminTab: 'clients' }), '#/AlaaDB/clients'],
+    [S({ portal: 'admin', adminTab: 'karambo' }), '#/AlaaDB/karambo'],
+  ];
+  const seen = new Set();
+  for (const [snap, hash] of routes) {
+    assert.equal(hashForNavSnapshot(snap, ''), hash, `URL for ${navSnapshotKey(snap)}`);
+    assert.ok(!seen.has(hash), `URL unique: ${hash}`); seen.add(hash);
+    assert.equal(navSnapshotKey(navSnapshotFromHash(hash)), navSnapshotKey(snap), `deep link round-trip ${hash}`);
+    assert.ok(isNavHash(hash), `known nav hash ${hash}`);
+  }
+  assert.equal(navSnapshotFromHash('#/account').accountSubTab, 'profile', 'bare account deep link');
+  assert.equal(navSnapshotFromHash('#store').tab, 'store', 'legacy #store deep link');
+  assert.equal(hashForNavSnapshot(S({ tab: 'sell' }), '#/sell/8'), null, 'detail URL preserved');
+  assert.ok(!isNavHash('#section-anchor'), 'unknown anchors not nav routes');
+
+  // URL sequence through navigation + Back/Forward (address bar steps too)
+  const sim = makeSim();
+  sim.navigate(S({ tab: 'home' })); assert.equal(sim.current.hash, '#/');
+  sim.navigate(S({ tab: 'store' })); assert.equal(sim.current.hash, '#/store');
+  sim.navigate(S({ tab: 'search' })); assert.equal(sim.current.hash, '#/search');
+  sim.navigate(S({ tab: 'account', accountSubTab: 'orders' })); assert.equal(sim.current.hash, '#/account/orders');
+  sim.navigate(S({ tab: 'checkout' })); assert.equal(sim.current.hash, '#/checkout');
+  sim.back(); assert.equal(sim.current.hash, '#/account/orders', 'Back URL steps');
+  sim.back(); assert.equal(sim.current.hash, '#/search');
+  sim.forward(); assert.equal(sim.current.hash, '#/account/orders', 'Forward URL steps');
+  assert.equal(sim.snap.accountSubTab, 'orders');
+
+  // Admin tab URLs step too
+  const simA = makeSim();
+  simA.navigate(S({ tab: 'home' }));
+  simA.navigate(S({ portal: 'admin', adminTab: 'overview' })); assert.equal(simA.current.hash, '#/AlaaDB');
+  simA.navigate(S({ portal: 'admin', adminTab: 'clients' })); assert.equal(simA.current.hash, '#/AlaaDB/clients');
+  simA.back(); assert.equal(simA.current.hash, '#/AlaaDB', 'admin Back URL steps');
+  simA.back(); assert.equal(simA.current.hash, '#/', 'Back leaves dashboard URL home');
+
+  // Hash assignment to a new route: stamped, not duplicated
+  const simH = makeSim();
+  simH.navigate(S({ tab: 'home' }));
+  const d = simH.hashNav('#/store');
+  assert.equal(d.kind, 'hash'); assert.equal(simH.snap.tab, 'store', 'hash assignment syncs store');
+  const len = simH.length;
+  assert.equal(simH.navigate(S({ tab: 'store' })), 'skip', 'no duplicate after hash nav');
+  assert.equal(simH.length, len);
+  simH.back(); assert.equal(simH.snap.tab, 'home');
+  assert.equal(simH.current.hash, '#/');
+
+  // Deep-link initial entry keeps its URL
+  const simD = makeSim('#/account/orders');
+  simD.navigate(navSnapshotFromHash('#/account/orders'));
+  assert.equal(simD.current.hash, '#/account/orders');
+  assert.equal(simD.snap.accountSubTab, 'orders');
+}
 
 console.log('back_navigation_2026_12_20_test: OK');

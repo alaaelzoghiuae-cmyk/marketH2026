@@ -7,7 +7,7 @@ import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
 import { isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
-import { navSnapshot, navSnapshotKey, navSnapshotFromHash, hashForNavSnapshot, decideNavPush, decidePopstate, decideSentinelSkip } from './lib/navHistory.js';
+import { navSnapshot, navSnapshotKey, navSnapshotFromHash, hashForNavSnapshot, decideNavPush, decidePopstate, decideSentinelSkip, isNavHash } from './lib/navHistory.js';
 import { mergeStoreReviewRows } from './lib/storeReviews.js';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
@@ -386,7 +386,7 @@ const [isInitialCloudBooting, setIsInitialCloudBooting] = useState(() => {
     }
   });
 const [siteSettings, setSiteSettings] = useState(() => loadPersisted('siteSettings', INITIAL_SITE_SETTINGS));
-const [activeCmsPageSlug, setActiveCmsPageSlug] = useState('');
+const [activeCmsPageSlug, setActiveCmsPageSlug] = useState(() => { try { return navSnapshotFromHash(window.location.hash).cmsSlug || ''; } catch { return ''; } });
 useEffect(() => {
     try {
       if (siteSettings && siteSettings.themeTokens) {
@@ -511,7 +511,7 @@ const [clientTab, setClientTab] = useState(() => {
     // Deep link straight into the marketplace (list or listing detail):
     // start on the sell tab so the hash-clearing effect below does not
     // wipe #/sell/<id> before the route guard/settings load.
-    try { return isSellHash(window.location.hash) ? 'sell' : 'home'; } catch { return 'home'; }
+    try { return navSnapshotFromHash(window.location.hash).tab || 'home'; } catch { return 'home'; }
   });
 const [sellSettingsSettled, setSellSettingsSettled] = useState(false);
 const [sellSessionOpen, setSellSessionOpen] = useState(false); // marketplace list rendered this session -> detail clicks never exit
@@ -541,8 +541,8 @@ useEffect(() => {
       return () => clearTimeout(timer);
     }
   }, [clientTab]);
-const [accountSubTab, setAccountSubTab] = useState('profile');
-const [adminTab, setAdminTab] = useState('overview');
+const [accountSubTab, setAccountSubTab] = useState(() => { try { return navSnapshotFromHash(window.location.hash).accountSubTab || 'profile'; } catch { return 'profile'; } });
+const [adminTab, setAdminTab] = useState(() => { try { return navSnapshotFromHash(window.location.hash).adminTab || 'overview'; } catch { return 'overview'; } });
 const [aiCommandOpen, setAiCommandOpen] = useState(false);
 const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
 const [smartNotifsOpen, setSmartNotifsOpen] = useState(false);
@@ -802,13 +802,20 @@ useEffect(() => {
     const handleHashChange = () => {
       try {
         const h = (window.location.hash || '').toLowerCase();
-        if (h.includes('alaadb') || h.includes('admin')) {
-          setAppPortal('admin');
-        } else if (h.startsWith('#/page/')) {
-          const slug = decodeURIComponent((window.location.hash || '').slice(7).split('?')[0]).trim();
-          if (slug) { setAppPortal('storefront'); setActiveCmsPageSlug(slug); setClientTab('cms_page'); }
-        } else if (window.location.hash === '' || window.location.hash === '#' || window.location.hash === '#/' || window.location.hash === '#store') {
-          setAppPortal('storefront');
+        if (isNavHash(window.location.hash)) {
+          // Every page has its own URL now (#/store, #/account/orders,
+          // #/AlaaDB/clients, ...): a hash assignment/link/Back landing on
+          // one syncs the page it names. pushState does not fire this, so
+          // in-app navigation never loops through here.
+          const snap = navSnapshotFromHash(window.location.hash);
+          setAppPortal(snap.portal);
+          if (snap.portal === 'admin') { if (snap.adminTab) setAdminTab(snap.adminTab); }
+          else {
+            setClientTab(snap.tab);
+            if (snap.tab === 'account' && snap.accountSubTab) setAccountSubTab(snap.accountSubTab);
+            if (snap.tab === 'cms_page' && snap.cmsSlug) setActiveCmsPageSlug(snap.cmsSlug);
+            if (snap.tab === 'karambo' && snap.karamboPage) setKaramboUi(p => (p.page === snap.karamboPage ? p : { ...p, page: snap.karamboPage }));
+          }
         }
       } catch (e) {}
     };
