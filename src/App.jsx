@@ -6,7 +6,8 @@ import { matchesSmartArabicQuery } from './lib/smartCommerce.js';
 import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
-import { backSentinelDecision, isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
+import { isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
+import { navSnapshot, navSnapshotKey, navSnapshotFromHash, hashForNavSnapshot, decideNavPush, decidePopstate, decideSentinelSkip } from './lib/navHistory.js';
 import { mergeStoreReviewRows } from './lib/storeReviews.js';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
@@ -519,11 +520,12 @@ const [sellSessionOpen, setSellSessionOpen] = useState(false); // marketplace li
 useEffect(() => {
     try {
       const h = String(window.location.hash || '').toLowerCase();
-      if (clientTab !== 'sell' && h.startsWith('#/sell')) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+      const entryTab = window.history.state?.elzNav?.snap?.tab;
+      if (clientTab !== 'sell' && entryTab !== 'sell' && h.startsWith('#/sell')) {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/');
       }
-      if (clientTab !== 'karambo' && h.startsWith('#/compatibility')) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+      if (clientTab !== 'karambo' && entryTab !== 'karambo' && h.startsWith('#/compatibility')) {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/');
       }
     } catch {}
   }, [clientTab]);
@@ -815,10 +817,7 @@ useEffect(() => {
   }, []);
 const switchPortal = (targetPortal) => {
     setAppPortal(targetPortal);
-    try {
-      window.history.replaceState(window.history.state, '', targetPortal === 'admin' ? '#/AlaaDB' : '#/');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (e) {}
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
   };
 const myTabId = useMemo(() => Math.random().toString(36).slice(2) + '_' + Date.now(), []);
 const isIncomingSyncRef = React.useRef(false);
@@ -11270,51 +11269,130 @@ const backCandidates = [
     [templateManagerOpen, () => setTemplateManagerOpen(false)],
     [!!partGroupPricesModalPart, () => setPartGroupPricesModalPart(null)],
     [newPartModalOpen, () => setNewPartModalOpen(false)],
-    [newModelModalOpen, () => setNewModelModalOpen(false)],
-    [appPortal === 'admin' && adminTab !== 'overview', () => setAdminTab('overview')],
-    // Hash-routed tabs (sell/karambo) navigate by fragment and get real
-    // history entries; arming the sentinel for them only added a duplicate
-    // entry and made fragment popstates look like Back presses.
-    [appPortal !== 'admin' && clientTab !== 'home' && clientTab !== 'store' && clientTab !== 'sell' && clientTab !== 'karambo', () => setClientTab('home')]
+    [newModelModalOpen, () => setNewModelModalOpen(false)]
+    // Page/tab navigation is NOT a back candidate anymore: every snapshot
+    // is a real history entry (navHistory.js), so Back/edge-swipe steps
+    // through previous pages instead of jumping home or exiting the site.
   ];
 const backAction = (backCandidates.find(c => c[0]) || [])[1] || null;
 const backActionRef = React.useRef(null);
 backActionRef.current = backAction;
 const hasBackSentinelRef = React.useRef(false);
 const canGoBackInApp = !!backAction;
+const modalDepth = backCandidates.filter(c => c[0]).length;
+// --- In-app history (Back / edge-swipe) ---------------------------------
+// Every meaningful navigation snapshot (portal, client tab, karambo
+// service, admin tab, account sub-tab, CMS page) becomes a real history
+// entry carrying { elzNav: { idx, snap } }. popstate restores the landed
+// entry's snapshot, so Back steps page-by-page and only exits at the root
+// entry. Hash-router entries (#/sell/8 detail) carry no elzNav state and
+// stay owned by the hash router (PR #52 must not regress).
+const navSnapRef = React.useRef(null);
+const navIndexRef = React.useRef(0);
+const navInitializedRef = React.useRef(false);
+const navSnapRaw = navSnapshot({
+    portal: appPortal, tab: clientTab, karamboPage: karamboUi?.page,
+    adminTab, accountSubTab, cmsSlug: activeCmsPageSlug
+  });
+// Deep link (#/karambo?page=, #/page/x): stamp the hash's snapshot on the
+// initial entry, not the pre-parse 'home' state, so Back exits from the
+// deep-linked page instead of landing on a phantom home step.
+const navSnap = (!navInitializedRef.current && navSnapRaw.portal !== 'admin' && navSnapRaw.tab === 'home')
+    ? navSnapshotFromHash(typeof window !== 'undefined' ? window.location.hash : '')
+    : navSnapRaw;
+const navRestoringKeyRef = React.useRef('');
+const navSuppressPopRef = React.useRef(false);
+const restoreNavSnapshot = (snap) => {
+    if (!snap) return;
+    navRestoringKeyRef.current = navSnapshotKey(snap);
+    navSnapRef.current = snap;
+    setAppPortal(snap.portal);
+    setClientTab(snap.tab);
+    if (snap.tab === 'karambo' && snap.karamboPage) setKaramboUi(p => ({ ...p, page: snap.karamboPage }));
+    if (snap.portal === 'admin' && snap.adminTab) setAdminTab(snap.adminTab);
+    if (snap.tab === 'account' && snap.accountSubTab) setAccountSubTab(snap.accountSubTab);
+    if (snap.tab === 'cms_page' && snap.cmsSlug) setActiveCmsPageSlug(snap.cmsSlug);
+  };
+const restoreNavRef = React.useRef(null);
+restoreNavRef.current = restoreNavSnapshot;
 useEffect(() => {
-    if (canGoBackInApp && !hasBackSentinelRef.current) {
-      try {
-        window.history.pushState({ hmSentinel: true }, '');
-        hasBackSentinelRef.current = true;
-      } catch (e) {}
+    const decision = decideNavPush({
+      prev: navSnapRef.current, next: navSnap,
+      restoringKey: navRestoringKeyRef.current,
+      initialized: navInitializedRef.current,
+      currentHash: window.location.hash || '',
+      currentStateHasNav: !!window.history.state?.elzNav
+    });
+    if (decision === 'skip') {
+      if (navRestoringKeyRef.current === navSnapshotKey(navSnap)) navRestoringKeyRef.current = '';
+      navSnapRef.current = navSnap;
+      return;
     }
-  }, [canGoBackInApp]);
-useEffect(() => {
-    const onPop = () => {
-      // Fragment navigation inside hash-routed tabs (#/sell -> #/sell/8)
-      // also fires popstate in Chrome. That is NOT a Back press: running
-      // the back action here kicked every listing-detail click home
-      // (Ala, 2026-12-19). The hash router owns those transitions.
-      const decision = backSentinelDecision({ hash: window.location.hash || '', sentinelArmed: hasBackSentinelRef.current });
-      if (decision === 'ignore') { hasBackSentinelRef.current = false; return; }
-      if (decision === 'pass') return;
-      if (decision === 'sync-home') {
-        const syncAction = backActionRef.current;
-        if (syncAction) syncAction();
-        else setClientTab('home');
-        return;
+    try {
+      const hash = hashForNavSnapshot(navSnap, window.location.hash || '');
+      const url = hash === null ? undefined : window.location.pathname + window.location.search + hash;
+      if (decision === 'replace') {
+        const existingIdx = window.history.state?.elzNav?.idx;
+        if (typeof existingIdx === 'number') navIndexRef.current = existingIdx;
+        window.history.replaceState({ elzNav: { idx: navIndexRef.current, snap: navSnap } }, '', url);
+      } else {
+        navIndexRef.current += 1;
+        window.history.pushState({ elzNav: { idx: navIndexRef.current, snap: navSnap } }, '', url);
       }
       hasBackSentinelRef.current = false;
-      const action = backActionRef.current;
-      if (action) {
-        action();
-        try {
-          window.history.pushState({ hmSentinel: true }, '');
-          hasBackSentinelRef.current = true;
-        } catch (e) {}
-      } else {
-        window.history.back();
+    } catch (e) {}
+    navInitializedRef.current = true;
+    navSnapRef.current = navSnap;
+  }, [navSnapshotKey(navSnap)]);
+// Modal sentinel: Back closes the top modal before stepping pages. Closing
+// via UI consumes the sentinel so it never becomes a dead Back press.
+useEffect(() => {
+    try {
+      if (modalDepth > 0 && !hasBackSentinelRef.current) {
+        window.history.pushState({ hmSentinel: true, hmIdx: navIndexRef.current + 0.5 }, '');
+        hasBackSentinelRef.current = true;
+      } else if (modalDepth === 0 && hasBackSentinelRef.current) {
+        hasBackSentinelRef.current = false;
+        if (window.history.state?.hmSentinel) {
+          navSuppressPopRef.current = true;
+          window.history.back();
+        }
+      }
+    } catch (e) {}
+  }, [modalDepth]);
+useEffect(() => {
+    const onPop = (e) => {
+      if (navSuppressPopRef.current) { navSuppressPopRef.current = false; return; }
+      const decision = decidePopstate({
+        state: e.state, hash: window.location.hash || '',
+        currentSnap: navSnapRef.current, modalOpen: !!backActionRef.current
+      });
+      if (decision.kind === 'modal') {
+        hasBackSentinelRef.current = false;
+        const action = backActionRef.current;
+        if (action) action();
+        return;
+      }
+      if (decision.kind === 'restore') {
+        if (typeof decision.idx === 'number') navIndexRef.current = decision.idx;
+        restoreNavRef.current(decision.snap);
+        return;
+      }
+      if (decision.kind === 'hash') {
+        // Hash-router entry (#/sell, #/sell/8, #/karambo?page=): sync the
+        // tab only — never kick home (PR #52).
+        if (decision.snap && navSnapshotKey(decision.snap) !== navSnapshotKey(navSnapRef.current)) {
+          restoreNavRef.current(decision.snap);
+        }
+        return;
+      }
+      if (decision.kind === 'home') { restoreNavRef.current(decision.snap); return; }
+      // 'pass': root entry (Back may exit) or a consumed modal sentinel
+      // left under a later entry — skip over the sentinel, never trap.
+      if (e.state?.hmSentinel) {
+        const skip = decideSentinelSkip({ sentinelIdx: e.state.hmIdx, lastIdx: navIndexRef.current });
+        if (skip === 'back') window.history.back();
+        else if (skip === 'forward') window.history.forward();
       }
     };
     window.addEventListener('popstate', onPop);
@@ -11766,7 +11844,7 @@ useEffect(() => {
     // Marketplace genuinely disabled (settings settled): never leave a
     // blank sell tab — go home and clear hash.
     setClientTab('home');
-    try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/'); } catch {}
+    try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#/'); } catch {}
   };
   parseSellHash();
   window.addEventListener('hashchange', parseSellHash);
