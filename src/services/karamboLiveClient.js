@@ -184,7 +184,7 @@ export async function checkTrust(q) {
 }
 
 /** Last good news list survives server hiccups (stored on the device). */
-const NEWS_LS = 'elz_news_last_good_v2';
+const NEWS_LS = 'elz_news_last_good_v3';
 export function readLastGoodNews() {
   try { const o = JSON.parse(window.localStorage.getItem(NEWS_LS) || 'null'); return o && Array.isArray(o.articles) ? o : null; } catch { return null; }
 }
