@@ -9,6 +9,7 @@ import {
   computeServiceHealth, freshnessState, classifyError,
 } from '../lib/kromboPlatform.js';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 
 /**
  * Krombo Service Health Center + Logs + Source Manager + Automated Testing +
@@ -68,7 +69,7 @@ export function renderAdminKromboPlatform(ctx) {
 
 export default function AdminKromboPlatform({ ctx }) {
   const showToast = ctx?.showToast || (() => {});
-  const [tab, setTab] = useState('health');
+  const [tab, setTab] = useAdminSubTab('health', { valid: ['health','logs','sources','testing','freshness','rollout'] });
   const [flags, setFlags] = useState(() => loadFlags());
   const [logs, setLogs] = useState(() => loadExecLogs());
   const [audit, setAudit] = useState(() => lsGet(LS_AUDIT, []));

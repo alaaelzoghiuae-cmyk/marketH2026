@@ -4,6 +4,7 @@ import {
   AlertTriangle, Sparkles, Tag, Download
 } from 'lucide-react';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 import {
   DEFAULT_COMPAT_PART_TYPES,
   DEFAULT_COMPAT_BRANDS,
@@ -21,7 +22,7 @@ const ICON_OPTIONS = [
 ];
 
 export default function AdminCompatibilityManager({ sbUrl, sbKey, showToast }) {
-  const [subTab, setSubTab] = useState('entries'); // entries | types | import
+  const [subTab, setSubTab] = useAdminSubTab('entries', { valid: ['entries','types','import'] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tableMissing, setTableMissing] = useState(false);

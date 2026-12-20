@@ -3,6 +3,7 @@ import { Search, X, ShieldAlert, MessageCircle, Flag, MapPin, Smartphone, Plus, 
 import { compressImageFile } from '../lib/imageCompress.js';
 import { MP_CLAUSES, MP_SAFETY_TIPS, MP_SAFETY_TITLE, MP_DISCLAIMER, MP_TERMS_SECTIONS, MP_LEGAL_NOTE, MP_TERMS_VERSION } from '../data/marketplaceTerms.js';
 import { sellDetailHash, sellListHash } from '../lib/marketplaceRoute.js';
+import { useSubParam, setSubParam, currentSubParams } from '../lib/subViewUrl.js';
 
 // ----------------------------------------------------------------------------- constants
 export const STATUS_META = {
@@ -304,13 +305,25 @@ export function SellPhoneModal({ open, onClose, currentClient, openLogin, showTo
 
 // Mounted once in App: opens the sell/edit modal from anywhere via openSellPhone().
 export function MarketplaceHost({ currentClient, openLogin, showToast }) {
-  const [st, setSt] = useState({ open: false, editing: null });
+  const [st, setSt] = useState(() => ({ open: currentSubParams().form === 'sell', editing: null }));
   useEffect(() => {
-    const on = (e) => setSt({ open: true, editing: (e.detail && e.detail.editing) || null });
+    const on = (e) => {
+      const editing = (e.detail && e.detail.editing) || null;
+      setSt({ open: true, editing });
+      setSubParam('form', editing ? `edit-${editing.public_id || editing.id}` : 'sell', { push: false });
+    };
+    const sync = () => {
+      const f = currentSubParams().form || '';
+      if (!f) setSt((p) => (p.open ? { open: false, editing: null } : p));
+      else if (f === 'sell') setSt((p) => (p.open ? p : { open: true, editing: null }));
+    };
     window.addEventListener('elz:sell-open', on);
-    return () => window.removeEventListener('elz:sell-open', on);
+    window.addEventListener('popstate', sync);
+    window.addEventListener('elz:subview', sync);
+    return () => { window.removeEventListener('elz:sell-open', on); window.removeEventListener('popstate', sync); window.removeEventListener('elz:subview', sync); };
   }, []);
-  return <SellPhoneModal open={st.open} editing={st.editing} onClose={() => setSt({ open: false, editing: null })} currentClient={currentClient} openLogin={openLogin} showToast={showToast} />;
+  const close = () => { setSt({ open: false, editing: null }); setSubParam('form', '', { push: false }); };
+  return <SellPhoneModal open={st.open} editing={st.editing} onClose={close} currentClient={currentClient} openLogin={openLogin} showToast={showToast} />;
 }
 
 // ----------------------------------------------------------------------------- public marketplace page
@@ -385,8 +398,8 @@ function ListingDetail({ l, onBack, showToast }) {
 
 export function MarketplacePage({ sbUrl, sbKey, currentClient, openLogin, showToast, goHome }) {
   const [rows, setRows] = useState(null); const [state, setState] = useState({});
-  const [q, setQ] = useState(''); const [brand, setBrand] = useState('ALL'); const [city, setCity] = useState('ALL'); const [cond, setCond] = useState('ALL'); const [model, setModel] = useState('');
-  const [pMin, setPMin] = useState(''); const [pMax, setPMax] = useState(''); const [sort, setSort] = useState('new');
+  const [q, setQ] = useSubParam('mq', '', { push: false }); const [brand, setBrand] = useSubParam('mbrand', 'ALL', { push: false }); const [city, setCity] = useSubParam('mcity', 'ALL', { push: false }); const [cond, setCond] = useSubParam('mcond', 'ALL', { push: false }); const [model, setModel] = useSubParam('mmodel', '', { push: false });
+  const [pMin, setPMin] = useSubParam('mmin', '', { push: false }); const [pMax, setPMax] = useSubParam('mmax', '', { push: false }); const [sort, setSort] = useSubParam('msort', 'new', { push: false });
   const [route, setRoute] = useState(() => window.location.hash);
   const [termsOpen, setTermsOpen] = useState(false);
 
@@ -480,7 +493,7 @@ export function MarketplacePage({ sbUrl, sbKey, currentClient, openLogin, showTo
 const TABS = [['all', 'الكل'], ['pending_review', 'قيد المراجعة'], ['approved', 'المقبولة'], ['published', 'المنشورة'], ['rejected', 'المرفوضة'], ['sold', 'المباعة'], ['hidden', 'المخفية']];
 
 export function MyListingsPanel({ currentClient, showToast }) {
-  const [rows, setRows] = useState(null); const [tab, setTab] = useState('all'); const [pw, setPw] = useState(''); const [needAuth, setNeedAuth] = useState(!getMpToken()); const [busy, setBusy] = useState('');
+  const [rows, setRows] = useState(null); const [tab, setTab] = useSubParam('mine', 'all', { valid: ['all','pending_review','approved','published','rejected','sold','hidden'] }); const [pw, setPw] = useState(''); const [needAuth, setNeedAuth] = useState(!getMpToken()); const [busy, setBusy] = useState('');
   const load = useCallback(async () => {
     const t = getMpToken(); if (!t) { setNeedAuth(true); return; }
     const r = await mpApi('mine', { token: t });

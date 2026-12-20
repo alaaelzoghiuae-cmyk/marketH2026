@@ -3,6 +3,7 @@ import {
   Layers, FileText, Sliders, Plus, Copy, Trash2, Eye, EyeOff,
   ArrowUp, ArrowDown, Save, Globe, Search, CheckCircle2, Sparkles, Monitor, Tablet, Smartphone
 } from 'lucide-react';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 import {
   DEFAULT_HOME_SECTIONS,
   DEFAULT_CMS_PAGES,
@@ -19,7 +20,7 @@ export default function AdminPageSectionBuilder({
   adminSession,
   showToast
 }) {
-  const [activeTab, setActiveTab] = useState('sections'); // 'sections' | 'pages' | 'controls'
+  const [activeTab, setActiveTab] = useAdminSubTab('sections', { valid: ['sections','pages','controls'] });
   const [sections, setSections] = useState(() =>
     Array.isArray(siteSettings?.homeSectionsConfig) && siteSettings.homeSectionsConfig.length > 0
       ? siteSettings.homeSectionsConfig

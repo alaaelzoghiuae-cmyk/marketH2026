@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Shield, Search, FileWarning, ScanSearch, ClipboardList, Store, AlertTriangle, CheckCircle2, Lock, Eye, EyeOff, PhoneCall } from 'lucide-react';
 import { loadFlags, getServiceAccess, getFeatureAccess, logExecution } from '../lib/kromboPlatform.js';
+import { useSubParam } from '../lib/subViewUrl.js';
 
 /**
  * Krombo Lost Phones — الموبايلات المفقودة والمسروقة
@@ -30,13 +31,15 @@ export default function KaramboLostPhonesView({ currentClient = null, isAdmin = 
   const svcAccess = getServiceAccess('lostphones', user, flags);
   const feat = (fid) => getFeatureAccess(fid, user, flags).allowed;
 
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useSubParam('lsub', 'home', { valid: ['home','listings','report','check','mine','shop'] });
   const [listings, setListings] = useState([]);
   const [listState, setListState] = useState('idle'); // idle|loading|ready|error|nosql
-  const [q, setQ] = useState('');
-  const [brandF, setBrandF] = useState('');
-  const [areaF, setAreaF] = useState('');
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useSubParam('lq', '', { push: false });
+  const [brandF, setBrandF] = useSubParam('lbrand', '', { push: false });
+  const [areaF, setAreaF] = useSubParam('larea', '', { push: false });
+  const [pageRaw, setPageRaw] = useSubParam('lpage', '1', { push: false });
+  const page = Math.max(1, Number(pageRaw) || 1);
+  const setPage = (v) => setPageRaw(String(typeof v === 'function' ? v(page) : v));
 
   const SB_URL = (sbConfig && (sbConfig.sbUrl || sbConfig.url)) || '';
   const SB_KEY = (sbConfig && (sbConfig.sbKey || sbConfig.key)) || '';

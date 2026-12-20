@@ -10,6 +10,7 @@ import {
   fetchLiveEgyptPrice
 } from '../services/karamboLiveClient.js';
 import GsmarenaPhonePicker from './GsmarenaPhonePicker.jsx';
+import { useSubParam } from '../lib/subViewUrl.js';
 
 // ---------- Spec extraction for the advisor's spec filters ----------
 // Works on BOTH data shapes the advisor shows: live market items (specs live in
@@ -262,7 +263,7 @@ export function KaramboLiveRadarView({
   renderLocalPhoneCard
 }) {
   const mCfg = (cfg && cfg.marketCfg) || {};
-  const [tab, setTab] = useState('all'); // 'all' | 'down' | 'up' | 'store'
+  const [tab, setTab] = useSubParam('radar', 'all', { valid: ['all','down','up','store'] });
   const [radarItems, setRadarItems] = useState([]);
   const [loading, setLoading] = useState(mCfg.enableLiveRadar !== false);
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Check, X, EyeOff, Eye, Star, Trash2, Save, Clock, Flag, ShieldCheck, ExternalLink } from 'lucide-react';
 import { PhoneStage, StatusBadge, STATUS_META, COND, SCREEN, BODY } from './Marketplace.jsx';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 
 const money = (n) => `${Number(n || 0).toLocaleString('ar-EG')} ج.م`;
 const when = (d) => { try { return new Date(d).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
@@ -14,7 +15,7 @@ export default function AdminMarketplace({ sbUrl, sbKey, showToast, adminCredent
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [bannerError, setBannerError] = useState('');
-  const [view, setView] = useState('listings');
+  const [view, setView] = useAdminSubTab('listings', { valid: ['listings','reports'] });
   const [status, setStatus] = useState('ALL');
   const [brand, setBrand] = useState('ALL');
   const [city, setCity] = useState('ALL');

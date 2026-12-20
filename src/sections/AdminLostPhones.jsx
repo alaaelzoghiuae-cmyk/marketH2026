@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Shield, RefreshCw, FileWarning, ClipboardList, MessagesSquare, Store, ScrollText, CheckCircle2, XCircle, Eye, EyeOff, Flag, Archive, Wrench } from 'lucide-react';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 
 /**
  * Lost Phones Admin — إدارة بلاغات وطلبات الموبايلات المفقودة والمسروقة.
@@ -21,7 +22,7 @@ export function renderAdminLostPhones(ctx) {
 export default function AdminLostPhones({ ctx }) {
   const showToast = ctx?.showToast || (() => {});
   const sbCfg = ctx?.getSupabaseConfig ? ctx.getSupabaseConfig() : null;
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useAdminSubTab('overview', { valid: ['overview','reports','claims','contacts','shops','audit'] });
   const [state, setState] = useState('loading'); // loading|ready|nosql
   const [reports, setReports] = useState([]);
   const [claims, setClaims] = useState([]);

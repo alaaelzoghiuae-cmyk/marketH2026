@@ -9,6 +9,7 @@ import {
 } from '../lib/reliabilityEngine.js';
 import { hasStoredAdminSession, readAdminSession } from '../lib/sbAuth.js';
 import { pendingAccountRequestCount } from '../lib/accountRequests.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 
 /**
  * ELZOGHBI Market — Admin Enterprise Suite (v27)
@@ -48,7 +49,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
   const notifications = Array.isArray(ctx?.notifications) ? ctx.notifications : [];
   const showToast = ctx?.showToast || (() => {});
 
-  const [subTab, setSubTab] = useState('health');
+  const [subTab, setSubTab] = useAdminSubTab('health', { valid: ['health','analytics','search','bulk','shops','notifs','audit','ops'] });
   const [egressStats, setEgressStats] = useState(() => getEgressTelemetry());
   const [dbHealth, setDbHealth] = useState({ status: 'idle', latencyMs: null, summary: null, error: null });
   const [kromboHealth, setKromboHealth] = useState({});
