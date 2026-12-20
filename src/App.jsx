@@ -476,7 +476,15 @@ const [cloudSyncStatus, setCloudSyncStatus] = useState('local_ready');
 const [notifications, setNotifications] = useState(() => loadPersisted('notifications', []));
 const [sourcingRequests, setSourcingRequests] = useState(() => loadPersisted('sourcingRequests', []));
 const [guidePhones, setGuidePhones] = useState(() => loadPersisted('guidePhones', []));
-const [karamboUi, setKaramboUi] = useState({ page: 'guide', compare: [] });
+const [karamboUi, setKaramboUi] = useState(() => {
+  // Deep link / refresh: the service in the URL wins on first load.
+  // (Was hard-coded 'guide', so #/karambo?page=news rewrote itself to
+  // ?page=guide and showed دليل الموبايلات on every refresh.)
+  try {
+    const snap = navSnapshotFromHash(window.location.hash);
+    return { page: snap.tab === 'karambo' && snap.karamboPage ? snap.karamboPage : 'guide', compare: [] };
+  } catch { return { page: 'guide', compare: [] }; }
+});
 const [karamboStats, setKaramboStats] = useState(() => loadPersisted('karamboStats', { visits: {}, topPhones: {} }));
 const [storeReviewEntities, setStoreReviewEntities] = useState(() => loadPersisted('storeReviewEntities', []));
 const [storeReviewEntries, setStoreReviewEntries] = useState(() => loadPersisted('storeReviewEntries', []));
@@ -8045,7 +8053,7 @@ const handleQuickReorder = (order) => {
     });
 
     setCart(newCart);
-    setClientTab('store');
+    setClientTab('search');
     setCartDrawerOpen(true);
     showToast(
       skippedCount > 0

@@ -95,21 +95,21 @@ const S = (o) => navSnapshot(o);
   assert.equal(d.kind, 'modal', 'Back closes modal first');
   assert.equal(sim.snap.karamboPage, 'compare', 'still on same service');
   d = sim.back(); assert.equal(d.kind, 'restore'); assert.equal(sim.snap.karamboPage, 'guide', 'Back to previous service');
-  d = sim.back(); assert.equal(sim.snap.tab, 'store', 'Back to store, not exit');
+  d = sim.back(); assert.equal(sim.snap.tab, 'search', 'Back to store/search, not exit');
   d = sim.back(); assert.equal(sim.snap.tab, 'home', 'Back home');
   d = sim.back(); assert.equal(d.kind, 'exit', 'only root Back exits');
   // Forward retraces without breaking
-  sim.forward(); assert.equal(sim.snap.tab, 'store', 'forward to store');
+  sim.forward(); assert.equal(sim.snap.tab, 'search', 'forward to store');
   sim.forward(); assert.equal(sim.snap.karamboPage, 'guide', 'forward to service');
   // New navigation after Back truncates forward entries, no duplicates
-  sim.back(); assert.equal(sim.snap.tab, 'store');
+  sim.back(); assert.equal(sim.snap.tab, 'search');
   const len = sim.length;
-  assert.equal(sim.navigate(S({ tab: 'store' })), 'skip', 're-render same snapshot: no duplicate entry');
+  assert.equal(sim.navigate(S({ tab: 'search' })), 'skip', 're-render same snapshot: no duplicate entry');
   assert.equal(sim.length, len);
   sim.navigate(S({ tab: 'account', accountSubTab: 'profile' }));
   sim.navigate(S({ tab: 'account', accountSubTab: 'orders' }));
   sim.back(); assert.equal(sim.snap.accountSubTab, 'profile', 'account sub-tab steps back');
-  sim.back(); assert.equal(sim.snap.tab, 'store');
+  sim.back(); assert.equal(sim.snap.tab, 'search');
 }
 
 // Sequence 2: marketplace list -> detail -> Back (PR #52 regression)
@@ -179,7 +179,7 @@ const S = (o) => navSnapshot(o);
 
 // Sequence 6: restoring never pushes (no loop), sentinel skip direction
 {
-  assert.equal(decideNavPush({ prev: S({ tab: 'store' }), next: S({ tab: 'home' }), restoringKey: navSnapshotKey(S({ tab: 'home' })), initialized: true, currentHash: '#/', currentStateHasNav: true }), 'skip');
+  assert.equal(decideNavPush({ prev: S({ tab: 'search' }), next: S({ tab: 'home' }), restoringKey: navSnapshotKey(S({ tab: 'home' })), initialized: true, currentHash: '#/', currentStateHasNav: true }), 'skip');
   assert.equal(decideSentinelSkip({ sentinelIdx: 0.5, lastIdx: 1 }), 'back');
   assert.equal(decideSentinelSkip({ sentinelIdx: 0.5, lastIdx: 0 }), 'forward');
   assert.equal(hashForNavSnapshot(S({ tab: 'sell' }), '#/sell/8'), null, 'detail hash owned by marketplace');
@@ -207,7 +207,6 @@ assert.ok(/__ELZ_BUILD__ = '2026-12-20-[a-z-]+'/.test(main), 'build marker updat
 {
   const routes = [
     [S({ tab: 'home' }), '#/'],
-    [S({ tab: 'store' }), '#/store'],
     [S({ tab: 'search' }), '#/search'],
     [S({ tab: 'vip' }), '#/vip'],
     [S({ tab: 'checkout' }), '#/checkout'],
@@ -228,15 +227,14 @@ assert.ok(/__ELZ_BUILD__ = '2026-12-20-[a-z-]+'/.test(main), 'build marker updat
     assert.ok(isNavHash(hash), `known nav hash ${hash}`);
   }
   assert.equal(navSnapshotFromHash('#/account').accountSubTab, 'profile', 'bare account deep link');
-  assert.equal(navSnapshotFromHash('#store').tab, 'store', 'legacy #store deep link');
+  assert.equal(navSnapshotFromHash('#store').tab, 'search', 'legacy #store alias deep link');
   assert.equal(hashForNavSnapshot(S({ tab: 'sell' }), '#/sell/8'), null, 'detail URL preserved');
   assert.ok(!isNavHash('#section-anchor'), 'unknown anchors not nav routes');
 
   // URL sequence through navigation + Back/Forward (address bar steps too)
   const sim = makeSim();
   sim.navigate(S({ tab: 'home' })); assert.equal(sim.current.hash, '#/');
-  sim.navigate(S({ tab: 'store' })); assert.equal(sim.current.hash, '#/store');
-  sim.navigate(S({ tab: 'search' })); assert.equal(sim.current.hash, '#/search');
+  sim.navigate(S({ tab: 'store' })); assert.equal(sim.current.hash, '#/search', 'store alias canonicalizes');
   sim.navigate(S({ tab: 'account', accountSubTab: 'orders' })); assert.equal(sim.current.hash, '#/account/orders');
   sim.navigate(S({ tab: 'checkout' })); assert.equal(sim.current.hash, '#/checkout');
   sim.back(); assert.equal(sim.current.hash, '#/account/orders', 'Back URL steps');
@@ -256,9 +254,9 @@ assert.ok(/__ELZ_BUILD__ = '2026-12-20-[a-z-]+'/.test(main), 'build marker updat
   const simH = makeSim();
   simH.navigate(S({ tab: 'home' }));
   const d = simH.hashNav('#/store');
-  assert.equal(d.kind, 'hash'); assert.equal(simH.snap.tab, 'store', 'hash assignment syncs store');
+  assert.equal(d.kind, 'hash'); assert.equal(simH.snap.tab, 'search', 'hash assignment syncs store alias');
   const len = simH.length;
-  assert.equal(simH.navigate(S({ tab: 'store' })), 'skip', 'no duplicate after hash nav');
+  assert.equal(simH.navigate(S({ tab: 'search' })), 'skip', 'no duplicate after hash nav');
   assert.equal(simH.length, len);
   simH.back(); assert.equal(simH.snap.tab, 'home');
   assert.equal(simH.current.hash, '#/');
@@ -268,6 +266,55 @@ assert.ok(/__ELZ_BUILD__ = '2026-12-20-[a-z-]+'/.test(main), 'build marker updat
   simD.navigate(navSnapshotFromHash('#/account/orders'));
   assert.equal(simD.current.hash, '#/account/orders');
   assert.equal(simD.snap.accountSubTab, 'orders');
+}
+
+
+// --- Refresh / direct-load audit (Ala 2026-12-20, after PR #57) ---
+// Verified live failures: #/store showed HOME under a #/store hash, and
+// #/karambo?page=news rewrote to ?page=guide (karamboUi initial state was
+// hard-coded 'guide', ignoring the URL). Every route below simulates a
+// fresh load + refresh: parse hash -> initial snapshot -> stamp entry;
+// the page and canonical URL must survive, with no extra history entry.
+{
+  const { KARAMBO_SERVICES } = await import('../src/data/karamboConfig.js');
+  const routes = [
+    '#/', '#/store', '#store', '#/search', '#/vip', '#/checkout',
+    ...['profile', 'orders', 'ledger', 'returns', 'complaints', 'sourcing'].map(x => `#/account/${x}`),
+    '#/karambo', ...KARAMBO_SERVICES.map(svc => `#/karambo?page=${svc.id}`),
+    '#/compatibility', '#/sell', '#/sell/8', '#/page/about', '#/AlaaDB',
+    ...['overview', 'orders', 'catalog', 'clients', 'karambo', 'marketplace', 'storefront_cms', 'site_settings', 'quick_stock', 'returns', 'sourcing', 'groups', 'promos', 'reports', 'schema'].map(x => `#/AlaaDB/${x}`),
+  ];
+  for (const hash of routes) {
+    const sim = makeSim(hash);
+    const snap = navSnapshotFromHash(hash);
+    assert.equal(sim.navigate(snap), 'replace', `fresh load stamps, no duplicate: ${hash}`);
+    assert.equal(sim.length, 1, `no extra entry on load: ${hash}`);
+    assert.equal(navSnapshotKey(sim.snap), navSnapshotKey(snap), `page survives load: ${hash}`);
+    const canonical = hashForNavSnapshot(snap, hash);
+    assert.equal(sim.current.hash, canonical === null ? hash : canonical, `URL survives/canonicalizes: ${hash}`);
+    // Refresh = parse the surviving URL again -> same page.
+    assert.equal(navSnapshotKey(navSnapshotFromHash(sim.current.hash)), navSnapshotKey(snap), `refresh stays: ${hash} -> ${sim.current.hash}`);
+  }
+  // The two reported failures, explicitly:
+  assert.equal(navSnapshotFromHash('#/store').tab, 'search', '#/store lands on store page, not home');
+  assert.equal(hashForNavSnapshot(navSnapshotFromHash('#/store'), '#/store'), '#/search', '#/store canonicalizes to #/search');
+  for (const svc of KARAMBO_SERVICES) {
+    assert.equal(navSnapshotFromHash(`#/karambo?page=${svc.id}`).karamboPage, svc.id, `karambo service from URL: ${svc.id}`);
+  }
+  assert.equal(navSnapshotFromHash('#/karambo?page=news').karamboPage, 'news', 'news refresh stays news');
+  assert.equal(navSnapshotFromHash('#/karambo?page=bogus').karamboPage, 'guide', 'invalid karambo page falls back to guide');
+  assert.equal(navSnapshotFromHash('#/karambo').karamboPage, 'hub', 'bare karambo is hub');
+  // In-app navigation then refresh: navigate to news, URL carries it.
+  const simN = makeSim();
+  simN.navigate(S({ tab: 'home' }));
+  simN.navigate(S({ tab: 'karambo', karamboPage: 'news' }));
+  assert.equal(simN.current.hash, '#/karambo?page=news');
+  assert.equal(navSnapshotFromHash(simN.current.hash).karamboPage, 'news', 'refresh after in-app nav stays news');
+  simN.back(); assert.equal(simN.current.hash, '#/', 'Back from news goes home URL');
+  simN.forward(); assert.equal(simN.snap.karamboPage, 'news', 'Forward returns to news');
+  // Wiring: initial karamboUi reads the URL; no setClientTab('store') left.
+  assert.ok(app.includes('snap.tab === \'karambo\' && snap.karamboPage ? snap.karamboPage'), 'karamboUi initial page from URL');
+  assert.ok(!app.includes("setClientTab('store')"), 'store alias call sites canonicalized');
 }
 
 console.log('back_navigation_2026_12_20_test: OK');
