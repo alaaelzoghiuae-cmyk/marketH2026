@@ -69,8 +69,10 @@ assert.ok(admin.includes('تقييم معلق'), 'sidebar karambo badge');
 assert.ok(admin.includes("adminNotificationRoute(nType)?.karamboSubTab"), 'store_review click routing');
 
 const kadmin = fs.readFileSync(new URL('../src/sections/KaramboAdmin.jsx', import.meta.url), 'utf8');
-assert.ok(kadmin.includes("elz:karambo-subtab"), 'reviews_mgr deep link listener');
-assert.ok(kadmin.includes("sessionStorage.getItem('elz_karambo_subtab')"), 'subtab survives mount');
+// Sub-view links (2026-12-20): reviews_mgr lives in the URL
+// (#/AlaaDB/karambo/reviews_mgr) instead of sessionStorage.
+assert.ok(kadmin.includes('useAdminSubTab'), 'reviews_mgr URL subtab');
+assert.ok(admin.includes("ctx.setAdminSubTab('reviews_mgr')"), 'notification jump sets URL subtab');
 
 const sql = fs.readFileSync(new URL('../sql/58_karambo_store_reviews_tables_2026_12_20.sql', import.meta.url), 'utf8');
 for (const t of ['store_review_entities', 'store_review_entries', 'store_review_questions']) {

@@ -71,7 +71,7 @@ export const NAV_PARAM_OWNERSHIP = {
   home: ['qs', 'part'],
   search: ['part', 'brand', 'cat', 'model', 'q', 'sort', 'stock', 'quality', 'price', 'pg'],
   vip: ['part'], checkout: [], cms_page: ['part'],
-  karambo: ['id', 'store', 'rsub', 'lsub', 'radar', 'gtab', 'gbrand', 'gpage', 'gsort', 'gq', 'type', 'brand', 'q', 'item', 'rq', 'rtype', 'rgov', 'rsort', 'ca', 'cb', 'lq', 'lbrand', 'larea', 'lpage'],
+  karambo: ['id', 'cmp', 'store', 'rsub', 'lsub', 'radar', 'gtab', 'gbrand', 'gpage', 'gsort', 'gq', 'type', 'brand', 'q', 'item', 'rq', 'rtype', 'rgov', 'rsort', 'ca', 'cb', 'lq', 'lbrand', 'larea', 'lpage'],
   sell: ['mq', 'mbrand', 'mcity', 'mcond', 'mmodel', 'mmin', 'mmax', 'msort', 'form', 'preview'],
   account: ['mine', 'form'],
   admin: ['client', 'dossier'],
