@@ -927,27 +927,3 @@ export function StorefrontBundlesShelf({ sbUrl, sbKey, parts = [], getPrice, for
     </section>
   );
 }
-
-// Cloud Wishlist Sync helper (Feature #6)
-export async function syncClientWishlistToServer(sbUrl, sbKey, client, partIds) {
-  if (!client?.id) return { ok: false };
-  return callSbRpc(sbUrl, sbKey, 'client_sync_wishlist', {
-    p_client_id: String(client.id),
-    p_part_ids: Array.isArray(partIds) ? partIds.map(String) : [],
-    p_client_phone: client.phone || '',
-    p_client_password: client.password || '',
-  });
-}
-
-export async function fetchClientWishlistFromServer(sbUrl, sbKey, client) {
-  if (!client?.id) return { ok: false, part_ids: [] };
-  return callSbRpc(sbUrl, sbKey, 'client_get_wishlist', {
-    p_client_id: String(client.id),
-    p_client_phone: client.phone || '',
-    p_client_password: client.password || '',
-  });
-}
-
-export async function fetchSharedCartByCode(sbUrl, sbKey, code) {
-  return callSbRpc(sbUrl, sbKey, 'get_shared_cart', { p_code: String(code || '').trim() });
-}

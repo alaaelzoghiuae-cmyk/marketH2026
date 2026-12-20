@@ -108,10 +108,23 @@ export default defineConfig({
             id.includes('/src/components/AdsShowcase') ||
             id.includes('/src/components/AppleAds') ||
             id.includes('/src/components/AppleStore') ||
-            id.includes('/src/components/ui/') ||
+            (id.includes('/src/components/ui/') && !id.includes('/ui/dialog') && !id.includes('/ui/input')) ||
             id.includes('/src/components/ChunkErrorBoundary') ||
             id.includes('/src/components/SectionErrorBoundary') ||
-            (id.includes('/src/lib/') && !id.includes('kromboPlatform'))
+            // kromboPlatform hydrates feature flags at boot, so it is core —
+            // assigning it to chunk-karambo forced every visitor to preload
+            // the whole Karambo chunk on the home page.
+            id.includes('/src/lib/kromboPlatform') ||
+            // Lazy-only libs stay out of core (shared chunk among lazy
+            // importers only); everything else in lib/ is boot code.
+            (id.includes('/src/lib/') &&
+              !id.includes('accessoryMatch') &&
+              !id.includes('accountRequests') &&
+              !id.includes('imageCompress') &&
+              !id.includes('notificationTime') &&
+              // adminControlCenter is admin-only now (boot theme/CMS code
+              // lives in lib/themeTokens.js, which stays in core).
+              !id.includes('adminControlCenter'))
           ) {
             return 'chunk-core';
           }
@@ -172,20 +185,73 @@ export default defineConfig({
             id.includes('/src/components/Gsmarena') ||
             id.includes('/src/services/karamboLiveClient') ||
             id.includes('/src/services/gsmarenaClient') ||
+            id.includes('/src/services/storeReviewsLiveClient') ||
+            id.includes('/src/components/EgyptPriceReveal') ||
+            id.includes('/src/components/AccessoryPreloader') ||
+            id.includes('/src/components/KromboUnifiedBar') ||
+            id.includes('/src/components/CompatibilityServiceView') ||
+            id.includes('/src/components/TrustCheckerPanel') ||
             id.includes('/src/data/guidePhonesSeed') ||
-            id.includes('/src/data/storeReviewsSeed') ||
-            id.includes('/src/lib/kromboPlatform')
+            id.includes('/src/data/storeReviewsSeed')
           ) {
             return 'chunk-karambo';
           }
-          if (id.includes('/src/sections/Marketplace') || id.includes('/src/data/marketplaceTerms')) {
+          if (id.includes('/src/sections/Marketplace') || id.includes('/src/sections/lazy/LazyMarketplace') || id.includes('/src/data/marketplaceTerms')) {
             return 'chunk-marketplace';
           }
-          if (id.includes('/src/sections/Checkout')) {
+          if (id.includes('/src/sections/Checkout') || id.includes('/src/sections/lazy/LazyCheckout')) {
             return 'chunk-checkout';
           }
-          if (id.includes('/src/sections/Account')) {
+          if (id.includes('/src/sections/Account') || id.includes('/src/sections/lazy/LazyAccount')) {
             return 'chunk-account';
+          }
+          // Lazy sections (2026-12-20): catalog/cart, modals, product
+          // modals, sourcing, growth widgets and the features suite each
+          // download only when opened. Explicit assignment matters: an
+          // unassigned module shared by the entry and a lazy chunk gets
+          // placed inside that lazy chunk, which then preloads on home.
+          if (id.includes('/src/sections/StoreCatalog') || id.includes('/src/sections/lazy/LazyStoreCatalog')) {
+            return 'chunk-catalog';
+          }
+          if (id.includes('/src/sections/Modals.jsx') || id.includes('/src/sections/lazy/LazyModals')) {
+            return 'chunk-modals';
+          }
+          if (
+            id.includes('/src/sections/ProductModals') ||
+            id.includes('/src/sections/lazy/LazyProductModals') ||
+            id.includes('/src/components/StorefrontLaunchWidgets')
+          ) {
+            return 'chunk-product-modals';
+          }
+          if (id.includes('/src/sections/Sourcing.jsx') || id.includes('/src/sections/lazy/LazySourcing')) {
+            return 'chunk-sourcing';
+          }
+          if (id.includes('/src/components/GrowthWidgets')) {
+            return 'chunk-growth';
+          }
+          // Shared lazy-only modules get their own chunk: leaving them
+          // unassigned lets Rollup park them inside an admin sub-chunk,
+          // which creates circular chunk imports between admin chunks.
+          if (id.includes('/src/lib/adminControlCenter')) {
+            return 'chunk-admin-control';
+          }
+          if (id.includes('/src/lib/accountRequests') || id.includes('/src/lib/notificationTime')) {
+            return 'chunk-lazy-shared';
+          }
+          if (id.includes('/src/lib/accessoryMatch')) {
+            return 'chunk-karambo';
+          }
+          if (id.includes('/src/lib/imageCompress')) {
+            return 'chunk-marketplace';
+          }
+          if (id.includes('/src/components/ui/dialog') || id.includes('/src/components/ui/input')) {
+            return 'chunk-admin-main';
+          }
+          if (
+            id.includes('/src/components/StorefrontFeaturesSuite') ||
+            id.includes('/src/sections/lazy/LazyHomeShelves')
+          ) {
+            return 'chunk-features';
           }
         }
       }

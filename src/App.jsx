@@ -3,7 +3,6 @@ import { mergeNotificationsSafely, setLocalNotificationStates, hydrateServerNoti
 import { ChunkErrorBoundary, PageSkeleton, AdminSkeleton } from './components/ChunkErrorBoundary.jsx';
 import { Toaster } from './components/ui/sonner.jsx';
 import { matchesSmartArabicQuery } from './lib/smartCommerce.js';
-import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
 import { isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
@@ -17,12 +16,20 @@ const LazyMarketplace = lazy(() => import('./sections/lazy/LazyMarketplace.jsx')
 const LazyMarketplaceHost = lazy(() => import('./sections/lazy/LazyMarketplaceHost.jsx'));
 const LazyKarambo = lazy(() => import('./sections/lazy/LazyKarambo.jsx'));
 const LazyCustomerSmartSuite = lazy(() => import('./components/CustomerSmartSuite.jsx'));
+// Lazy sections (2026-12-20): each page/modal downloads only when opened —
+// catalog/cart, modals, product modals, sourcing and order tracking are
+// no longer part of the initial home bundle.
+const LazyStoreCatalog = lazy(() => import('./sections/lazy/LazyStoreCatalog.jsx'));
+const LazyModals = lazy(() => import('./sections/lazy/LazyModals.jsx'));
+const LazyProductModals = lazy(() => import('./sections/lazy/LazyProductModals.jsx'));
+const LazySourcing = lazy(() => import('./sections/lazy/LazySourcing.jsx'));
+const LazyOrderTrackingModal = lazy(() => import('./components/GrowthWidgets.jsx').then((m) => ({ default: m.OrderTrackingModal })));
 import { resolveCategoryIconKey } from './lib/categoryIcons.jsx';
 import { OR_BRAND_IMAGES } from './orCatalogData';
 import { X, Check, Phone, Home, Search, Sparkles, ShoppingBag, User } from 'lucide-react';
 import { AD_THEMES, CREDIT_PAYMENT_ID, DEFAULT_SPIN_PRIZES, ELZOGHBI_LOGO, EMPTY_REG_FORM, INITIAL_ACCOUNT_REQUESTS, INITIAL_AUTO_TEMPLATES, INITIAL_BRANDS, INITIAL_CLIENTS, INITIAL_COMPLAINTS, INITIAL_CURRENCIES, INITIAL_GROUPS, INITIAL_MODELS, INITIAL_ORDERS, INITIAL_PARTS, INITIAL_PROMO_CODES, INITIAL_RETURNS, INITIAL_SHOWCASE_BARS, INITIAL_SITE_SETTINGS, INITIAL_STORE_ADS, PART_IMAGES, SHORTCUT_ICON_PRESETS, SRC_DEPOSIT_LABEL } from './data/constants.jsx';
 import { getAdminJwt, adminSignIn, adminSignOut, fetchMyAdminProfile, ensureFreshAdminJwt, readAdminSession, hasStoredAdminSession, onAdminAuthStateChange } from './lib/sbAuth.js';
-import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/adminControlCenter.js';
+import { applyThemeTokensToDocument, DEFAULT_CMS_PAGES } from './lib/themeTokens.js';
 import { ensureCacheVersions, invalidateCacheVersions, bumpLocalTableVersion } from './lib/cacheVersions.js';
 import { getStoreWhatsappNumber, buildStoreWhatsappUrl, isExternalPhotoHostConfigured } from './lib/storeConfig.js';
 import { computeOrderTotals } from './lib/orderTotals.js';
@@ -31,15 +38,14 @@ import { hydrateFlagsFromServer } from './lib/kromboPlatform.js';
 import { B64_UPLOAD_CACHE, applyVisit, b64Key, detectVisitSource, escapeHtml, getPaymentMethods, loadAdminCredentials, loadPersisted, localDayKey, normalizeDigits, nowStamp, persistAdminCredentials, readFileAsDataUrl, safeHref } from './lib/utils.jsx';
 import { isCategoryLikeBrand, isOrCatalogDisabledInStorage, isOrPrefixedName, mergeOrBrandsList, mergeOrModelsList, mergeOrPartsList, normalizePartCategory, readPersistedDeletedSliceMap } from './lib/catalogUtils.js';
 import { I18N_ATTRS, i18nRestoreNode, i18nTranslateNode } from './i18n.jsx';
-import { renderVvipBrandEmblem as renderVvipBrandEmblemImpl, renderRoleSwitcherBar as renderRoleSwitcherBarImpl, renderClientAvatar as renderClientAvatarImpl, renderProductCard as renderProductCardImpl, renderSocialIconsGroup as renderSocialIconsGroupImpl, renderClientHeader as renderClientHeaderImpl, renderCheckoutFooter as renderCheckoutFooterImpl, renderAnnouncements as renderAnnouncementsImpl, renderRecentlyViewedStrip as renderRecentlyViewedStripImpl, renderHomeView as renderHomeViewImpl, renderStickyCartBar as renderStickyCartBarImpl, renderStorefront as renderStorefrontImpl, renderFreeShippingProgressBar as renderFreeShippingProgressBarImpl, renderSmartCrossSellBundles as renderSmartCrossSellBundlesImpl, renderCashierImpulseShelf as renderCashierImpulseShelfImpl, renderCartDrawer as renderCartDrawerImpl, renderVipRouteView as renderVipRouteViewImpl, renderFilterSheet as renderFilterSheetImpl, renderLightbox as renderLightboxImpl, renderClientFooter as renderClientFooterImpl } from './sections/Storefront.jsx';
+import { renderVvipBrandEmblem as renderVvipBrandEmblemImpl, renderRoleSwitcherBar as renderRoleSwitcherBarImpl, renderClientAvatar as renderClientAvatarImpl, renderProductCard as renderProductCardImpl, renderSocialIconsGroup as renderSocialIconsGroupImpl, renderClientHeader as renderClientHeaderImpl, renderCheckoutFooter as renderCheckoutFooterImpl, renderAnnouncements as renderAnnouncementsImpl, renderRecentlyViewedStrip as renderRecentlyViewedStripImpl, renderHomeView as renderHomeViewImpl, renderStickyCartBar as renderStickyCartBarImpl, renderLightbox as renderLightboxImpl, renderClientFooter as renderClientFooterImpl } from './sections/Storefront.jsx';
 import { renderKaramboStrip as renderKaramboStripImpl, computeValueScore } from './sections/KaramboStrip.jsx';
 import { recordCacheHit as recordLiveCacheHit, recordNetworkEgress as recordLiveNetworkEgress, estimateJsonBytes as estimateLiveJsonBytes } from './lib/egressTelemetry.js';
 import { parseCompatDeepLink, buildCompatDeepLink } from './lib/compatibilityEngine.js';
-import { fetchSharedCartByCode, fetchClientWishlistFromServer, syncClientWishlistToServer } from './components/StorefrontFeaturesSuite.jsx';
+import { fetchSharedCartByCode, fetchClientWishlistFromServer, syncClientWishlistToServer } from './lib/wishlistSharedCart.js';
 import { mergeKaramboCfg } from './data/karamboConfig.js';
-import { renderConfirmDialogModal as renderConfirmDialogModalImpl, renderSpinToWinModal as renderSpinToWinModalImpl, renderFloatingSpinTrigger as renderFloatingSpinTriggerImpl, renderLiveSocialProofToast as renderLiveSocialProofToastImpl, renderExitIntentModal as renderExitIntentModalImpl, renderCustomerRestockNotifyModal as renderCustomerRestockNotifyModalImpl, renderAdminRestockWhatsappModal as renderAdminRestockWhatsappModalImpl, renderWarrantyLookupModal as renderWarrantyLookupModalImpl, renderFamilyDevicesModal as renderFamilyDevicesModalImpl, renderConfettiOverlay as renderConfettiOverlayImpl, renderLoginModal as renderLoginModalImpl, renderReturnRequestModal as renderReturnRequestModalImpl } from './sections/Modals.jsx';
-import { renderSrcChat as renderSrcChatImpl, renderSourcingBanner as renderSourcingBannerImpl, renderSourcingFormModal as renderSourcingFormModalImpl, renderClientSourcingSection as renderClientSourcingSectionImpl, renderAdminSourcing as renderAdminSourcingImpl } from './sections/Sourcing.jsx';
-import { renderPrintModal as renderPrintModalImpl, renderProductOrAdDetailModal as renderProductOrAdDetailModalImpl, renderPartGroupPricesModal as renderPartGroupPricesModalImpl, renderBrandManagerModal as renderBrandManagerModalImpl, renderTemplateManagerModal as renderTemplateManagerModalImpl, renderBrandImageModal as renderBrandImageModalImpl, renderAddPartToModelModal as renderAddPartToModelModalImpl, renderEditPartModal as renderEditPartModalImpl, renderEditModelModal as renderEditModelModalImpl } from './sections/ProductModals.jsx';
+import { renderFloatingSpinTrigger as renderFloatingSpinTriggerImpl, renderLiveSocialProofToast as renderLiveSocialProofToastImpl, renderConfettiOverlay as renderConfettiOverlayImpl } from './sections/ModalsAmbient.jsx';
+import { renderSourcingBanner as renderSourcingBannerImpl } from './sections/SourcingBanner.jsx';
 
 Object.keys(SHORTCUT_ICON_PRESETS).forEach((presetKey) => {
   const item = SHORTCUT_ICON_PRESETS[presetKey];
@@ -67,7 +73,16 @@ export default function App() {
   const renderRecentlyViewedStrip = (...args) => renderRecentlyViewedStripImpl(ctxBag, ...args);
   const renderHomeView = (...args) => renderHomeViewImpl(ctxBag, ...args);
   const renderStickyCartBar = (...args) => renderStickyCartBarImpl(ctxBag, ...args);
-  const renderStorefront = (...args) => renderStorefrontImpl(ctxBag, ...args);
+  // Lazy-section renderers: return a Suspense element; the chunk downloads
+  // on first open (call sites gate on the open state / active tab).
+  const lazyView = (Comp, view, fallback = null) => (
+    <ChunkErrorBoundary>
+      <Suspense fallback={fallback}>
+        <Comp ctx={ctxBag} view={view} />
+      </Suspense>
+    </ChunkErrorBoundary>
+  );
+  const renderStorefront = () => lazyView(LazyStoreCatalog, 'storefront', <PageSkeleton label="جاري تحميل المنتجات..." />);
   const renderKaramboStrip = (...args) => renderKaramboStripImpl(ctxBag, ...args);
   const renderKaramboPage = () => (
     <ChunkErrorBoundary>
@@ -79,12 +94,12 @@ export default function App() {
   const renderAdminKarambo = () => null;
   const renderAdminKromboPlatform = () => null;
   const renderAdminLostPhones = () => null;
-  const renderFreeShippingProgressBar = (...args) => renderFreeShippingProgressBarImpl(ctxBag, ...args);
-  const renderSmartCrossSellBundles = (...args) => renderSmartCrossSellBundlesImpl(ctxBag, ...args);
-  const renderCashierImpulseShelf = (...args) => renderCashierImpulseShelfImpl(ctxBag, ...args);
-  const renderCartDrawer = (...args) => renderCartDrawerImpl(ctxBag, ...args);
-  const renderVipRouteView = (...args) => renderVipRouteViewImpl(ctxBag, ...args);
-  const renderFilterSheet = (...args) => renderFilterSheetImpl(ctxBag, ...args);
+  const renderFreeShippingProgressBar = () => lazyView(LazyStoreCatalog, 'freeShipping');
+  const renderSmartCrossSellBundles = () => lazyView(LazyStoreCatalog, 'crossSell');
+  const renderCashierImpulseShelf = () => lazyView(LazyStoreCatalog, 'cashier');
+  const renderCartDrawer = () => lazyView(LazyStoreCatalog, 'cart');
+  const renderVipRouteView = () => lazyView(LazyStoreCatalog, 'vip', <PageSkeleton label="جاري التحميل..." />);
+  const renderFilterSheet = () => lazyView(LazyStoreCatalog, 'filter');
   const renderLightbox = (...args) => renderLightboxImpl(ctxBag, ...args);
   const renderClientFooter = (...args) => renderClientFooterImpl(ctxBag, ...args);
   const renderCheckoutView = () => null;
@@ -122,32 +137,32 @@ export default function App() {
   const renderAdminExecutiveReportsView = () => null;
   const renderGmReportPrintModal = () => null;
   const renderAdminDatabaseSchema = () => null;
-  const renderConfirmDialogModal = (...args) => renderConfirmDialogModalImpl(ctxBag, ...args);
-  const renderSpinToWinModal = (...args) => renderSpinToWinModalImpl(ctxBag, ...args);
+  const renderConfirmDialogModal = () => lazyView(LazyModals, 'confirm');
+  const renderSpinToWinModal = () => lazyView(LazyModals, 'spin');
   const renderFloatingSpinTrigger = (...args) => renderFloatingSpinTriggerImpl(ctxBag, ...args);
   const renderLiveSocialProofToast = (...args) => renderLiveSocialProofToastImpl(ctxBag, ...args);
-  const renderExitIntentModal = (...args) => renderExitIntentModalImpl(ctxBag, ...args);
-  const renderCustomerRestockNotifyModal = (...args) => renderCustomerRestockNotifyModalImpl(ctxBag, ...args);
-  const renderAdminRestockWhatsappModal = (...args) => renderAdminRestockWhatsappModalImpl(ctxBag, ...args);
-  const renderWarrantyLookupModal = (...args) => renderWarrantyLookupModalImpl(ctxBag, ...args);
-  const renderFamilyDevicesModal = (...args) => renderFamilyDevicesModalImpl(ctxBag, ...args);
+  const renderExitIntentModal = () => lazyView(LazyModals, 'exitIntent');
+  const renderCustomerRestockNotifyModal = () => lazyView(LazyModals, 'restockNotify');
+  const renderAdminRestockWhatsappModal = () => lazyView(LazyModals, 'adminRestock');
+  const renderWarrantyLookupModal = () => lazyView(LazyModals, 'warranty');
+  const renderFamilyDevicesModal = () => lazyView(LazyModals, 'family');
   const renderConfettiOverlay = (...args) => renderConfettiOverlayImpl(ctxBag, ...args);
-  const renderLoginModal = (...args) => renderLoginModalImpl(ctxBag, ...args);
-  const renderReturnRequestModal = (...args) => renderReturnRequestModalImpl(ctxBag, ...args);
-  const renderSrcChat = (...args) => renderSrcChatImpl(ctxBag, ...args);
+  const renderLoginModal = () => lazyView(LazyModals, 'login');
+  const renderReturnRequestModal = () => lazyView(LazyModals, 'returnRequest');
+  const renderSrcChat = () => null; // real impl injected by LazySourcing
   const renderSourcingBanner = (...args) => renderSourcingBannerImpl(ctxBag, ...args);
-  const renderSourcingFormModal = (...args) => renderSourcingFormModalImpl(ctxBag, ...args);
-  const renderClientSourcingSection = (...args) => renderClientSourcingSectionImpl(ctxBag, ...args);
-  const renderAdminSourcing = (...args) => renderAdminSourcingImpl(ctxBag, ...args);
-  const renderPrintModal = (...args) => renderPrintModalImpl(ctxBag, ...args);
-  const renderProductOrAdDetailModal = (...args) => renderProductOrAdDetailModalImpl(ctxBag, ...args);
-  const renderPartGroupPricesModal = (...args) => renderPartGroupPricesModalImpl(ctxBag, ...args);
-  const renderBrandManagerModal = (...args) => renderBrandManagerModalImpl(ctxBag, ...args);
-  const renderTemplateManagerModal = (...args) => renderTemplateManagerModalImpl(ctxBag, ...args);
-  const renderBrandImageModal = (...args) => renderBrandImageModalImpl(ctxBag, ...args);
-  const renderAddPartToModelModal = (...args) => renderAddPartToModelModalImpl(ctxBag, ...args);
-  const renderEditPartModal = (...args) => renderEditPartModalImpl(ctxBag, ...args);
-  const renderEditModelModal = (...args) => renderEditModelModalImpl(ctxBag, ...args);
+  const renderSourcingFormModal = () => lazyView(LazySourcing, 'form');
+  const renderClientSourcingSection = () => lazyView(LazySourcing, 'client', <PageSkeleton label="جاري التحميل..." />);
+  const renderAdminSourcing = () => lazyView(LazySourcing, 'admin', <PageSkeleton label="جاري التحميل..." />);
+  const renderPrintModal = () => lazyView(LazyProductModals, 'print');
+  const renderProductOrAdDetailModal = () => lazyView(LazyProductModals, 'detail');
+  const renderPartGroupPricesModal = () => lazyView(LazyProductModals, 'groupPrices');
+  const renderBrandManagerModal = () => lazyView(LazyProductModals, 'brandManager');
+  const renderTemplateManagerModal = () => lazyView(LazyProductModals, 'templateManager');
+  const renderBrandImageModal = () => lazyView(LazyProductModals, 'brandImage');
+  const renderAddPartToModelModal = () => lazyView(LazyProductModals, 'addPart');
+  const renderEditPartModal = () => lazyView(LazyProductModals, 'editPart');
+  const renderEditModelModal = () => lazyView(LazyProductModals, 'editModel');
 const [adminSidebarCollapsed, setAdminSidebarCollapsed] = useState(false);
 const [adminSidebarSearch, setAdminSidebarSearch] = useState('');
 const [adminCmsSubTab, setAdminCmsSubTab] = useState('ads');
@@ -12513,8 +12528,8 @@ return (
       )}
       <Toaster position="top-center" richColors closeButton />
       {/* Modals */}
-      {renderCartDrawer()}
-      {renderLoginModal()}
+      {cartDrawerOpen && renderCartDrawer()}
+      {loginModalOpen && renderLoginModal()}
       {marketplaceHostReady && (
         <ChunkErrorBoundary>
           <Suspense fallback={null}>
@@ -12522,21 +12537,21 @@ return (
           </Suspense>
         </ChunkErrorBoundary>
       )}
-      {renderReturnRequestModal()}
-      {renderPrintModal()}
+      {returnModalOrder && renderReturnRequestModal()}
+      {printModalOrder && renderPrintModal()}
       {renderGmReportPrintModal()}
-      {renderBrandManagerModal()}
-      {renderBrandImageModal()}
-      {renderTemplateManagerModal()}
-      {renderAddPartToModelModal()}
-      {renderEditPartModal()}
-      {renderEditModelModal()}
+      {brandManagerOpen && renderBrandManagerModal()}
+      {editingBrandImageFor && renderBrandImageModal()}
+      {templateManagerOpen && renderTemplateManagerModal()}
+      {addingPartToModel && renderAddPartToModelModal()}
+      {editingPartObj && renderEditPartModal()}
+      {editingModelObj && renderEditModelModal()}
       {renderAdminApproveRequestModal()}
       {renderAdminCreateClientModal()}
       {renderAdminSecurityModal()}
-      {renderProductOrAdDetailModal()}
-      {renderPartGroupPricesModal()}
-      {renderConfirmDialogModal()}
+      {selectedDetailItem && renderProductOrAdDetailModal()}
+      {partGroupPricesModalPart && renderPartGroupPricesModal()}
+      {confirmDialog && renderConfirmDialogModal()}
 
       {/* Big order-success overlay (owner request): a small toast was easy
           to miss — the customer now gets a full-screen confirmation. */}
@@ -12575,10 +12590,10 @@ return (
           </div>
         </div>
       )}
-      {renderFilterSheet()}
-      {renderSourcingFormModal()}
+      {filterSheet && renderFilterSheet()}
+      {sourcingFormOpen && renderSourcingFormModal()}
       {renderLightbox()}
-      {useFlag('spin_to_win').enabled && renderSpinToWinModal()}
+      {useFlag('spin_to_win').enabled && spinModalOpen && renderSpinToWinModal()}
       {useFlag('spin_to_win').enabled && renderFloatingSpinTrigger()}
       {appPortal !== 'admin' && getFooterConfig(siteSettings).showFloatingWhatsapp && siteSettings.whatsappUrl && cartSummary.totalQty === 0 && clientTab !== 'checkout' && (
         <a
@@ -12670,18 +12685,22 @@ return (
         </nav>
       )}
       {useFlag('live_social_proof').enabled && renderLiveSocialProofToast()}
-      {useFlag('exit_intent_popup').enabled && renderExitIntentModal()}
-      {useFlag('out_of_stock_notify').enabled && renderCustomerRestockNotifyModal()}
-      {renderAdminRestockWhatsappModal()}
-      {useFlag('warranty_lookup').enabled && renderWarrantyLookupModal()}
-      <OrderTrackingModal
+      {useFlag('exit_intent_popup').enabled && exitIntentModalOpen && renderExitIntentModal()}
+      {useFlag('out_of_stock_notify').enabled && restockNotifyModalPart && renderCustomerRestockNotifyModal()}
+      {adminRestockWhatsappPart && renderAdminRestockWhatsappModal()}
+      {useFlag('warranty_lookup').enabled && warrantyModalOpen && renderWarrantyLookupModal()}
+      {orderTrackingOpen && (
+      <Suspense fallback={null}>
+      <LazyOrderTrackingModal
         open={orderTrackingOpen}
         onClose={() => setOrderTrackingOpen(false)}
         sbCallRpcJson={sbCallRpcJson}
         localOrders={orders}
         showToast={showToast}
       />
-      {useFlag('family_saved_devices').enabled && renderFamilyDevicesModal()}
+      </Suspense>
+      )}
+      {useFlag('family_saved_devices').enabled && familyModalOpen && renderFamilyDevicesModal()}
       {renderConfettiOverlay()}
     </div>
   );
