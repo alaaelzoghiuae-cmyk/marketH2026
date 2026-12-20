@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 import {
   Sparkles, Globe, Search, Filter, Shield, DollarSign, Percent, Package,
   Check, X, AlertTriangle, RefreshCw, Plus, Trash2, Eye, Layers, Upload,
@@ -70,7 +71,7 @@ export default function AiProductSourcingAgent({
   onApplyCatalogUpdates,
   showToast
 }) {
-  const [activeView, setActiveView] = useState('command'); // command | filters_pricing | review | catalog_update | history
+  const [activeView, setActiveView] = useAdminSubTab('command', { valid: ['command','filters_pricing','review','catalog_update','history'] });
   const [instruction, setInstruction] = useState(DEFAULT_SOURCING_PRESETS[0].instruction);
   const [sourceUrlsText, setSourceUrlsText] = useState('');
   const [structuredFeedText, setStructuredFeedText] = useState('');

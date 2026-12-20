@@ -42,7 +42,7 @@ export function navParamsKey(params) {
   return Object.keys(c).sort().map(k => `${k}=${c[k]}`).join('&');
 }
 // Filter/search params: typing must not spam history — replace, don't push.
-export const FILTER_PARAM_KEYS = new Set(['q','brand','cat','model','sort','stock','quality','price','pg','mq','mmodel','mbrand','mcity','mcond','mmin','mmax','msort','gbrand','gq','gsort','rq','rbrand','rgov','rsort']);
+export const FILTER_PARAM_KEYS = new Set(['q','brand','cat','model','sort','stock','quality','price','pg','mq','mmodel','mbrand','mcity','mcond','mmin','mmax','msort','gbrand','gq','gsort','rq','rtype','rgov','rsort','lq','lbrand','larea','lpage']);
 export function navSnapshot({ portal, tab, karamboPage, adminTab, accountSubTab, cmsSlug, sub, params } = {}) {
   const p = portal === 'admin' ? 'admin' : 'storefront';
   if (p === 'admin') {
@@ -71,7 +71,7 @@ export const NAV_PARAM_OWNERSHIP = {
   home: ['qs', 'part'],
   search: ['part', 'brand', 'cat', 'model', 'q', 'sort', 'stock', 'quality', 'price', 'pg'],
   vip: ['part'], checkout: [], cms_page: ['part'],
-  karambo: ['id', 'store', 'rsub', 'lsub', 'radar', 'gtab', 'gbrand', 'gpage', 'gsort', 'gq', 'type', 'brand', 'q', 'item', 'rq', 'rbrand', 'rgov', 'rsort', 'cmp'],
+  karambo: ['id', 'store', 'rsub', 'lsub', 'radar', 'gtab', 'gbrand', 'gpage', 'gsort', 'gq', 'type', 'brand', 'q', 'item', 'rq', 'rtype', 'rgov', 'rsort', 'ca', 'cb', 'lq', 'lbrand', 'larea', 'lpage'],
   sell: ['mq', 'mbrand', 'mcity', 'mcond', 'mmodel', 'mmin', 'mmax', 'msort', 'form', 'preview'],
   account: ['mine', 'form'],
   admin: ['client', 'dossier'],

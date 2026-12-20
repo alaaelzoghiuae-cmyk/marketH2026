@@ -3,6 +3,7 @@ import {
   Search, Smartphone, Scale, X, RefreshCw, Megaphone, ChevronLeft, Globe, Sparkles, DollarSign, ShoppingCart } from 'lucide-react';
 import { fetchGlobalCatalog, fetchLiveEgyptPrice, fetchLiveNews, fetchPricesBatch } from '../services/karamboLiveClient.js';
 import { matchesPhoneSearch } from '../services/gsmarenaClient.js';
+import { useSubParam } from '../lib/subViewUrl.js';
 
 /**
  * Fast Global Phone Guide View (v22 — Instant Open, Zero 60s Freeze!)
@@ -26,10 +27,12 @@ export default function KaramboLiveGuideView({
   const nCfg = (cfg && cfg.newsCfg) || {};
   const notInEgyptLabel = gCfg.notInEgyptLabel || 'غير متوفر في مصر حالياً';
 
-  const [mode, setMode] = useState(gCfg.enableGlobalCatalog !== false ? 'global' : 'local');
-  const [query, setQuery] = useState('');
-  const [brand, setBrand] = useState('all');
-  const [page, setPage] = useState(1);
+  const [mode, setMode] = useSubParam('gtab', gCfg.enableGlobalCatalog !== false ? 'global' : 'local', { valid: ['global','local'] });
+  const [query, setQuery] = useSubParam('gq', '', { push: false });
+  const [brand, setBrand] = useSubParam('gbrand', 'all', { push: false });
+  const [pageRaw, setPageRaw] = useSubParam('gpage', '1', { push: false });
+  const page = Math.max(1, Number(pageRaw) || 1);
+  const setPage = (v) => setPageRaw(String(typeof v === 'function' ? v(page) : v));
   const [items, setItems] = useState([]);
   const [brands, setBrands] = useState(['Apple', 'Samsung', 'Xiaomi', 'Oppo', 'Realme', 'Honor', 'Vivo', 'Infinix', 'Tecno', 'Huawei', 'Google', 'OnePlus', 'Motorola', 'Nothing']);
   const [total, setTotal] = useState(0);

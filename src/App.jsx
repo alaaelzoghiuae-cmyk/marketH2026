@@ -483,7 +483,7 @@ const [karamboUi, setKaramboUi] = useState(() => {
   // ?page=guide and showed دليل الموبايلات on every refresh.)
   try {
     const snap = navSnapshotFromHash(window.location.hash);
-    return { page: snap.tab === 'karambo' && snap.karamboPage ? snap.karamboPage : 'guide', compare: [] };
+    return { page: snap.tab === 'karambo' && snap.karamboPage ? snap.karamboPage : 'guide', compare: snap.params?.cmp ? snap.params.cmp.split(',').filter(Boolean) : [], phoneId: snap.params?.id || '' };
   } catch { return { page: 'guide', compare: [] }; }
 });
 const [karamboStats, setKaramboStats] = useState(() => loadPersisted('karamboStats', { visits: {}, topPhones: {} }));
@@ -11462,6 +11462,25 @@ useEffect(() => {
     if (found) setSelectedDetailItem({ type: 'part', part: found });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(subParams || {}).part, parts]);
+// Karambo phone detail + compare selection in URL (?id=, ?cmp=a,b).
+useEffect(() => {
+    if (clientTab !== 'karambo') return;
+    if (karamboUi?.page === 'phone' && karamboUi?.phoneId && currentSubParams().id !== String(karamboUi.phoneId)) {
+      setSubParam('id', String(karamboUi.phoneId), { push: false });
+    }
+    const cmp = (karamboUi?.compare || []).join(',');
+    if ((currentSubParams().cmp || '') !== cmp) setSubParam('cmp', cmp, { push: false });
+  }, [clientTab, karamboUi?.page, karamboUi?.phoneId, (karamboUi?.compare || []).join(',')]);
+useEffect(() => {
+    if (clientTab !== 'karambo') return;
+    const prm = subParams || {};
+    if (karamboUi?.page === 'phone' && prm.id && prm.id !== karamboUi?.phoneId) {
+      setKaramboUi(p => ({ ...p, phoneId: prm.id, activeGsmPhone: p.activeGsmPhone && p.activeGsmPhone.id === prm.id ? p.activeGsmPhone : null }));
+    }
+    const cmp = prm.cmp ? prm.cmp.split(',').filter(Boolean) : [];
+    if (cmp.join(',') !== (karamboUi?.compare || []).join(',')) setKaramboUi(p => ({ ...p, compare: cmp }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navParamsKey(subParams), clientTab]);
 // Admin client dossier in URL.
 useEffect(() => {
     if (appPortal !== 'admin' || adminTab !== 'clients') return;

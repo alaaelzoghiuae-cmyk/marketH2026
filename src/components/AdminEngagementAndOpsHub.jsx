@@ -4,6 +4,7 @@ import {
   RefreshCw, Plus, Download, Send, TrendingDown, Copy, Database
 } from 'lucide-react';
 import { ensureFreshAdminJwt } from '../lib/sbAuth.js';
+import { useAdminSubTab } from '../lib/subViewUrl.js';
 import { getEgressSnapshot, resetEgressTelemetry, subscribeEgressTelemetry } from '../lib/egressTelemetry.js';
 
 export default function AdminEngagementAndOpsHub({
@@ -15,7 +16,7 @@ export default function AdminEngagementAndOpsHub({
   initialSubTab = 'reviews_qa',
   onClearClientCache = null,
 }) {
-  const [subTab, setSubTab] = useState(initialSubTab);
+  const [subTab, setSubTab] = useAdminSubTab(initialSubTab || 'reviews_qa', { valid: ['reviews_qa','price_alerts','bundles','notes_templates','turnover','egress'] });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
 

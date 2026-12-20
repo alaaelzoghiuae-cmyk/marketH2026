@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { safeHref } from '../lib/utils.jsx';
+import { useSubParam, setSubParams } from '../lib/subViewUrl.js';
 import {
   Search, Shield, Star, CheckCircle2, AlertTriangle, MapPin, Phone, Globe,
   Scale, Plus, Share2, MessageSquare, Award, TrendingUp, TrendingDown,
@@ -159,13 +160,15 @@ export default function KaramboStoreReviewsView({
   }, [approvedEntities, entries]);
 
   // View Mode: 'directory' | 'honor' | 'warning' | 'compare' | 'checker' | 'detail'
-  const [tab, setTab] = useState('directory');
-  const [activeEntityId, setActiveEntityId] = useState(null);
+  const [tab, setTab] = useSubParam('rsub', 'directory', { valid: ['directory','honor','warning','compare','checker','detail'] });
+  const [activeEntityIdRaw, setActiveEntityIdRaw] = useSubParam('store', '');
+  const activeEntityId = activeEntityIdRaw || null;
+  const setActiveEntityId = (v) => setActiveEntityIdRaw(v || '');
   const [activeExternalEntity, setActiveExternalEntity] = useState(null);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('ALL');
-  const [govFilter, setGovFilter] = useState('الكل');
-  const [sortBy, setSortBy] = useState('trust');
+  const [search, setSearch] = useSubParam('rq', '', { push: false });
+  const [typeFilter, setTypeFilter] = useSubParam('rtype', 'ALL', { push: false });
+  const [govFilter, setGovFilter] = useSubParam('rgov', 'الكل', { push: false });
+  const [sortBy, setSortBy] = useSubParam('rsort', 'trust', { push: false });
 
   // Live External Store Discovery State (Google Maps + OpenStreetMap Egypt + Trustpilot)
   const [liveStores, setLiveStores] = useState([]);
@@ -178,8 +181,8 @@ export default function KaramboStoreReviewsView({
   const [liveDetailLoading, setLiveDetailLoading] = useState(false);
 
   // Compare two stores (#10)
-  const [cmpA, setCmpA] = useState('');
-  const [cmpB, setCmpB] = useState('');
+  const [cmpA, setCmpA] = useSubParam('ca', '', { push: false });
+  const [cmpB, setCmpB] = useSubParam('cb', '', { push: false });
 
   // Phone / Social Page Scam Checker (#17) + Live Web/Directory Verification
   const [checkerQuery, setCheckerQuery] = useState('');
@@ -280,15 +283,11 @@ export default function KaramboStoreReviewsView({
   }, [tab, activeEnt?.id, googleApiKey]);
 
   const openEntity = (entOrId) => {
-    if (typeof entOrId === 'string') {
-      setActiveEntityId(entOrId);
-      setActiveExternalEntity(null);
-    } else if (entOrId && entOrId.id) {
-      setActiveEntityId(entOrId.id);
-      if (entOrId.isExternal) setActiveExternalEntity(entOrId);
-      else setActiveExternalEntity(null);
-    }
-    setTab('detail');
+    const id = typeof entOrId === 'string' ? entOrId : (entOrId && entOrId.id);
+    if (entOrId && entOrId.isExternal) setActiveExternalEntity(entOrId);
+    else setActiveExternalEntity(null);
+    // One history entry for the detail page (rsub+store together).
+    setSubParams({ rsub: 'detail', store: id || '' }, { push: true });
     setRevOpen(false);
     try { const el = document.getElementById('korombo-content-top'); const y = el ? el.getBoundingClientRect().top + window.scrollY - 120 : 0; if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y) }); } catch (e) {}
   };
@@ -574,7 +573,7 @@ export default function KaramboStoreReviewsView({
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" onClick={() => setTab('directory')} className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-surface2 border border-line text-xs font-black text-fg hover:border-[#0071E3]">
+          <button type="button" onClick={() => setSubParams({ rsub: '', store: '' }, { push: true })} className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-surface2 border border-line text-xs font-black text-fg hover:border-[#0071E3]">
             <ChevronLeft className="w-4 h-4 rotate-180" /> كل المحلات والمنصات
           </button>
           <div className="ms-auto flex flex-wrap gap-1.5">

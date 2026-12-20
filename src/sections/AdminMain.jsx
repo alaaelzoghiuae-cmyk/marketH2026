@@ -90,8 +90,7 @@ export function renderAdminDashboard(ctx) {
     const storeReviewNotifs = deriveStoreReviewNotifications(storeReviewEntries, storeReviewEntities, notifications);
     const pendingStoreReviewCount = storeReviewNotifs.length;
     const openStoreReviewsMgr = () => {
-      try { window.sessionStorage.setItem('elz_karambo_subtab', 'reviews_mgr'); } catch (e) {}
-      try { window.dispatchEvent(new CustomEvent('elz:karambo-subtab', { detail: 'reviews_mgr' })); } catch (e) {}
+      if (ctx.setAdminSubTab) ctx.setAdminSubTab('reviews_mgr');
       setAdminTab('karambo');
       setAdminNotifPanelOpen(false);
     };
