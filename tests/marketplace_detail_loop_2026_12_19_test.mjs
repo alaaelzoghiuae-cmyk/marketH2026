@@ -72,6 +72,6 @@ assert.equal(backSentinelDecision({ hash: '#/store', sentinelArmed: true }), 'ac
 assert.equal(backSentinelDecision({ hash: '#/store', sentinelArmed: false }), 'pass');
 assert.ok(isHashRoutedTabHash('#/sell/8') && !isHashRoutedTabHash('#/'));
 assert.ok(app.includes('backSentinelDecision({'), 'sentinel uses shared decision');
-assert.ok(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes("CACHE_VERSION = 'v4'"), 'SW cache bumped so fix reaches devices');
+assert.ok(/CACHE_VERSION = 'v([4-9]|\d{2,})'/.test(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')), 'SW cache bumped so fix reaches devices');
 
 console.log('marketplace_detail_loop_2026_12_19_test: OK');

@@ -111,7 +111,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 // Build marker so a stale cached bundle is identifiable from the console /
 // DOM when a fix "does not reach" a device (marketplace detail, 2026-12-19).
 if (typeof window !== 'undefined') {
-  window.__ELZ_BUILD__ = '2026-12-19-sell-sentinel-fix';
+  window.__ELZ_BUILD__ = '2026-12-20-store-review-fix';
   try { document.documentElement.setAttribute('data-elz-build', window.__ELZ_BUILD__); } catch (e) {}
 }
 

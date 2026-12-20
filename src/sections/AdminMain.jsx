@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import AdminEnterpriseSuite from '../components/AdminEnterpriseSuite.jsx';
 import { pendingAccountRequestCount } from '../lib/accountRequests.js';
+import { deriveStoreReviewNotifications, adminNotificationRoute } from '../lib/storeReviews.js';
 import { formatNotificationTime } from '../lib/notificationTime.js';
 import AdminLookPanel from '../components/AdminLookPanel.jsx';
 import { AdminThemeToggle } from '../components/AdminThemeGuard.jsx';
@@ -83,7 +84,17 @@ export function renderAdminSubTabBar(ctx, tabs, activeId, onSelect) {
 
 export function renderAdminDashboard(ctx) {
   const { accountRequests, adminAuthenticated, adminCredentials, adminLoginPass, adminLoginUser, adminMenuOpen, adminNotifPanelOpen, adminSidebarMode, adminSidebarSearch, adminTab, aiCommandOpen, brands, clients, cloudSyncStatus, cmdPaletteOpen, complaints, floatingBottomMenuOpen, fetchSparePartsSliceOnDemand, groups, handleAdminLoginSubmit, handleToggleSoundAndRequestPermission, handleUpdateOrderStatus, i18nActive, markLocalUpsert, models, notifications, openSidebarGroups, orders, parts, promoCodes, pullFromSupabaseCloud, pushToSupabaseCloud, renderAdminCatalog, renderAdminClients, renderAdminKromboPlatform, renderAdminLostPhones, renderAdminDatabaseSchema, renderAdminExecutiveReportsView, renderAdminFeatureFlagsDashboard, renderAdminGroups, renderAdminOrders, renderAdminOverview, renderAdminPromoCodes, renderAdminQuickStock, renderAdminRestockAlertsView, renderAdminReturnsAndComplaints, renderAdminSiteSettings, renderAdminSourcing, renderAdminStorefrontCms, returnsList, saveSiteSettingsImmediate, sbUpsert, setAdminAuthenticated, setAdminCmsSubTab, setAdminFlagsSubTab, setAdminLoginPass, setAdminLoginUser, setAdminMenuOpen, setAdminNewPassword, setAdminNewUsername, setAdminNotifPanelOpen, setAdminReturnsSubTab, setAdminSecurityModalOpen, setAdminSettingsSubTab, setAdminSidebarMode, setAdminSidebarSearch, setAdminSourcingSubTab, setAdminTab, setAiCommandOpen, setBulkPriceToolOpen, setCmdPaletteOpen, setFloatingBottomMenuOpen, setNotifications, setOpenAdminCards, setOpenSidebarGroups, setParts, setSmartNotifsOpen, showToast, siteSettings, smartNotifsOpen, soundAlertsEnabled, sourcingRequests, storeAds, switchPortal, toggleUiTheme, uiTheme } = ctx;
-  const { adminAuthChecking, adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession } = ctx;
+  const { adminAuthChecking, adminSession, isAdminOwner, canAdmin, renderAdminTeam, renderAdminKarambo, setAdminSession, storeReviewEntries, storeReviewEntities } = ctx;
+    // Pending Karambo store reviews are derived from the entries (deduped by
+    // review id) so they badge + notify exactly once, incl. pre-fix ones.
+    const storeReviewNotifs = deriveStoreReviewNotifications(storeReviewEntries, storeReviewEntities, notifications);
+    const pendingStoreReviewCount = storeReviewNotifs.length;
+    const openStoreReviewsMgr = () => {
+      try { window.sessionStorage.setItem('elz_karambo_subtab', 'reviews_mgr'); } catch (e) {}
+      try { window.dispatchEvent(new CustomEvent('elz:karambo-subtab', { detail: 'reviews_mgr' })); } catch (e) {}
+      setAdminTab('karambo');
+      setAdminNotifPanelOpen(false);
+    };
     const pendingReqCount = pendingAccountRequestCount(accountRequests, clients);
     const pendingRetCount = returnsList.filter(r => r.status === 'قيد المراجعة' && !r.closed).length;
     const openComplaintsCount = complaints.filter(c => c.status !== 'مغلق').length;
@@ -398,10 +409,10 @@ export function renderAdminDashboard(ctx) {
             id: 'karambo',
             label: 'كرومبو الشغلانة',
             desc: 'دليل الموبايلات وأدوات كرومبو + صحة الخدمات والإطلاق التدريجي في مكان واحد',
-            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط صحة خدمات سجلات اطلاق rollout health',
+            keywords: 'كرومبو دليل موبايلات اسعار سوق مقارنة تقسيط صحة خدمات سجلات اطلاق rollout health تقييم محلات مراجعة',
             icon: Search,
-            badge: null,
-            urgent: false
+            badge: pendingStoreReviewCount > 0 ? `${pendingStoreReviewCount} تقييم معلق` : null,
+            urgent: pendingStoreReviewCount > 0
           },
           {
             id: 'lost_phones_admin',
@@ -585,7 +596,7 @@ export function renderAdminDashboard(ctx) {
       ? allQuickTools.filter(t => `${t.label} ${t.kw}`.toLowerCase().includes(searchQ)).slice(0, 7)
       : [];
 
-    const unreadAdminNotifs = notifications.filter(n => n.target === 'admin' && !n.read).length + pendingReqCount;
+    const unreadAdminNotifs = notifications.filter(n => n.target === 'admin' && !n.read).length + pendingReqCount + pendingStoreReviewCount;
 
     // Coordinated Palette for the 5 Main Groups (Makes Distinguishing Sections Instant & Calm!)
     const groupThemes = [
@@ -1122,6 +1133,21 @@ export function renderAdminDashboard(ctx) {
                               </div>
                             </div>
                           )}
+                          {storeReviewNotifs.map(n => (
+                            <div
+                              key={n.id}
+                              onClick={openStoreReviewsMgr}
+                              className="p-3 bg-amber-500/10 hover:bg-amber-500/20 cursor-pointer transition flex items-start gap-2.5"
+                            >
+                              <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                                <Bell className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <div className="font-black text-fg text-xs">{n.title}</div>
+                                <div className="text-[11px] text-muted mt-0.5">{n.msg}</div>
+                              </div>
+                            </div>
+                          ))}
                           {notifications.filter(n => n.target === 'admin' && n.id !== 'ntf_1' && n.id !== 'ntf_2').slice(0, 15).map(n => (
                             <div
                               key={n.id}
@@ -1139,6 +1165,8 @@ export function renderAdminDashboard(ctx) {
                                   setAdminReturnsSubTab(nType === 'complaint' ? 'complaints' : 'returns');
                                 } else if (nType === 'restock_waitlist' || nType === 'restock') {
                                   setAdminTab('restock_alerts');
+                                } else if (adminNotificationRoute(nType)?.karamboSubTab) {
+                                  openStoreReviewsMgr();
                                 } else if (nType === 'price_drop' || nType === 'review' || nType === 'question' || nType === 'bundle') {
                                   setAdminTab('engagement_hub');
                                 } else if (nType === 'compatibility' || nType === 'parts_compat') {
