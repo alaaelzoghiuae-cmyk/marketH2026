@@ -41,12 +41,26 @@ export function navSnapshotsEqual(a, b) {
   return !!a && !!b && navSnapshotKey(a) === navSnapshotKey(b);
 }
 
-// Hash that represents a snapshot. Returns null when another router owns
-// the hash for that snapshot (marketplace detail/list hashes, compatibility
+// Hash that represents a snapshot — EVERY page carries its own URL so the
+// address bar visibly changes per navigation (Ala, 2026-12-20: PR #54
+// pushed entries but store/search/account/checkout/vip and every admin tab
+// all mapped to '#/' / '#/AlaaDB', so the URL never changed). Returns null
+// only when another router owns the hash (marketplace detail, compatibility
 // deep link) and history must not rewrite it.
+//
+// Route table (shareable/bookmarkable, parsed back by navSnapshotFromHash):
+//   home #/ · store #/store · search #/search · vip #/vip
+//   checkout #/checkout · account #/account/<subtab>
+//   karambo #/karambo?page=<service> · sell #/sell (detail #/sell/<id>)
+//   cms #/page/<slug> · admin #/AlaaDB (overview) · #/AlaaDB/<tab>
+const TAB_HASHES = { home: '#/', store: '#/store', search: '#/search', vip: '#/vip', checkout: '#/checkout' };
 export function hashForNavSnapshot(snap, currentHash = '') {
   if (!snap) return '#/';
-  if (snap.portal === 'admin') return '#/AlaaDB';
+  if (snap.portal === 'admin') {
+    return !snap.adminTab || snap.adminTab === 'overview'
+      ? '#/AlaaDB'
+      : `#/AlaaDB/${encodeURIComponent(snap.adminTab)}`;
+  }
   const h = String(currentHash || '');
   if (snap.tab === 'sell') return h.toLowerCase().startsWith('#/sell') ? null : '#/sell';
   if (snap.tab === 'karambo') {
@@ -54,7 +68,22 @@ export function hashForNavSnapshot(snap, currentHash = '') {
     return `#/karambo?page=${encodeURIComponent(snap.karamboPage || 'hub')}`;
   }
   if (snap.tab === 'cms_page' && snap.cmsSlug) return `#/page/${encodeURIComponent(snap.cmsSlug)}`;
-  return '#/';
+  if (snap.tab === 'account') return `#/account/${encodeURIComponent(snap.accountSubTab || 'profile')}`;
+  if (TAB_HASHES[snap.tab]) return TAB_HASHES[snap.tab];
+  return `#/${encodeURIComponent(snap.tab || 'home')}`;
+}
+
+const NAV_HASH_PREFIXES = ['#/store', '#/search', '#/vip', '#/checkout', '#/account', '#/sell', '#/karambo', '#/compatibility', '#/page', '#/alaadb', '#/admin'];
+export function isNavHash(hash) {
+  const h = String(hash || '').toLowerCase();
+  if (h === '' || h === '#' || h === '#/' || h === '#store') return true;
+  return NAV_HASH_PREFIXES.some(p => h === p || h.startsWith(p + '/') || h.startsWith(p + '?'));
+}
+
+function hashSegment(hash, prefixLen) {
+  let seg = String(hash || '').slice(prefixLen).split(/[/?]/)[0];
+  try { seg = decodeURIComponent(seg); } catch (e) {}
+  return seg.trim();
 }
 
 // Snapshot implied by a hash alone (deep link / entry without elzNav state).
@@ -62,7 +91,8 @@ export function navSnapshotFromHash(hash) {
   const h = String(hash || '');
   const lower = h.toLowerCase();
   if (lower.includes('alaadb') || lower.startsWith('#/admin')) {
-    return navSnapshot({ portal: 'admin', adminTab: 'overview' });
+    const tab = lower.startsWith('#/alaadb/') ? hashSegment(h, 9) : '';
+    return navSnapshot({ portal: 'admin', adminTab: tab || 'overview' });
   }
   if (lower.startsWith('#/sell')) return navSnapshot({ tab: 'sell' });
   if (lower.startsWith('#/karambo')) {
@@ -71,11 +101,15 @@ export function navSnapshotFromHash(hash) {
     return navSnapshot({ tab: 'karambo', karamboPage: page });
   }
   if (lower.startsWith('#/compatibility')) return navSnapshot({ tab: 'karambo', karamboPage: 'parts_compat' });
-  if (lower.startsWith('#/page/')) {
-    let slug = h.slice(7).split('?')[0];
-    try { slug = decodeURIComponent(slug); } catch (e) {}
-    return navSnapshot({ tab: 'cms_page', cmsSlug: slug });
+  if (lower.startsWith('#/page/')) return navSnapshot({ tab: 'cms_page', cmsSlug: hashSegment(h, 7) });
+  if (lower.startsWith('#/account')) {
+    const sub = lower.startsWith('#/account/') ? hashSegment(h, 10) : '';
+    return navSnapshot({ tab: 'account', accountSubTab: sub || 'profile' });
   }
+  if (lower === '#store' || lower.startsWith('#/store')) return navSnapshot({ tab: 'store' });
+  if (lower.startsWith('#/search')) return navSnapshot({ tab: 'search' });
+  if (lower.startsWith('#/vip')) return navSnapshot({ tab: 'vip' });
+  if (lower.startsWith('#/checkout')) return navSnapshot({ tab: 'checkout' });
   return navSnapshot({ tab: 'home' });
 }
 
@@ -87,7 +121,10 @@ export function navSnapshotFromHash(hash) {
 export function hashMatchesNavSnapshot(snap, hash) {
   const target = hashForNavSnapshot(snap, hash);
   if (target === null) return true; // hash router already created the entry
-  return String(hash || '') === target;
+  if (String(hash || '') === target) return true;
+  // Equivalent spellings of the same page (#/account, #store, #/AlaaDB)
+  // already created the entry via hash assignment — stamp, don't duplicate.
+  return isNavHash(hash) && navSnapshotsEqual(navSnapshotFromHash(hash), snap);
 }
 
 export function decideNavPush({ prev, next, restoringKey, initialized, currentHash, currentStateHasNav }) {
@@ -128,8 +165,7 @@ export function decidePopstate({ state, hash, currentSnap, modalOpen }) {
       ? { kind: 'pass', snap: nav.snap, idx: nav.idx }
       : { kind: 'restore', snap: nav.snap, idx: nav.idx };
   }
-  const h = String(hash || '').toLowerCase();
-  if (h.startsWith('#/sell') || h.startsWith('#/karambo') || h.startsWith('#/compatibility') || h.startsWith('#/page/')) {
+  if (isNavHash(hash) && String(hash || '') !== '' && String(hash || '') !== '#' && String(hash || '') !== '#/') {
     return { kind: 'hash', snap: navSnapshotFromHash(hash) };
   }
   if (currentSnap && (currentSnap.tab !== 'home' || currentSnap.portal === 'admin')) {

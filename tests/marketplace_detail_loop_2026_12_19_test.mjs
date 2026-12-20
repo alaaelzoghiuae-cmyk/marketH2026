@@ -32,7 +32,7 @@ assert.ok(isSellHash('#/sell/8') && !isSellHash('#/store'));
 // Marketplace preserves preview across open/back.
 const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const mp = fs.readFileSync(new URL('../src/sections/Marketplace.jsx', import.meta.url), 'utf8');
-assert.ok(app.includes("isSellHash(window.location.hash) ? 'sell' : 'home'"), 'deep link starts on sell tab');
+assert.ok(app.includes('navSnapshotFromHash(window.location.hash).tab'), 'deep link starts on hash tab (sell included)');
 assert.ok(app.includes('sellRouteDecision({'), 'guard uses shared decision');
 assert.ok(app.includes('setSellSettingsSettled(true)'), 'settings settle flag wired');
 assert.ok(mp.includes('sellDetailHash(l.public_id, window.location.hash)'), 'detail open preserves preview');
