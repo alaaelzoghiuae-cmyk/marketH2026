@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
  Search, Scale, Sparkles, Wallet, TrendingDown, Calculator, Globe, Smartphone, Bell,
  ChevronDown, Check, X, RefreshCw, Download, Trash2, Eye, EyeOff, Shield, Cpu,
@@ -38,7 +38,16 @@ function KaramboAdminPanel({ ctx }) {
  const sync = guideSyncState || { status: 'idle' };
  const lastSync = cfg.lastSync || null;
 
- const [subTab, setSubTab] = useState('bar');
+ // Deep-linkable sub-tab: admin notification / badge click sets
+ // sessionStorage + fires 'elz:karambo-subtab' (e.g. reviews_mgr).
+ const [subTab, setSubTab] = useState(() => {
+   try { return window.sessionStorage.getItem('elz_karambo_subtab') || 'bar'; } catch (e) { return 'bar'; }
+ });
+ useEffect(() => {
+   const onJump = (e) => { if (e && e.detail) setSubTab(String(e.detail)); };
+   window.addEventListener('elz:karambo-subtab', onJump);
+   return () => window.removeEventListener('elz:karambo-subtab', onJump);
+ }, []);
  const [priceDrafts, setPriceDrafts] = useState({});
  const [phoneSearch, setPhoneSearch] = useState('');
  const [expandedSvcId, setExpandedSvcId] = useState(null);

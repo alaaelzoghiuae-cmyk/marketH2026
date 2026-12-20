@@ -7,6 +7,7 @@ import { OrderTrackingModal } from './components/GrowthWidgets.jsx';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary.jsx';
 import { useSiteConfig } from './context/SiteConfigContext.jsx';
 import { backSentinelDecision, isSellHash, sellHashHasPreview, sellRouteDecision } from './lib/marketplaceRoute.js';
+import { mergeStoreReviewRows } from './lib/storeReviews.js';
 
 const LazyAdminPortal = lazy(() => import('./sections/lazy/LazyAdminPortal.jsx'));
 const LazyCheckout = lazy(() => import('./sections/lazy/LazyCheckout.jsx'));
@@ -1693,7 +1694,13 @@ const TABLE_ALLOWED_COLUMNS = {
     ],
     site_settings: [
       'id', 'settings', 'currencies', 'notifications', 'updated_at'
-    ]
+    ],
+    // Karambo store reviews (sql/58): id + data jsonb only. Without this
+    // whitelist toSnakeCaseRow emitted every UI field as a column, so the
+    // upsert failed even where the tables existed (Ala 2026-12-20).
+    store_review_entities: ['id', 'data', 'created_at', 'updated_at'],
+    store_review_entries: ['id', 'data', 'created_at', 'updated_at'],
+    store_review_questions: ['id', 'data', 'created_at', 'updated_at']
   };
 const unsupportedColumnsRef = useRef({});
 const resolveActualTableName = (name) => {
@@ -1889,6 +1896,11 @@ const toSnakeCaseRow = (row, tableName = '', rowIndex = 0) => {
       const nowStamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
       rawSnake.created_at = rawSnake.created_at || nowStamp;
       rawSnake.updated_at = rawSnake.updated_at || nowStamp;
+    } else if (realTable === 'store_review_entities' || realTable === 'store_review_entries' || realTable === 'store_review_questions') {
+      const nowIso = new Date().toISOString();
+      const validTs = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v))) ? v : null;
+      rawSnake.created_at = validTs(rawSnake.created_at) || validTs(row.createdAt) || nowIso;
+      rawSnake.updated_at = nowIso;
     } else if (realTable === 'auto_templates') {
       rawSnake.cost_price = Number(rawSnake.cost_price) || 0;
       rawSnake.base_price = Number(rawSnake.base_price) || 0;
@@ -11554,14 +11566,20 @@ const persistStoreEntities = (list) => { setStoreReviewEntities(list); try { win
 const persistStoreEntries = (list) => { setStoreReviewEntries(list); try { window.localStorage.setItem('elzoghbi_v2_storeReviewEntries', JSON.stringify(list)); } catch (e) {} };
 const persistStoreQuestions = (list) => { setStoreReviewQuestions(list); try { window.localStorage.setItem('elzoghbi_v2_storeReviewQuestions', JSON.stringify(list)); } catch (e) {} };
 
+// Karambo store reviews (Ala 2026-12-20): every submit CHECKS the server
+// result. The old code swallowed sbUpsert failures and always toasted
+// "sent for review" while the tables did not even exist (sql/58 creates
+// them) — the review lived only in that browser and no admin ever saw it.
+const storeReviewServerError = () => showToast('السيرفر ما استلمش الإرسال — اتحفظ نسخة على جهازك بس، والإدارة لسه ما شافتهوش. جرّب تاني بعد شوية.', 'error');
 const ensureStoreEntity = async (ent) => {
   if (!ent || !ent.id) return false;
   if (storeReviewEntities.some(e => e.id === ent.id)) return true;
   const cleanEnt = { ...ent, approved: true };
   const next = [cleanEnt, ...storeReviewEntities];
   persistStoreEntities(next);
-  try { await sbUpsert('store_review_entities', cleanEnt); } catch (e) {}
-  return true;
+  let ok = false;
+  try { ok = await sbUpsert('store_review_entities', cleanEnt); } catch (e) {}
+  return ok;
 };
 const submitStoreReview = async (rev) => {
   if (karamboCfg.reviewsCfg?.requireLoginToReview !== false && !currentClient) {
@@ -11575,7 +11593,9 @@ const submitStoreReview = async (rev) => {
     : rev;
   const next = [enriched, ...storeReviewEntries];
   persistStoreEntries(next);
-  try { await sbUpsert('store_review_entries', enriched); } catch (e) {}
+  let ok = false;
+  try { ok = await sbUpsert('store_review_entries', enriched); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
   showToast(enriched.status === 'pending' ? 'شكراً لتجربتك! تم استلام التقييم وسيظهر بعد مراجعة الإدارة' : 'تم نشر تجربتك بنجاح — شكراً لمساعدة غيرك!', 'success');
   return true;
 };
@@ -11597,17 +11617,25 @@ const moderateStoreReview = async (revId, patch) => {
     return target;
   });
   persistStoreEntries(next);
-  if (target) { try { await sbUpsert('store_review_entries', target); } catch (e) {} showToast('تم تحديث التقييم', 'success'); }
+  if (!target) return false;
+  let ok = false;
+  try { ok = await sbUpsert('store_review_entries', target); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
+  showToast('تم تحديث التقييم', 'success');
+  return true;
 };
 const deleteStoreReview = async (revId) => {
   persistStoreEntries(storeReviewEntries.filter(r => r.id !== revId));
-  try { await sbDelete('store_review_entries', revId); } catch (e) {}
-  showToast('تم حذف التقييم', 'info');
+  let ok = false;
+  try { ok = await sbDelete('store_review_entries', revId); } catch (e) {}
+  showToast(ok ? 'تم حذف التقييم' : 'اتحذف من جهازك بس — السيرفر ما أكدش الحذف', ok ? 'info' : 'error');
 };
 const submitStoreEntity = async (ent) => {
   const next = [ent, ...storeReviewEntities];
   persistStoreEntities(next);
-  try { await sbUpsert('store_review_entities', ent); } catch (e) {}
+  let ok = false;
+  try { ok = await sbUpsert('store_review_entities', ent); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
   showToast(ent.approved ? `تمت إضافة «${ent.name}» بنجاح` : 'تم استلام اقتراح المحل وسيظهر بعد مراجعة الإدارة', 'success');
   return true;
 };
@@ -11619,12 +11647,18 @@ const updateStoreEntity = async (entId, patch) => {
     return target;
   });
   persistStoreEntities(next);
-  if (target) { try { await sbUpsert('store_review_entities', target); } catch (e) {} showToast('تم حفظ تعديل المحل', 'success'); }
+  if (!target) return false;
+  let ok = false;
+  try { ok = await sbUpsert('store_review_entities', target); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
+  showToast('تم حفظ تعديل المحل', 'success');
+  return true;
 };
 const deleteStoreEntity = async (entId) => {
   persistStoreEntities(storeReviewEntities.filter(e => e.id !== entId));
-  try { await sbDelete('store_review_entities', entId); } catch (e) {}
-  showToast('تم حذف المحل', 'info');
+  let ok = false;
+  try { ok = await sbDelete('store_review_entities', entId); } catch (e) {}
+  showToast(ok ? 'تم حذف المحل' : 'اتحذف من جهازك بس — السيرفر ما أكدش الحذف', ok ? 'info' : 'error');
 };
 const submitStoreQuestion = async (qObj) => {
   if (karamboCfg.reviewsCfg?.requireLoginToReview !== false && !currentClient) {
@@ -11636,7 +11670,9 @@ const submitStoreQuestion = async (qObj) => {
   const enriched = currentClient ? { ...qObj, authorUserId: currentClient.id, authorName: currentClient.name || currentClient.owner || qObj.authorName } : qObj;
   const next = [enriched, ...storeReviewQuestions];
   persistStoreQuestions(next);
-  try { await sbUpsert('store_review_questions', enriched); } catch (e) {}
+  let ok = false;
+  try { ok = await sbUpsert('store_review_questions', enriched); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
   showToast('تم نشر سؤالك بنجاح', 'success');
   return true;
 };
@@ -11655,9 +11691,57 @@ const submitStoreAnswer = async (qId, ansObj) => {
     return target;
   });
   persistStoreQuestions(next);
-  if (target) { try { await sbUpsert('store_review_questions', target); } catch (e) {} showToast('تمت إضافة ردك بنجاح', 'success'); }
+  if (!target) return false;
+  let ok = false;
+  try { ok = await sbUpsert('store_review_questions', target); } catch (e) {}
+  if (!ok) { storeReviewServerError(); return false; }
+  showToast('تمت إضافة ردك بنجاح', 'success');
   return true;
 };
+// Server pull: without this, reviews submitted on another device never
+// reached the admin (state was localStorage + seed only). Runs when the
+// Karambo page or the dashboard opens; server rows win by id, local-only
+// rows are kept. Explicit column list — sbFetchTable('*') would default
+// to id-only for tables without a light-column entry.
+const storeReviewsServerPulledRef = useRef(false);
+useEffect(() => {
+  if (storeReviewsServerPulledRef.current) return;
+  if (clientTab !== 'karambo' && appPortal !== 'admin') return;
+  storeReviewsServerPulledRef.current = true;
+  let cancelled = false;
+  (async () => {
+    const cols = 'id,data,created_at,updated_at';
+    const [ents, entries, questions] = await Promise.all([
+      sbFetchTable('store_review_entities', cols, null, true).catch(() => null),
+      sbFetchTable('store_review_entries', cols, null, true).catch(() => null),
+      sbFetchTable('store_review_questions', cols, null, true).catch(() => null)
+    ]);
+    if (cancelled) return;
+    const mapRows = (rows) => Array.isArray(rows) ? rows.map(r => toCamelCaseRow(r)).filter(r => r && r.id) : [];
+    if (Array.isArray(ents) && ents.length) {
+      setStoreReviewEntities(prev => {
+        const merged = mergeStoreReviewRows(prev, mapRows(ents));
+        try { window.localStorage.setItem('elzoghbi_v2_storeReviewEntities', JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      });
+    }
+    if (Array.isArray(entries) && entries.length) {
+      setStoreReviewEntries(prev => {
+        const merged = mergeStoreReviewRows(prev, mapRows(entries));
+        try { window.localStorage.setItem('elzoghbi_v2_storeReviewEntries', JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      });
+    }
+    if (Array.isArray(questions) && questions.length) {
+      setStoreReviewQuestions(prev => {
+        const merged = mergeStoreReviewRows(prev, mapRows(questions));
+        try { window.localStorage.setItem('elzoghbi_v2_storeReviewQuestions', JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      });
+    }
+  })();
+  return () => { cancelled = true; };
+}, [clientTab, appPortal]);
 useEffect(() => {
   if (clientTab === 'sell' && (siteSettings?.enableMarketplace || (adminAuthenticated && sellAdminPreview))) setSellSessionOpen(true);
 }, [clientTab, siteSettings?.enableMarketplace, adminAuthenticated, sellAdminPreview]);
