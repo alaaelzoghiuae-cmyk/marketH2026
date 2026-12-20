@@ -26,6 +26,26 @@ function NewsImg({ art, className }) {
   return <img src={art.image} alt={art.title} loading="lazy" referrerPolicy="no-referrer" className={className} onError={() => setBroken(true)} />;
 }
 
+
+/** Honest date label: relative «منذ…» for fresh items, Cairo date otherwise.
+ *  Uses ts (epoch) when present; never shows a bare ISO day as if it were now. */
+export function formatNewsDate(art, now = Date.now()) {
+  const ts = Number(art?.ts) || (art?.date ? new Date(art.date).getTime() : 0);
+  if (!ts || isNaN(ts)) return art?.date ? String(art.date).slice(0, 10) : '';
+  const diff = now - ts;
+  const dateStr = new Date(ts).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' });
+  if (diff < 0) return dateStr;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return mins <= 1 ? 'الآن' : `منذ ${mins} دقيقة`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return hours === 1 ? 'منذ ساعة' : hours === 2 ? 'منذ ساعتين' : `منذ ${hours} ساعة`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return `أمس · ${dateStr}`;
+  if (days === 2) return `منذ يومين · ${dateStr}`;
+  if (days <= 7) return `منذ ${days} أيام · ${dateStr}`;
+  return dateStr;
+}
+
 /**
  * Editorial Magazine-Style "آخر الأخبار" Service (v22 — 100% White-Labeled)
  * Displays rewritten, structured, simplified articles with:
@@ -113,7 +133,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
             {/* Meta row */}
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-3 py-1 rounded-full bg-[#0071E3] text-white text-[11px] font-black">{activeArticle.category || 'أخبار الموبايلات'}</span>
-              {activeArticle.date && <span className="inline-flex items-center gap-1 text-xs font-bold text-muted"><Clock className="w-3.5 h-3.5" /> {activeArticle.date}</span>}
+              {(activeArticle.date || activeArticle.ts) && <span className="inline-flex items-center gap-1 text-xs font-bold text-muted"><Clock className="w-3.5 h-3.5" /> {formatNewsDate(activeArticle)}</span>}
               {activeArticle.readTimeMin && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface2 border border-line text-[11px] font-black text-muted">
                   وقت القراءة: {activeArticle.readTimeMin} دقيقة
@@ -262,7 +282,7 @@ export default function KaramboNewsView({ cfg, initialArticle = null }) {
                 {art.readTimeMin && <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[9px] font-black">{art.readTimeMin} د قراءة</span>}
               </button>
               <div className="p-4 flex flex-col gap-2.5 flex-1">
-                {(art.date || art.source) && <div className="text-[10px] font-bold text-muted flex items-center gap-2 flex-wrap">{art.date && <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {art.date}</span>}{art.source && <span className="px-1.5 py-0.5 rounded bg-surface2 border border-line">{art.source}</span>}</div>}
+                {(art.date || art.ts || art.source) && <div className="text-[10px] font-bold text-muted flex items-center gap-2 flex-wrap">{(art.date || art.ts) && <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {formatNewsDate(art)}</span>}{art.source && <span className="px-1.5 py-0.5 rounded bg-surface2 border border-line">{art.source}</span>}</div>}
                 <button type="button" onClick={() => setActiveArticle(art)} className="text-start font-black text-sm text-fg leading-snug hover:text-[#0066CC] line-clamp-2">{art.title}</button>
                 <p className="text-xs font-bold text-muted line-clamp-2 leading-relaxed">{art.excerpt}</p>
                 {Array.isArray(art.highlights) && art.highlights.length > 0 && (
