@@ -1072,7 +1072,7 @@ export function renderClientAccountPortal(ctx) {
             </div>
             <div className="h-8 w-px bg-line mx-1" />
             <button
-              onClick={() => setClientTab('store')}
+              onClick={() => setClientTab('search')}
               className="px-4 py-2.5 rounded-xl bg-go hover:brightness-110 text-go-ink text-xs font-extrabold transition shadow-xs"
             >
               + اطلب منتجات جديدة

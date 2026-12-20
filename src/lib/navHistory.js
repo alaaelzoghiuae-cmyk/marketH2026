@@ -16,16 +16,32 @@
 // Modals keep a sentinel entry on top of the current snapshot so Back
 // closes the modal first, then steps through pages.
 
+// All Karambo services (src/data/karamboConfig.js KARAMBO_SERVICES) plus
+// the hub and phone-detail views. A ?page= outside this list is not a real
+// service: fall back to the guide honestly instead of rendering blank.
+export const KARAMBO_PAGE_IDS = [
+  'hub', 'phone', 'parts_compat', 'guide', 'compare', 'reviews', 'trust',
+  'news', 'wearables', 'choose', 'radar', 'gulf', 'tradein',
+  'compatibility', 'budget', 'installment', 'lostphones',
+];
+export function validKaramboPage(page, fallback = 'hub') {
+  return KARAMBO_PAGE_IDS.includes(page) ? page : fallback;
+}
+
 export function navSnapshot({ portal, tab, karamboPage, adminTab, accountSubTab, cmsSlug } = {}) {
   const p = portal === 'admin' ? 'admin' : 'storefront';
   if (p === 'admin') {
     return { portal: p, tab: 'home', karamboPage: '', adminTab: adminTab || 'overview', accountSubTab: '', cmsSlug: '' };
   }
-  const t = tab || 'home';
+  // 'store' was never a rendered page: homeActiveNow treated it as home, so
+  // #/store direct-load/refresh showed HOME under a #/store hash. The real
+  // store/catalog page is the 'search' tab — 'store' is its alias and
+  // canonicalizes to #/search everywhere (snapshot, URL, initial state).
+  const t = tab === 'store' ? 'search' : (tab || 'home');
   return {
     portal: p,
     tab: t,
-    karamboPage: t === 'karambo' ? (karamboPage || 'hub') : '',
+    karamboPage: t === 'karambo' ? validKaramboPage(karamboPage || 'hub', 'guide') : '',
     adminTab: '',
     accountSubTab: t === 'account' ? (accountSubTab || 'profile') : '',
     cmsSlug: t === 'cms_page' ? (cmsSlug || '') : '',
@@ -49,11 +65,11 @@ export function navSnapshotsEqual(a, b) {
 // deep link) and history must not rewrite it.
 //
 // Route table (shareable/bookmarkable, parsed back by navSnapshotFromHash):
-//   home #/ · store #/store · search #/search · vip #/vip
+//   home #/ · store/search #/search (#/store alias) · vip #/vip
 //   checkout #/checkout · account #/account/<subtab>
 //   karambo #/karambo?page=<service> · sell #/sell (detail #/sell/<id>)
 //   cms #/page/<slug> · admin #/AlaaDB (overview) · #/AlaaDB/<tab>
-const TAB_HASHES = { home: '#/', store: '#/store', search: '#/search', vip: '#/vip', checkout: '#/checkout' };
+const TAB_HASHES = { home: '#/', search: '#/search', vip: '#/vip', checkout: '#/checkout' };
 export function hashForNavSnapshot(snap, currentHash = '') {
   if (!snap) return '#/';
   if (snap.portal === 'admin') {
@@ -97,7 +113,8 @@ export function navSnapshotFromHash(hash) {
   if (lower.startsWith('#/sell')) return navSnapshot({ tab: 'sell' });
   if (lower.startsWith('#/karambo')) {
     const q = h.indexOf('?');
-    const page = q >= 0 ? (new URLSearchParams(h.slice(q + 1)).get('page') || 'hub') : 'hub';
+    const rawPage = q >= 0 ? new URLSearchParams(h.slice(q + 1)).get('page') : null;
+    const page = rawPage ? validKaramboPage(rawPage, 'guide') : 'hub';
     return navSnapshot({ tab: 'karambo', karamboPage: page });
   }
   if (lower.startsWith('#/compatibility')) return navSnapshot({ tab: 'karambo', karamboPage: 'parts_compat' });
@@ -106,7 +123,7 @@ export function navSnapshotFromHash(hash) {
     const sub = lower.startsWith('#/account/') ? hashSegment(h, 10) : '';
     return navSnapshot({ tab: 'account', accountSubTab: sub || 'profile' });
   }
-  if (lower === '#store' || lower.startsWith('#/store')) return navSnapshot({ tab: 'store' });
+  if (lower === '#store' || lower.startsWith('#/store')) return navSnapshot({ tab: 'search' }); // #/store alias
   if (lower.startsWith('#/search')) return navSnapshot({ tab: 'search' });
   if (lower.startsWith('#/vip')) return navSnapshot({ tab: 'vip' });
   if (lower.startsWith('#/checkout')) return navSnapshot({ tab: 'checkout' });
