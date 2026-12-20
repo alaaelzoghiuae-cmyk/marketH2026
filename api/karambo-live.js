@@ -804,7 +804,7 @@ export function rewriteAndAnalyzeArticle({ id, rawTitle, rawExcerpt, rawHtml, im
   return {
     id, title, excerpt: cleanExcerpt, image: image || '',
     category: scrubExternalBrands(category) || 'أخبار الموبايلات',
-    date: String(date || '').slice(0, 10),
+    date: (() => { const d = date ? new Date(date) : null; return d && !isNaN(d) ? d.toISOString() : String(date || '').slice(0, 10); })(),
     readTimeMin, keyPoints, highlights, sections: blocks.slice(0, 18), karamboAnalysis
   };
 }
@@ -821,7 +821,7 @@ export function parseWpPostsToNews(posts) {
       rawHtml: p?.content?.rendered || p?.excerpt?.rendered || '',
       image: featured,
       category: terms[0]?.name || 'أخبار الموبايلات',
-      date: p.date || ''
+      date: p.date_gmt ? `${p.date_gmt}Z` : (p.date || '')
     });
   }).filter(Boolean);
 }
@@ -840,11 +840,40 @@ const NEWS_RSS_SOURCES = [
   // the publisher's page. The youm7 SectionID=332 feed was also dropped:
   // it serves sports, not technology.
 ];
-const NEWS_MOBILE_RE = /موبايل|هاتف|هواتف|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|nothing|اندرويد|أندرويد|android|ios|سماعة|سماعات|ايربودز|airpods|buds|ساعة ذكية|ساعات ذكية|smartwatch|apple watch|هونر|معالج|سناب دراجون|snapdragon|ديمنسيتي|dimensity|شحن|بطارية/i;
+// «هاتف» must not match «هاتفياً/هاتفية» (by phone / phone call): a diplomacy
+// headline «يبحثان هاتفياً العلاقات الثنائية» (Asharq, 2026-12-19) topped the
+// mobile-news feed because هاتفياً contains هاتف. Negative lookahead for ي/ى.
+const NEWS_MOBILE_RE = /موبايل|هاتف(?![يى])|هواتف|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|nothing|اندرويد|أندرويد|android|ios|سماعة|سماعات|ايربودز|airpods|buds|ساعة ذكية|ساعات ذكية|smartwatch|apple watch|معالج|سناب دراجون|snapdragon|ديمنسيتي|dimensity|شحن|بطارية/i;
+// Strong phone signal: brand/device/OS — required in the TITLE of firehose
+// (general-news) feeds, and the only thing that can rescue a politics title.
+const NEWS_STRONG_RE = /موبايل|هاتف ذكي|هواتف ذكية|جوال|آيفون|ايفون|iphone|سامسونج|samsung|galaxy|جالاكسي|شاومي|xiaomi|redmi|poco|ريدمي|ريلمي|realme|أوبو|اوبو|oppo|فيفو|vivo|هونر|honor|هواوي|huawei|انفينكس|infinix|تكنو|tecno|ون بلس|oneplus|بيكسل|pixel|موتورولا|motorola|اندرويد|أندرويد|android|\bios\b|ايربودز|airpods|ساعة ذكية|smartwatch|apple watch/i;
+// General politics/diplomacy/war titles never belong in a phone-news service
+// unless the title itself is clearly about a phone (strong signal above).
+const NEWS_POLITICS_RE = /العلاقات الثنائية|يبحثان|مباحثات|رئيس الوزراء|رئيس الجمهورية|رئيس الإمارات|وزير الخارجية|الخارجية|الحكومة|البرلمان|مجلس الوزراء|انتخابات|قمة عربية|اتفاقية سلام|وقف إطلاق النار|إسرائيل|غزة|فلسطين|أوكرانيا|حرب روسيا|الجيش|العسكري|الدبلوماس/i;
 // Hard off-topic guard, applied to TITLES of every source: general tech
 // feeds (ArabHardware especially) run server/PC/gaming stories whose bodies
 // incidentally mention «معالج» or «بطارية» and slip past the mobile filter.
-const NEWS_EXCLUDE_RE = /سيرفر|خوادم|مركز بيانات|\baws\b|\bec2\b|mini\s*pc|ميني\s*(بي\s*سي|كمبيوتر)|steam|playstation|بلايستيشن|\bxbox\b|subnautica|بيتكوين|عملات مشفرة|تداول الأسهم|بورصة/i;
+const NEWS_EXCLUDE_RE = /سيرفر|خوادم|مركز بيانات|\baws\b|\bec2\b|mini\s*pc|ميني\s*(بي\s*سي|كمبيوتر)|steam|playstation|بلايستيشن|\bxbox\b|subnautica|بيتكوين|عملات مشفرة|تداول الأسهم|بورصة|كارت شاشة|بطاقة رسومية|معالج رسومي|مبرد|مروحة تبريد|ويندوز|windows|لابتوب|كمبيوتر|حاسوب مكتبي|أقراص تخزين|قرص تخزين|\bssd\b|\bnvme\b|كاميرا مراقبة|كاميرات مراقبة/i;
+
+export function isNewsTitleRelevant(title, src = {}) {
+  const t = String(title || '');
+  if (!t) return false;
+  if (NEWS_EXCLUDE_RE.test(t)) return false;
+  if (NEWS_POLITICS_RE.test(t) && !NEWS_STRONG_RE.test(t)) return false;
+  // Firehose general-news feeds (Asharq): title must carry a strong phone
+  // signal — generic «شحن/بطارية/معالج/هاتف» alone is not enough there.
+  if (src.titleFilter && !NEWS_STRONG_RE.test(t)) return false;
+  return true;
+}
+
+// Freshness window: phone news older than a week is stale, not «آخر الأخبار»;
+// future-dated items (>1 day ahead) are feed errors. Undated items are kept
+// only from curated tech feeds (they sort last via ts=0).
+export const NEWS_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+export function isNewsFresh(ts, now = Date.now()) {
+  if (!ts) return true;
+  return ts <= now + 24 * 3600 * 1000 && ts >= now - NEWS_MAX_AGE_MS;
+}
 
 function rssTag(block, tag) {
   const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
@@ -872,9 +901,10 @@ export function parseRssToNews(xml, src) {
     // political bodies routinely contain words like «هاتفي» or «ذكاء» and were
     // leaking politics into a mobile-news service.
     const filterText = src.titleFilter ? title : text;
-    if (NEWS_EXCLUDE_RE.test(title)) continue;
+    if (!isNewsTitleRelevant(title, src)) continue;
     if (src.filter && !NEWS_MOBILE_RE.test(filterText)) continue;
     const d = pub ? new Date(pub) : null;
+    if (d && !isNaN(d) && !isNewsFresh(d.getTime())) continue;
     const art = rewriteAndAnalyzeArticle({
       id: `news_${src.id}_${Buffer.from(link || title).toString('base64').replace(/[^a-z0-9]/gi, '').slice(-14)}`,
       rawTitle: title,
@@ -988,7 +1018,7 @@ function titleKey(t) {
 
 let lastGoodNews = [];
 async function fetchLiveNews(limit = 16) {
-  const ck = `news_v33:${limit}`;
+  const ck = `news_v34:${limit}`;
   const cached = cacheGet(ck);
   if (cached) return { ok: true, articles: cached, cached: true, updatedAt: cached._t };
 
@@ -1008,7 +1038,7 @@ async function fetchLiveNews(limit = 16) {
     ...NEWS_RSS_SOURCES.map(fetchRssSource)
   ]);
 
-  const all = [...wp, ...rss.flat()];
+  const all = [...wp, ...rss.flat()].filter(a => isNewsTitleRelevant(a.title) && isNewsFresh(a.ts || 0));
   const seen = new Set();
   const uniq = [];
   for (const a of all) {
