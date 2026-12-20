@@ -94,7 +94,8 @@ await test('Client-side Secret & CSP Hardening: zero browser Telegram token call
 
 await test('Persistence & Egress Guards in Source: representation check, quota-safe sync, last-page wave guard, Realtime admin gate', async () => {
   const appSrc = fs.readFileSync(path.join(rootDir, 'src/App.jsx'), 'utf8');
-  const storeSrc = fs.readFileSync(path.join(rootDir, 'src/sections/Storefront.jsx'), 'utf8');
+  const storeSrc = fs.readFileSync(path.join(rootDir, 'src/sections/Storefront.jsx'), 'utf8')
+    + fs.readFileSync(path.join(rootDir, 'src/sections/StoreCatalog.jsx'), 'utf8');
   const adminMainSrc = fs.readFileSync(path.join(rootDir, 'src/sections/AdminMain.jsx'), 'utf8');
 
   assert.equal(appSrc.includes('resolution=merge-duplicates,return=representation'), true, 'sbUpsert must verify row representation');

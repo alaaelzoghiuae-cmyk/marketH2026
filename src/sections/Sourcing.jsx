@@ -94,23 +94,6 @@ export function renderSrcChat(ctx, req, side) {
   
 }
 
-export function renderSourcingBanner(ctx) {
-  const { i18nActive, openSourcing, siteSettings } = ctx;
-    const b = getSourcingBanner(siteSettings);
-    if (!b.active) return null;
-    const th = getAdTheme(b);
-    return (
-      <div
-        onClick={openSourcing}
-        style={{ background: th.cssGrad }}
-        className="relative rounded-[26px] overflow-hidden cursor-pointer border border-line shadow-lg hover:shadow-xl transition-all duration-300"
-      >
-        <AdContent ad={{ ...b, bannerHeight: b.bannerHeight || 'compact', linkedPartId: 'x' }} isPromoCard rtl={!i18nActive} />
-      </div>
-    );
-  
-}
-
 export function renderSourcingFormModal(ctx) {
   const { handleSrcFormImage, lang, setSourcingFormOpen, setSrcForm, setSrcSheetDrag, setSrcSheetDragging, setSrcSheetExp, siteSettings, sourcingFormOpen, srcForm, srcSheetDrag, srcSheetDragging, srcSheetExp, srcSheetStartRef, submitSourcingRequest } = ctx;
     if (!sourcingFormOpen) return null;
