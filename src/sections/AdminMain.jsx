@@ -1,4 +1,3 @@
-import { MotionKpiCard, MotionReveal, MotionTabPill } from '../lib/motionSystem.jsx';
 import { useState } from 'react';
 import AdminEnterpriseSuite from '../components/AdminEnterpriseSuite.jsx';
 import { pendingAccountRequestCount } from '../lib/accountRequests.js';
@@ -60,12 +59,11 @@ export function renderAdminSubTabBar(ctx, tabs, activeId, onSelect) {
               key={tb.id}
               type="button"
               onClick={() => onSelect(tb.id)}
-              className={`relative px-3.5 py-2.5 rounded-xl border text-xs font-extrabold flex items-center gap-2 transition-all elz-btn-tactile ${
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-extrabold flex items-center gap-2 transition-all ${
                 isAct ? pal.act : pal.idle
               }`}
             >
-              {isAct && <MotionTabPill layoutId="elz-admin-subtab-pill" className="absolute inset-0 rounded-xl ring-2 ring-white/25 pointer-events-none" />}
-              {tb.icon && <span className="text-sm relative z-10">{tb.icon}</span>}
+              {tb.icon && <span className="text-sm">{tb.icon}</span>}
               <span>{tb.label}</span>
               {tb.badge !== undefined && tb.badge !== null && (
                 <span
@@ -227,15 +225,6 @@ export function renderAdminDashboard(ctx) {
             keywords: 'ملخص احصائيات زيارات ارباح رئيسية',
             icon: TrendingUp,
             badge: null,
-            urgent: false
-          },
-          {
-            id: 'order_workflow',
-            label: 'لوحة الكانبان (سير الطلبات)',
-            desc: 'متابعة مراحل الطلبات بالسحب والتحديث السريع وتصدير CSV',
-            keywords: 'كانبان kanban سير عمل طلبات مراحل workflow',
-            icon: ClipboardList,
-            badge: newOrdersCount || null,
             urgent: false
           },
           {
@@ -1431,7 +1420,7 @@ export function renderAdminDashboard(ctx) {
               </div>
             )}
             {adminTab === 'overview' && renderAdminOverview()}
-              {adminTab === 'enterprise_ops' && <AdminEnterpriseSuite ctx={ctx} pendingStoreReviewCount={pendingStoreReviewCount} />}
+              {adminTab === 'enterprise_ops' && <AdminEnterpriseSuite ctx={ctx} />}
             {adminTab === 'bi_analytics' && (
               <BusinessIntelligenceView
                 parts={parts}
@@ -1462,7 +1451,6 @@ export function renderAdminDashboard(ctx) {
             {adminTab === 'order_workflow' && (
               <OrderWorkflowBoard
                 orders={orders}
-                clients={clients}
                 onUpdateOrderStatus={(orderId, nextStatus) => {
                   handleUpdateOrderStatus(orderId, nextStatus, false);
                 }}
@@ -2070,18 +2058,17 @@ export function renderAdminOverview(ctx) {
       <div>
         <div className="text-sm font-extrabold text-fg mb-2">محتاج اهتمامك دلوقتي</div>
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-          {shortcuts.map((sc, scIdx) => (
-            <MotionKpiCard key={sc.tab} index={scIdx}>
-              <button
-                type="button"
-                onClick={() => { setAdminTab(sc.tab); window.scrollTo({ top: 0 }); }}
-                className={`w-full h-full elz-kpi-v94 elz-btn-tactile p-4 rounded-2xl border-2 text-right ${sc.n > 0 ? toneCls[sc.tone] : 'border-line bg-surface text-muted'}`}
-              >
-                <div className="text-3xl font-black elz-num">{sc.n}</div>
-                <div className="text-sm font-extrabold mt-1">{sc.label}</div>
-                <div className="text-[11px] font-medium opacity-80">{sc.n > 0 ? sc.hint : 'مفيش حاجة'}</div>
-              </button>
-            </MotionKpiCard>
+          {shortcuts.map(sc => (
+            <button
+              key={sc.tab}
+              type="button"
+              onClick={() => { setAdminTab(sc.tab); window.scrollTo({ top: 0 }); }}
+              className={`p-4 rounded-2xl border-2 text-right transition hover:shadow-md ${sc.n > 0 ? toneCls[sc.tone] : 'border-line bg-surface text-muted'}`}
+            >
+              <div className="text-3xl font-black">{sc.n}</div>
+              <div className="text-sm font-extrabold mt-1">{sc.label}</div>
+              <div className="text-[11px] font-medium opacity-80">{sc.n > 0 ? sc.hint : 'مفيش حاجة'}</div>
+            </button>
           ))}
         </div>
       </div>
@@ -2868,7 +2855,7 @@ export function renderAdminTeam(ctx) {
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-extrabold text-muted">{teamForm.id ? 'كلمة مرور جديدة (سيبها فاضية لو مش هتغيّرها)' : 'كلمة المرور'}</label>
-              <PasswordInput value={teamForm.newPassword} onChange={e => setTeamForm({ ...teamForm, newPassword: e.target.value })} className={inputCls} placeholder={teamForm.id ? '•••••• (بدون تغيير)' : 'كلمة مرور قوية (6 أحرف على الأقل)'} dir="ltr" autoComplete="new-password" />
+              <input type="text" value={teamForm.newPassword} onChange={e => setTeamForm({ ...teamForm, newPassword: e.target.value })} className={inputCls} placeholder={teamForm.id ? '•••••• (بدون تغيير)' : 'كلمة مرور قوية'} dir="ltr" autoComplete="off" />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-extrabold text-muted">قالب جاهز (بيملأ الصلاحيات — وتقدر تعدّلها بعدها)</label>
@@ -2922,15 +2909,7 @@ export function renderAdminTeam(ctx) {
           </div>
 
           <div className="flex items-center gap-2 pt-1">
-            <button type="button" disabled={teamLoading} onClick={() => {
-                  const dn = String(teamForm.displayName || '').trim();
-                  const un = String(teamForm.username || '').trim();
-                  const pw = String(teamForm.newPassword || '').trim();
-                  if (!dn) { ctx.showToast && ctx.showToast('يرجى إدخال الاسم الظاهر للموظف', 'warning'); return; }
-                  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(un)) { ctx.showToast && ctx.showToast('اسم الدخول يجب أن يكون بالإنجليزية (3 أحرف على الأقل بدون مسافات)', 'warning'); return; }
-                  if (!teamForm.id && pw.length < 6) { ctx.showToast && ctx.showToast('يرجى إدخال كلمة مرور قوية لا تقل عن 6 أحرف للموظف الجديد', 'warning'); return; }
-                  saveTeamUser();
-                }} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1.5 transition">
+            <button type="button" disabled={teamLoading} onClick={saveTeamUser} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1.5 transition">
               <Save className="w-4 h-4" />
               {teamLoading ? 'بيحفظ...' : 'حفظ'}
             </button>
