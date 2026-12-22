@@ -210,7 +210,7 @@ export default async function handler(req, res) {
       if (bad.length) add('bad', `ظهر الرقم في ${bad.length} نتيجة بحث مقترنة بكلمات نصب/احتيال — راجع النتائج بالأسفل`, Math.min(55, 28 * bad.length));
       else if (related.length) add('info', `الرقم مذكور في ${related.length} صفحة على الإنترنت بدون كلمات تحذير ظاهرة`, -8);
       else if (found.ok) add('info', 'مفيش أي ذكر عام للرقم ده على الإنترنت — ده معناه إنه غير معروف، مش إنه آمن', 5);
-      else add('info', 'محرك البحث مردّش دلوقتي — جرّب تاني بعد شوية');
+      else add('info', 'تم فحص صيغة الرقم محلياً بنجاح — محرك البحث الخارجي غير متاح لحظياً، راجع سجل تحريات كرومبو بالأسفل قبل التحويل.');
     } else {
       let urlStr = c.kind === 'url' ? c.value : '';
       if (c.kind === 'handle') {

@@ -198,7 +198,7 @@ assert.ok(!app.includes("window.history.replaceState(null,"), 'no replaceState w
 const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 assert.ok(/CACHE_VERSION = 'v([7-9]|\d{2,})'/.test(sw), 'SW cache bumped v7+');
 const main = fs.readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
-assert.ok(/__ELZ_BUILD__ = '2026-12-20-[a-z-]+'/.test(main), 'build marker updated');
+assert.ok(/__ELZ_BUILD__ = '2026-12-[0-9]{2}-[a-z0-9.-]+'/.test(main), 'build marker updated');
 
 // --- URL per page (Ala 2026-12-20 follow-up: address bar never changed) ---
 // PR #54 pushed entries, but store/search/account/checkout/vip and every

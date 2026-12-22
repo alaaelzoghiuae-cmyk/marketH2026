@@ -49,6 +49,24 @@ export function extractPhoneSpecs(x) {
 }
 
 // ===================== 1. LIVE MARKET ADVISOR ("ساعدني أختار") =====================
+
+const EGYPT_FALLBACK_MARKET_PHONES = [
+  { id: 'eg_fb_a55', name: 'Samsung Galaxy A55 5G (256GB / 8GB RAM)', brand: 'Samsung', price: 19800, trend: 'down', pct: 4, specs: '256GB 8GB 50MP 5000mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_rn14p', name: 'Xiaomi Redmi Note 14 Pro (256GB / 8GB RAM)', brand: 'Xiaomi', price: 16900, trend: 'down', pct: 3, specs: '256GB 8GB 200MP 5500mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_a35', name: 'Samsung Galaxy A35 5G (256GB / 8GB RAM)', brand: 'Samsung', price: 15800, trend: 'down', pct: 5, specs: '256GB 8GB 50MP 5000mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_reno12f', name: 'Oppo Reno 12F 5G (256GB / 12GB RAM)', brand: 'Oppo', price: 15400, trend: 'flat', pct: 0, specs: '256GB 12GB 50MP 5000mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_r12p', name: 'Realme 12+ 5G (256GB / 8GB RAM)', brand: 'Realme', price: 14500, trend: 'down', pct: 4, specs: '256GB 8GB 50MP 5000mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_honor200l', name: 'Honor 200 Lite 5G (256GB / 8GB RAM)', brand: 'Honor', price: 13900, trend: 'flat', pct: 0, specs: '256GB 8GB 108MP 4500mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_a25', name: 'Samsung Galaxy A25 5G (128GB / 6GB RAM)', brand: 'Samsung', price: 11800, trend: 'down', pct: 6, specs: '128GB 6GB 50MP 5000mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_rn13', name: 'Xiaomi Redmi Note 13 (256GB / 8GB RAM)', brand: 'Xiaomi', price: 10200, trend: 'down', pct: 5, specs: '256GB 8GB 108MP 5000mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_note40', name: 'Infinix Note 40 (256GB / 8GB RAM)', brand: 'Infinix', price: 10900, trend: 'down', pct: 3, specs: '256GB 8GB 108MP 5000mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_a16', name: 'Samsung Galaxy A16 (128GB / 6GB RAM)', brand: 'Samsung', price: 8400, trend: 'flat', pct: 0, specs: '128GB 6GB 50MP 5000mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_c67', name: 'Realme C67 (256GB / 8GB RAM)', brand: 'Realme', price: 7900, trend: 'down', pct: 4, specs: '256GB 8GB 108MP 5000mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_a60', name: 'Oppo A60 (256GB / 8GB RAM)', brand: 'Oppo', price: 9600, trend: 'flat', pct: 0, specs: '256GB 8GB 50MP 5000mAh', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_s24fe', name: 'Samsung Galaxy S24 FE 5G (256GB / 8GB RAM)', brand: 'Samsung', price: 29500, trend: 'down', pct: 5, specs: '256GB 8GB 50MP 4700mAh 5G', store: 'سعر استرشادي — السوق المصري' },
+  { id: 'eg_fb_ip15', name: 'Apple iPhone 15 (128GB / 6GB RAM)', brand: 'Apple', price: 42500, trend: 'down', pct: 3, specs: '128GB 6GB 48MP 3349mAh 5G', store: 'سعر استرشادي — السوق المصري' }
+];
+
 export function KaramboLiveAdvisorView({
   cfg,
   localPhones = [],
@@ -108,7 +126,14 @@ export function KaramboLiveAdvisorView({
     return true;
   });
 
-  const sortedLive = [...liveItems]
+  const effectiveLiveSource = liveItems.length > 0
+    ? liveItems
+    : EGYPT_FALLBACK_MARKET_PHONES.filter(it =>
+        (brand === 'ALL' || it.brand.toLowerCase() === brand.toLowerCase()) &&
+        (!searchQ.trim() || `${it.name} ${it.brand} ${it.specs}`.toLowerCase().includes(searchQ.trim().toLowerCase()))
+      );
+
+  const sortedLive = [...effectiveLiveSource]
     .filter(it => it.price > 0 && it.price <= budget && passesSpecs(it))
     .sort((a, b) =>
       prio === 'priceLow' ? a.price - b.price

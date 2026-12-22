@@ -1,3 +1,4 @@
+import { MotionReveal } from '../lib/motionSystem.jsx';
 import { ClientAddressBookPanel, ShareCartButton, GovernorateShippingEstimator } from '../components/StorefrontFeaturesSuite.jsx';
 import { Lock, ChevronLeft, MapPin, Wallet, CreditCard, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import { getPaymentMethods } from '../lib/utils.jsx';
@@ -25,8 +26,41 @@ export function renderCheckoutView(ctx) {
       );
     }
 
+    const hasItems = Array.isArray(cartSummary?.items) && cartSummary.items.length > 0;
+    if (!hasItems) {
+      return (
+        <MotionReveal className="max-w-xl mx-auto my-12 bg-surface p-8 rounded-[28px] border border-line text-center space-y-4 shadow-lg elz-bento-card">
+          <div className="w-16 h-16 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] mx-auto flex items-center justify-center text-3xl">
+            🛒
+          </div>
+          <h2 className="text-xl font-extrabold text-fg">
+            السلة فاضية حالياً
+          </h2>
+          <p className="text-xs text-muted leading-relaxed">
+            أضف منتجات للسلة الأول عشان تقدر تراجع الفاتورة وتختار العنوان وطريقة الدفع وتأكد الطلب.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setClientTab('search')}
+              className="px-6 py-3 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-extrabold shadow-sm transition"
+            >
+              تصفح المنتجات الآن
+            </button>
+            <button
+              type="button"
+              onClick={() => setClientTab('home')}
+              className="px-5 py-3 rounded-xl bg-surface2 hover:bg-line/50 border border-line text-fg text-xs font-bold transition"
+            >
+              العودة للرئيسية
+            </button>
+          </div>
+        </MotionReveal>
+      );
+    }
+
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
+      <MotionReveal className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
         {/* Apple-Store Clean Checkout Header + Step Progress */}
         <div className="bg-surface rounded-[26px] p-5 sm:p-6 border border-line/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -86,22 +120,58 @@ export function renderCheckoutView(ctx) {
                 </label>
               </div>
 
-              <button
-                onClick={() => setCheckoutAddressChoice('custom')}
-                className="text-xs font-bold text-blue-600 hover:underline"
-              >
-                + وصّل لعنوان تاني للفاتورة دي بس
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCheckoutAddressChoice('custom');
+                    if (!customAddressText && currentClient?.address) {
+                      setCustomAddressText(currentClient.address);
+                    }
+                  }}
+                  className="text-xs font-extrabold text-[#0071E3] dark:text-[#2997FF] hover:underline"
+                >
+                  ✏️ تعديل العنوان أو التوصيل لعنوان آخر لهذه الفاتورة
+                </button>
+              </div>
 
               {checkoutAddressChoice === 'custom' && (
-                <input
-                  type="text"
-                  value={customAddressText}
-                  onChange={e => setCustomAddressText(e.target.value)}
-                  placeholder="اكتب العنوان بالتفصيل ورقم تليفون اللي هيستلم..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-line text-xs"
-                />
+                <div className="space-y-2 p-3 rounded-xl bg-surface2/70 border border-[#0071E3]/30">
+                  <label className="text-[11px] font-extrabold text-fg block">عنوان التوصيل بالتفصيل:</label>
+                  <input
+                    type="text"
+                    value={customAddressText}
+                    onChange={e => setCustomAddressText(e.target.value)}
+                    placeholder="اكتب المحافظة، المدينة، الشارع، وعلامة مميزة..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-line bg-surface text-fg text-xs font-bold"
+                  />
+                </div>
               )}
+
+              <div className="space-y-1.5 pt-2 border-t border-line/60">
+                <label className="text-[11px] font-extrabold text-fg flex items-center justify-between">
+                  <span>📞 رقم موبايل المستلم (قابل للتعديل قبل التأكيد):</span>
+                  <span className="text-[10px] text-muted font-mono">{currentClient.phone || ''}</span>
+                </label>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={ctx.checkoutReceiverPhone !== undefined ? ctx.checkoutReceiverPhone : (currentClient.phone || '')}
+                  onChange={e => {
+                    if (ctx.setCheckoutReceiverPhone) {
+                      ctx.setCheckoutReceiverPhone(e.target.value);
+                    } else {
+                      const phoneVal = e.target.value;
+                      setOrderNotes(prev => {
+                        const cleaned = String(prev || '').replace(/\[هاتف المستلم:[^\]]*\]\s*/g, '').trim();
+                        return phoneVal.trim() ? `[هاتف المستلم: ${phoneVal.trim()}] ${cleaned}`.trim() : cleaned;
+                      });
+                    }
+                  }}
+                  placeholder="01xxxxxxxxx"
+                  className="w-full px-3.5 py-2 rounded-xl border border-line bg-surface2 text-fg text-xs font-mono font-bold text-left"
+                />
+              </div>
               {(() => {
                 const sc = ctx.getSupabaseConfig ? ctx.getSupabaseConfig() : {};
                 return (
@@ -549,7 +619,7 @@ export function renderCheckoutView(ctx) {
 
               <button
                 onClick={handlePlaceOrder}
-                disabled={placingOrder}
+                disabled={placingOrder || !hasItems || Number(cartSummary?.finalPayableBase || 0) <= 0}
                 className="w-full py-3.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-5 h-5" />
@@ -558,7 +628,7 @@ export function renderCheckoutView(ctx) {
             </div>
           </div>
         </div>
-      </div>
+      </MotionReveal>
     );
   
 }
