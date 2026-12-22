@@ -21,65 +21,13 @@ export default function TrustCheckerPanel({ query, setQuery, localMatches = [], 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
 
-  const buildLocalFallbackTrustResult = (rawInput) => {
-    const q = String(rawInput || '').trim();
-    const digits = q.replace(/[^0-9+]/g, '');
-    const signals = [];
-    let riskScore = 35;
-    const isPhone = /^(\+?20|0020|0)?1[0125]\d{8}$/.test(digits);
-    const isUrl = /^https?:\/\//i.test(q) || /^[a-z0-9-]+\.[a-z]{2,}/i.test(q);
-
-    if (isPhone) {
-      const local = digits.replace(/^(\+?20|0020)/, '0');
-      const prefix = local.slice(0, 3);
-      const carrier = prefix === '010' ? 'فودافون' : prefix === '011' ? 'إي آند (اتصالات)' : prefix === '012' ? 'أورنج' : 'WE';
-      signals.push({ level: 'good', text: `رقم موبايل مصري صحيح الصيغة (${local}) — شبكة ${carrier}` });
-      signals.push({ level: 'info', text: 'تأكد قبل أي تحويل فودافون كاش أو إنستاباي من تطابق اسم صاحب المحفظة مع اسم المحل واطلب المعاينة قبل الدفع.' });
-    } else if (isUrl) {
-      const hasHttps = /^https:\/\//i.test(q);
-      signals.push({ level: hasHttps ? 'good' : 'warn', text: hasHttps ? 'الرابط يستخدم اتصال HTTPS مشفر' : 'الرابط لا يبدأ بـ https:// — توخَّ الحذر قبل إدخال أي بيانات' });
-      if (!hasHttps) riskScore += 18;
-      if (/(bit\.ly|tinyurl|t\.co|cutt\.ly|rb\.gy)/i.test(q)) {
-        signals.push({ level: 'warn', text: 'رابط مختصر يخفي الوجهة الحقيقية — لا تضغط أو تحوّل أموالاً قبل التحقق' });
-        riskScore += 22;
-      }
-    } else {
-      signals.push({ level: 'info', text: `تم فحص «${q}» محلياً ومقارنته بسجل تحريات كرومبو بالأسفل.` });
-    }
-
-    if (localMatches.length > 0) {
-      signals.push({ level: 'good', text: `تم العثور على ${localMatches.length} سجل مطابق في تحريات كرومبو — راجع التقييمات بالأسفل.` });
-      riskScore = Math.max(15, riskScore - 12);
-    } else {
-      signals.push({ level: 'warn', text: 'غير مسجّل في سجل تحريات كرومبو حتى الآن — الفحص الخارجي غير متاح لحظياً، تجنّب تحويل أي عربون مسبق.' });
-      riskScore = Math.min(75, riskScore + 10);
-    }
-
-    const verdict = riskScore >= 65 ? 'high' : riskScore >= 40 ? 'medium' : 'low';
-    const verdictText = verdict === 'high'
-      ? 'مؤشرات حذر مرتفعة — لا تحوّل أي عربون قبل التحقق المباشر'
-      : verdict === 'medium'
-      ? 'غير موثّق في السجل — يفضّل الدفع عند الاستلام والمعاينة'
-      : 'لا توجد مؤشرات خطر ظاهرة — التزم دائماً بالمعاينة عند الاستلام';
-
-    return { ok: true, verdict, verdictText, riskScore, signals, normalized: q, snippets: [] };
-  };
-
   const run = async (e) => {
     e && e.preventDefault();
     if (query.trim().length < 3 || loading) return;
     setLoading(true);
     setResult(null);
-    try {
-      const r = await checkTrust(query);
-      if (r && r.ok) {
-        setResult(r);
-      } else {
-        setResult(buildLocalFallbackTrustResult(query));
-      }
-    } catch {
-      setResult(buildLocalFallbackTrustResult(query));
-    }
+    const r = await checkTrust(query);
+    setResult(r);
     setLoading(false);
   };
   const v = result && result.ok ? VERDICT[result.verdict] || VERDICT.unknown : null;

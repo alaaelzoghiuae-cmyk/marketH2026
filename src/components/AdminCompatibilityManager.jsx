@@ -103,14 +103,7 @@ export default function AdminCompatibilityManager({ sbUrl, sbKey, showToast }) {
   }, [entries, search, filterType]);
 
   const openNewEntryForm = () => {
-    setSubTab('entries');
     setEditingEntry({ isNew: true });
-    if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        const el = document.getElementById('elz-compat-entry-form');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
-    }
     setFormType(partTypes[0]?.id || 'screens');
     setFormTitle('');
     setFormCodes('');
@@ -444,8 +437,8 @@ export default function AdminCompatibilityManager({ sbUrl, sbKey, showToast }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'entries', label: `عناصر التوافق (${loading && entries.length === 0 ? '...' : entries.length})` },
-            { id: 'types', label: `أنواع القطع (${loading && partTypes.length === 0 ? '...' : partTypes.length})` },
+            { id: 'entries', label: `عناصر التوافق (${entries.length})` },
+            { id: 'types', label: `أنواع القطع (${partTypes.length})` },
             { id: 'import', label: 'استيراد جماعي (CSV / JSON)' },
           ].map((t) => (
             <button

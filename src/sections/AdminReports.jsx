@@ -575,25 +575,6 @@ export function renderAdminExecutiveReportsView(ctx) {
                     className="w-full p-2.5 rounded-xl border border-line font-mono font-black"
                   />
                 </div>
-                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] font-bold text-muted">
-                    النطاق الحالي: <b className="font-mono text-fg">{gmReportDateFrom || '—'}</b> ← <b className="font-mono text-fg">{gmReportDateTo || '—'}</b>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (gmReportDateFrom && gmReportDateTo && gmReportDateFrom > gmReportDateTo) {
-                        ctx.showToast && ctx.showToast('تاريخ البداية يجب أن يكون قبل أو يساوي تاريخ النهاية', 'warning');
-                        return;
-                      }
-                      setGmReportPreset('custom');
-                      ctx.showToast && ctx.showToast(`تم تطبيق الفترة المحددة (${gmReportDateFrom || 'البداية'} إلى ${gmReportDateTo || 'اليوم'}) ✓`, 'success');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-black shadow-xs transition"
-                  >
-                    ✓ تطبيق الفترة المحددة
-                  </button>
-                </div>
               </div>
             </div>
 

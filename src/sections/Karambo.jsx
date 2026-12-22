@@ -1,4 +1,3 @@
-import { MotionReveal, MotionCard } from '../lib/motionSystem.jsx';
 import KromboUnifiedBar from '../components/KromboUnifiedBar.jsx';
 import React from 'react';
 import {
@@ -330,7 +329,7 @@ export function renderKaramboStrip(ctx) {
 
   const rtlUi = !(ctx.i18nActive);
   return (
-    <MotionReveal className="space-y-5"><section id="karambo-strip" aria-label={cfg.title} className="space-y-5">
+    <section id="karambo-strip" aria-label={cfg.title} className="space-y-5">
       <div className="flex items-end justify-between gap-4">
         <button type="button" onClick={() => go('hub')} aria-label={`كل خدمات ${cfg.title}`} className="flex items-center gap-4 min-w-0 text-start cursor-pointer group">
           {cfg.showMascot !== false && (
@@ -352,7 +351,7 @@ export function renderKaramboStrip(ctx) {
               key={s.id}
               type="button"
               onClick={() => go(s.id)}
-              className="elz-bento-card elz-btn-tactile group snap-start shrink-0 w-[220px] sm:w-[250px] min-h-[196px] rounded-[26px] bg-surface hover:bg-surface2 border border-line/65 hover:border-[#0071E3]/40 p-5 text-start flex flex-col shadow-xs hover:shadow-[0_18px_40px_-16px_rgba(0,113,227,0.28)]"
+              className="group snap-start shrink-0 w-[220px] sm:w-[250px] min-h-[190px] rounded-[24px] bg-surface hover:bg-surface2 p-5 text-start flex flex-col transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-14px_rgba(0,0,0,0.25)]"
             >
               <span className="flex items-start justify-between">
                 <span className={`w-12 h-12 rounded-2xl ${s.color} flex items-center justify-center shadow-sm`}><Icon className="w-6 h-6 text-white" strokeWidth={1.75} /></span>
@@ -369,7 +368,7 @@ export function renderKaramboStrip(ctx) {
         <p className="flex items-center gap-2 text-[12px] text-muted"><Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span>{cfg.disclaimer}</span></p>
       )}
       <QuickServicesBar ctx={ctx} cfg={cfg} services={getOrderedKaramboServices(cfg).filter(s => s.enabled && s.id !== 'lostphones')} icons={ICONS} renderEmbedded={(id, ui, setUi) => renderKaramboPage({ ...ctx, karamboUi: ui, setKaramboUi: setUi, __embedded: true })} />
-    </section></MotionReveal>
+    </section>
   );
 }
 
