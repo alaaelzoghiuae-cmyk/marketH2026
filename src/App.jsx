@@ -4658,17 +4658,6 @@ useEffect(() => {
     } catch (e) {}
     installGlobalArabicValidation();
   }, [lang]);
-useEffect(() => {
-    const onEsc = (e) => {
-      if (e.key !== 'Escape') return;
-      if (categoriesMenuOpen) setCategoriesMenuOpen(false);
-      if (spinModalOpen) setSpinModalOpen(false);
-      if (warrantyModalOpen) setWarrantyModalOpen(false);
-      if (confirmDialog) setConfirmDialog(null);
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [categoriesMenuOpen, spinModalOpen, warrantyModalOpen, confirmDialog]);
 const [announceBoxOpen, setAnnounceBoxOpen] = useState(false);
 const [headerCompact, setHeaderCompact] = useState(false);
 const [filterSheet, setFilterSheet] = useState(null);
@@ -6425,6 +6414,20 @@ const handleRemoveFamilyDevice = (devId, targetClientId = null) => {
     }
   };
 const [warrantyModalOpen, setWarrantyModalOpen] = useState(false);
+// Escape-to-close lives after spinModalOpen/warrantyModalOpen declarations:
+// its dependency array is evaluated during render, so referencing those
+// consts earlier throws TDZ 'Cannot access before initialization' (v9.4.0).
+useEffect(() => {
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (categoriesMenuOpen) setCategoriesMenuOpen(false);
+      if (spinModalOpen) setSpinModalOpen(false);
+      if (warrantyModalOpen) setWarrantyModalOpen(false);
+      if (confirmDialog) setConfirmDialog(null);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [categoriesMenuOpen, spinModalOpen, warrantyModalOpen, confirmDialog]);
 const [orderTrackingOpen, setOrderTrackingOpen] = useState(false);
 const [warrantyPhoneQuery, setWarrantyPhoneQuery] = useState('');
 const [warrantyServerOrders, setWarrantyServerOrders] = useState([]);
