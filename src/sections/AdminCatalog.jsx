@@ -1528,9 +1528,22 @@ export function renderAdminGroups(ctx) {
               />
               <button
                 type="submit"
-                className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold"
+                className="flex-1 px-4 py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white font-extrabold transition"
               >
                 + إنشاء
+              </button>
+              <button
+                type="button"
+                title="إلغاء ومسح الحقول"
+                onClick={() => {
+                  setNewGroupName('');
+                  setNewGroupModType('none');
+                  setNewGroupModVal(0);
+                  setNewGroupDeliveryFee(0);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-surface2 hover:bg-line/60 border border-line text-fg font-extrabold transition"
+              >
+                إلغاء
               </button>
             </div>
           </div>

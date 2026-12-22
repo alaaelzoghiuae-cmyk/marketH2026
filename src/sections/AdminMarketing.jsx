@@ -123,6 +123,13 @@ export function renderAdminPromoCodes(ctx) {
  >
  + إنشاء وتفعيل الكوبون
  </button>
+ <button
+ type="button"
+ onClick={() => setNewPromoForm({ code: '', type: 'percentage', value: 10, maxDiscountCap: 500, minOrderAmount: 0, usageLimit: 100, expiryDate: '', description: '' })}
+ className="px-4 py-2.5 rounded-xl bg-surface2 hover:bg-line/60 border border-line text-fg text-xs font-extrabold transition"
+ >
+ إلغاء وإعادة تعيين
+ </button>
  </div>
  </div>
  </form>

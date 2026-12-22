@@ -1,3 +1,4 @@
+import { MotionCard, MotionReveal, MotionTabPill, MotionCartBadge } from '../lib/motionSystem.jsx';
 import { Share2, Bell, ShoppingCart, Plus, Minus, ChevronDown, ChevronLeft, Search, Shield, Phone, User, X, RefreshCw, CheckCircle2, Truck, Sparkles, Filter, Award, Clock, MapPin } from 'lucide-react';
 import { buildHomeSectionCss } from '../lib/themeTokens.js';
 import { OR_BRAND_IMAGES } from '../orCatalogData';
@@ -133,17 +134,18 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
     const isLowStock = !isOutOfStock && part.stock > 0 && part.stock <= lowStockLimit;
 
     return (
-      <div
+      <MotionCard
         key={part.id}
+        index={cardIdx}
         onClick={() => {
           recordRecentlyViewedPart(part.id);
           setDetailImageIdx(currentImgIdx);
           setSelectedDetailItem({ type: 'part', part });
         }}
-        className={`hm-card elz-pcard elz-card-lift group bg-surface text-fg rounded-[26px] p-3.5 sm:p-5 border transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
+        className={`hm-card elz-pcard elz-pcard-v94 elz-card-lift group bg-surface text-fg rounded-[28px] p-3.5 sm:p-5 border transition-all duration-300 flex flex-col justify-between cursor-pointer h-full ${
           inCartQty > 0
-            ? 'ring-2 ring-[#0071E3] border-[#0071E3]/50'
-            : 'border-line/65 hover:border-[#0071E3]/35 hover:shadow-[0_16px_42px_-14px_rgba(0,0,0,0.16)]'
+            ? 'ring-2 ring-[#0071E3] border-[#0071E3]/60'
+            : 'border-line/65 hover:border-[#0071E3]/40'
         }`}
       >
         {/* Top Studio Product Stage */}
@@ -371,7 +373,7 @@ export function renderProductCard(ctx, part, cardIdx = 0) {
             </div>
           )}
         </div>
-      </div>
+      </MotionCard>
     );
   
 }
@@ -506,7 +508,7 @@ export function renderClientHeader(ctx) {
           hCfg.forceDarkHeader
             ? 'bg-[#161617]/95 text-white border-b border-[#38383A]'
             : 'bg-white/95 dark:bg-[#161617]/95 text-fg border-b border-slate-200/80 dark:border-[#38383A]'
-        } backdrop-blur-xl transition-colors duration-200`}
+        } elz-glass-header-v94 transition-colors duration-200`}
       >
         <div ref={headerInnerRef} className="w-full max-w-full">
           <div className={`max-w-[1380px] mx-auto px-3 sm:px-8 ${hCfg.compactHeight ? 'h-12 sm:h-14' : 'h-14 sm:h-[60px]'} flex items-center justify-between gap-2 sm:gap-4`}>
@@ -534,7 +536,7 @@ export function renderClientHeader(ctx) {
                   >
                     <span>{hCfg.homeLabel}</span>
                     {(clientTab === 'home' || clientTab === 'store') && (
-                      <span className="absolute inset-x-0 -bottom-1 h-[3px] rounded-full bg-[#0071E3] shadow-[0_0_12px_#2F6BB3]" />
+                      <MotionTabPill layoutId="elz-nav-underline" className="absolute inset-x-0 -bottom-1 h-[3px] rounded-full bg-gradient-to-l from-[#0071E3] to-[#38BDF8] shadow-[0_0_12px_rgba(0,113,227,0.55)]" />
                     )}
                   </button>
                 )}
@@ -553,7 +555,7 @@ export function renderClientHeader(ctx) {
                   >
                     <span>{hCfg.productsLabel}</span>
                     {clientTab === 'search' && storeStockFilter === 'ALL' && (
-                      <span className="absolute inset-x-0 -bottom-1 h-[3px] rounded-full bg-[#0071E3] shadow-[0_0_12px_#2F6BB3]" />
+                      <MotionTabPill layoutId="elz-nav-underline" className="absolute inset-x-0 -bottom-1 h-[3px] rounded-full bg-gradient-to-l from-[#0071E3] to-[#38BDF8] shadow-[0_0_12px_rgba(0,113,227,0.55)]" />
                     )}
                   </button>
                 )}
@@ -564,6 +566,7 @@ export function renderClientHeader(ctx) {
                     onClick={() => {
                       setStoreStockFilter('DISCOUNTS');
                       setClientTab('search');
+                      try { window.location.hash = '#/search?filter=DISCOUNTS'; } catch {}
                     }}
                     className={navLinkCls(clientTab === 'search' && storeStockFilter === 'DISCOUNTS')}
                   >
@@ -572,22 +575,24 @@ export function renderClientHeader(ctx) {
                 )}
 
                 {hCfg.showCategoriesMenu && (
-                  <div className="relative group">
+                  <div className="relative group" onMouseLeave={() => ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false)}>
                     <button
                       type="button"
-                      onClick={() => scrollToSection('vvip-categories-section')}
+                      aria-expanded={Boolean(ctx.categoriesMenuOpen)}
+                      aria-haspopup="menu"
+                      onClick={() => ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(v => !v)}
                       className={`py-2 flex items-center gap-1.5 ${
                         hCfg.forceDarkHeader ? 'text-slate-200 hover:text-white' : 'text-slate-600 dark:text-slate-300 hover:text-[#0066CC] dark:hover:text-white'
                       } transition`}
                     >
                       <span>{hCfg.categoriesLabel}</span>
-                      <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                      <ChevronDown className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 ${ctx.categoriesMenuOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-200 absolute right-0 top-full pt-2 w-60 z-50">
+                    <div className={`${ctx.categoriesMenuOpen ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0'} transition-all duration-200 absolute right-0 top-full pt-2 w-64 z-50`}>
                       <div className="bg-surface dark:bg-[#1D1D1F] border border-line dark:border-[#424245] rounded-2xl shadow-2xl p-2 space-y-1 text-xs font-extrabold">
                         <button
                           type="button"
-                          onClick={() => { setStoreStockFilter('BEST_SELLERS'); setClientTab('search'); }}
+                          onClick={() => { setStoreStockFilter('BEST_SELLERS'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=BEST_SELLERS'; } catch {} }}
                           className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
                         >
                           <span>الأكثر مبيعاً</span>
@@ -595,7 +600,7 @@ export function renderClientHeader(ctx) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); }}
+                          onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=DISCOUNTS'; } catch {} }}
                           className="w-full px-3 py-2 rounded-xl hover:bg-surface2 text-right flex items-center justify-between text-fg"
                         >
                           <span>🏷️ العروض والخصومات</span>
@@ -949,7 +954,7 @@ export function renderClientHeader(ctx) {
             )}
             <button
               type="button"
-              onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); }}
+              onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=DISCOUNTS'; } catch {} }}
               className={`px-3 py-1.5 rounded-full shrink-0 transition ${clientTab === 'search' && storeStockFilter === 'DISCOUNTS' ? 'bg-rose-600 text-white' : 'bg-surface2 text-fg border border-line'}`}
             >
               🏷️ العروض
@@ -1317,7 +1322,7 @@ export function renderHomeView(ctx) {
     return (
       <div className="elz-home elz-page-enter max-w-[1380px] mx-auto px-4 sm:px-8 py-3 sm:py-6 space-y-5 sm:space-y-16 w-full max-w-[100vw] overflow-x-hidden min-w-0">
         {/* 1. APPLE-STYLE HERO CAMPAIGN + TRUST VALUE PROPOSITION STRIP */}
-        <div data-home-sec="hero_ads" className="empty:hidden space-y-4">
+        <div data-home-sec="hero_ads" className="empty:hidden space-y-5 elz-hero-ambient">
         {siteSettings.showHomeHeroAds !== false && siteSettings.showHomeAds !== false && (
           <div className="space-y-6">
             {adsMode === ADS_MODE_CLASSIC ? (
@@ -1347,7 +1352,7 @@ export function renderHomeView(ctx) {
         )}
 
         {/* Crisp Apple-Store Value Proposition Bar */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 pt-1">
+        <MotionReveal delay={0.08} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 pt-1">
           {[
             { icon: Shield, title: 'ضمان حقيقي بالرقم', sub: 'استبدال فوري وفق سياسة الضمان', action: () => setWarrantyModalOpen && setWarrantyModalOpen(true) },
             { icon: CheckCircle2, title: 'معاينة قبل الاستلام', sub: 'افحص القطعة وتأكد من جودتها', action: () => setClientTab('search') },
@@ -1360,7 +1365,7 @@ export function renderHomeView(ctx) {
                 key={idx}
                 type="button"
                 onClick={vp.action}
-                className="group p-3.5 sm:p-4 rounded-[22px] bg-surface hover:bg-surface2 border border-line/65 hover:border-[#0071E3]/35 text-start flex items-center gap-3 transition duration-200"
+                className="elz-bento-card elz-btn-tactile group p-3.5 sm:p-4 rounded-[24px] bg-surface/95 hover:bg-surface2 border border-line/65 hover:border-[#0071E3]/45 text-start flex items-center gap-3.5 shadow-xs"
               >
                 <span className="w-10 h-10 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0 group-hover:scale-105 transition">
                   <VpIcon className="w-5 h-5" strokeWidth={1.9} />
@@ -1372,7 +1377,7 @@ export function renderHomeView(ctx) {
               </button>
             );
           })}
-        </div>
+        </MotionReveal>
 
         </div>
         {/* 1.5 KARAMBO EL-SHOGHLAANA STRIP (under the search layer) */}
@@ -2069,21 +2074,21 @@ export function renderClientFooter(ctx, isPreview = false) {
                   )}
                   {fCfg.showLinkBestSellers && (
                     <li>
-                      <button type="button" onClick={() => { setStoreStockFilter('BEST_SELLERS'); setClientTab('search'); }} className="hover:text-[#0066CC] transition">
+                      <button type="button" onClick={() => { setStoreStockFilter('BEST_SELLERS'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=BEST_SELLERS'; } catch {} }} className="hover:text-[#0066CC] transition">
                         الأكثر مبيعاً
                       </button>
                     </li>
                   )}
                   {fCfg.showLinkOffers && (
                     <li>
-                      <button type="button" onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); }} className="hover:text-[#0066CC] transition">
+                      <button type="button" onClick={() => { setStoreStockFilter('DISCOUNTS'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=DISCOUNTS'; } catch {} }} className="hover:text-[#0066CC] transition">
                         العروض والخصومات
                       </button>
                     </li>
                   )}
                   {fCfg.showLinkFavorites && (
                     <li>
-                      <button type="button" onClick={() => { setStoreStockFilter('FAVORITES'); setClientTab('search'); }} className="hover:text-[#0066CC] transition">
+                      <button type="button" onClick={() => { setStoreStockFilter('FAVORITES'); setClientTab('search'); ctx.setCategoriesMenuOpen && ctx.setCategoriesMenuOpen(false); try { window.location.hash = '#/search?filter=FAVORITES'; } catch {} }} className="hover:text-[#0066CC] transition">
                         المفضلة ({favoritePartIds.length})
                       </button>
                     </li>

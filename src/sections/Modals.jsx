@@ -1,3 +1,4 @@
+import { MotionModalBackdrop } from '../lib/motionSystem.jsx';
 import { Trash2, X, Sparkles, Bell, Shield, Lock, CheckCircle2, AlertTriangle, User, Building2, Check } from 'lucide-react';
 import { DEFAULT_REGISTRATION_TERMS, DEFAULT_REGISTRATION_TERMS_EN, PART_IMAGES } from '../data/constants.jsx';
 import { normalizeDigits } from '../lib/utils.jsx';
@@ -6,10 +7,9 @@ import { buildStoreWhatsappUrl } from '../lib/storeConfig.js';
 
 export function renderConfirmDialogModal(ctx) {
   const { confirmDialog, setConfirmDialog } = ctx;
-    if (!confirmDialog) return null;
     return (
-      <div className="fixed inset-0 bg-nav backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-        <div className="bg-surface rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-line animate-in fade-in zoom-in-95 duration-200">
+      <MotionModalBackdrop open={Boolean(confirmDialog)} onClose={() => setConfirmDialog(null)} zIndex="z-[70]" ariaLabel={confirmDialog?.title || 'تأكيد الإجراء'}>
+        {confirmDialog && (<div className="bg-surface rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-line">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
               <Trash2 className="w-6 h-6" />
@@ -39,8 +39,8 @@ export function renderConfirmDialogModal(ctx) {
               إلغاء
             </button>
           </div>
-        </div>
-      </div>
+        </div>)}
+      </MotionModalBackdrop>
     );
   
 }
@@ -52,7 +52,12 @@ export function renderSpinToWinModal(ctx) {
     const sliceDeg = 360 / slicesCount;
 
     return (
-      <div className="fixed inset-0 bg-nav/85 backdrop-blur-xs z-[160] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <MotionModalBackdrop
+        open={Boolean(spinModalOpen && siteSettings.enableSpinToWin !== false)}
+        onClose={() => setSpinModalOpen(false)}
+        zIndex="z-[160]"
+        ariaLabel="عجلة الحظ"
+      >
         <div className="bg-surface rounded-3xl max-w-lg w-full p-5 sm:p-6 border-2 border-[#0071E3] shadow-2xl space-y-4 text-center relative my-auto">
           <button
             type="button"
@@ -186,7 +191,7 @@ export function renderSpinToWinModal(ctx) {
             </button>
           )}
         </div>
-      </div>
+      </MotionModalBackdrop>
     );
   
 }
@@ -435,7 +440,12 @@ export function renderWarrantyLookupModal(ctx) {
     const defaultWarrDays = Math.max(7, Number(siteSettings.defaultWarrantyDays) || 90);
 
     return (
-      <div className="fixed inset-0 bg-nav/85 backdrop-blur-xs z-[185] flex items-center justify-center p-4">
+      <MotionModalBackdrop
+        open={Boolean(warrantyModalOpen)}
+        onClose={() => setWarrantyModalOpen(false)}
+        zIndex="z-[185]"
+        ariaLabel="فحص الضمان الإلكتروني"
+      >
         <div className="bg-surface rounded-3xl max-w-2xl w-full p-6 border border-line shadow-2xl space-y-4 text-xs max-h-[88vh] flex flex-col">
           <div className="flex items-center justify-between border-b border-line pb-3">
             <div className="flex items-center gap-2.5">
@@ -452,25 +462,42 @@ export function renderWarrantyLookupModal(ctx) {
             </button>
           </div>
 
-          <div className="flex gap-2">
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              const trimmed = String(warrantyPhoneQuery || '').trim();
+              if (!trimmed && currentClient?.phone) {
+                setWarrantyPhoneQuery(currentClient.phone);
+              } else {
+                setWarrantyPhoneQuery(trimmed);
+              }
+            }}
+            className="flex flex-wrap gap-2"
+          >
             <input
               type="text"
               dir="ltr"
               value={warrantyPhoneQuery}
               onChange={e => setWarrantyPhoneQuery(e.target.value)}
               placeholder={currentClient?.phone || 'اكتب رقم الموبايل (مثال: 01012345678) أو رقم الفاتورة INV-...'}
-              className="flex-1 p-3 rounded-xl border border-line font-mono font-black text-sm"
+              className="flex-1 min-w-[200px] p-3 rounded-xl border border-line bg-bg text-fg font-mono font-black text-sm"
             />
+            <button
+              type="submit"
+              className="px-4 py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white font-black transition"
+            >
+              فحص الآن
+            </button>
             {currentClient?.phone && warrantyPhoneQuery !== currentClient.phone && (
               <button
                 type="button"
                 onClick={() => setWarrantyPhoneQuery(currentClient.phone)}
-                className="px-3.5 py-2 rounded-xl bg-accent text-accent-ink font-black"
+                className="px-3.5 py-2.5 rounded-xl bg-surface2 hover:bg-line/60 border border-line text-fg font-black transition"
               >
-                فحص برقمي
+                استخدم رقمي المسجّل
               </button>
             )}
-          </div>
+          </form>
 
           <div className="flex-1 overflow-y-auto space-y-3">
             {cleanQ.length < 4 ? (
@@ -559,7 +586,7 @@ export function renderWarrantyLookupModal(ctx) {
             )}
           </div>
         </div>
-      </div>
+      </MotionModalBackdrop>
     );
   
 }

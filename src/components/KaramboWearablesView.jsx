@@ -189,14 +189,21 @@ function GlobalWearables({ formatMoney, onRequestOrder, cfg }) {
 // ---------------------------------------------------------------------------
 // Real store products (smart watches + earbuds/headphones) with compact filters.
 // ---------------------------------------------------------------------------
-const WATCH_RE = /ساعة|ساعات|سوار|أساور|اساور|watch|smartwatch|smart watch|band|kospet|kieslect|amazfit/i;
-const AUDIO_RE = /سماع|earbud|airpod|buds|headphone|headset|هيدفون|ايربود|neckband|earphone|airdots|tws|speaker|سبيكر/i;
+const ACCESSORY_EXCLUDE_RE = /جراب|كفر|حافظة|غلاف|استيك|ستيكر|اسكرين|اسكرينة|حماية|شاحن|كابل|وصلة|حامل|ستاند|case|cover|pouch|strap|band\s*only|protector|charger|cable|stand/i;
+const WATCH_RE = /ساعة|ساعات|سوار|أساور|اساور|watch|smartwatch|smart watch|mi band|smart band|kospet|kieslect|amazfit/i;
+const AUDIO_RE = /سماع|earbud|airpod|buds|headphone|headset|هيدفون|ايربود|neckband|earphone|airdots|tws|haylou\s*gt|jbl\s*tune|speaker|سبيكر/i;
 
 function classify(p) {
   const cat = String(p.category || '');
-  const text = `${cat} ${p.name || ''}`;
-  if (/ساعات|ساعة|أساور/.test(cat) || (WATCH_RE.test(p.name || '') && !AUDIO_RE.test(p.name || ''))) return 'watch';
-  if (/سماع/.test(cat) || AUDIO_RE.test(text)) return 'audio';
+  const name = String(p.name || '');
+  const text = `${cat} ${name}`;
+  // Exclude cases, covers, straps, protectors, and chargers from wearables/earbuds
+  if (ACCESSORY_EXCLUDE_RE.test(name)) return '';
+  // Check explicit audio/earbud keywords in product name BEFORE watch category (fixes Haylou GT1 TWS, JBL Tune, etc.)
+  if (AUDIO_RE.test(name)) return 'audio';
+  if (WATCH_RE.test(name)) return 'watch';
+  if (/سماع/.test(cat)) return 'audio';
+  if (/ساعات|ساعة|أساور/.test(cat)) return 'watch';
   return '';
 }
 

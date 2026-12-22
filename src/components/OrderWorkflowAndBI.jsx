@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { computeCanonicalOrderMetrics, resolveCanonicalOrderCustomer } from '../lib/adminMetrics.js';
 import {
   ClipboardList, Search, Download, TrendingUp, AlertTriangle, Bell, X,
   CheckCircle2, Clock, Truck, Ban, Sparkles, ArrowUpRight, Layers, Users, Package
@@ -25,21 +26,15 @@ const normalizeStage = (st) => {
   return 'تم الاستلام';
 };
 
-// Orders carry no total field — the invoice total is computed from items.
-const orderTotal = (o) => {
-  const direct = Number(o?.total || o?.grandTotal || 0);
-  if (direct > 0) return direct;
-  const itemsSum = (Array.isArray(o?.items) ? o.items : []).reduce(
-    (sum, i) => sum + (Number(i.qty) || 0) * (Number(i.unitPriceBase) || 0), 0);
-  return Math.max(0, itemsSum + (Number(o?.deliveryFeeBase) || 0) - (Number(o?.discountBase) || 0));
-};
+// Canonical invoice total shared across Orders, Kanban, AI Center, and Reports (Fixes Bug #16)
+const orderTotal = (o) => computeCanonicalOrderMetrics(o).invoiceGrandTotalBase;
 
 const orderPhone = (o) => o?.clientPhone || o?.phone || o?.customerPhone || '';
 
 /**
  * FEATURE 5 — ORDER WORKFLOW MANAGEMENT (Kanban + Table View + CSV Export)
  */
-export function OrderWorkflowBoard({ orders = [], onUpdateOrderStatus, showToast }) {
+export function OrderWorkflowBoard({ orders = [], clients = [], onUpdateOrderStatus, showToast }) {
   const [viewMode, setViewMode] = useState('kanban'); // 'kanban' | 'table'
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('ALL');
@@ -50,7 +45,8 @@ export function OrderWorkflowBoard({ orders = [], onUpdateOrderStatus, showToast
       const st = normalizeStage(o.status);
       if (stageFilter !== 'ALL' && st !== stageFilter) return false;
       if (!q) return true;
-      return `${o.id || ''} ${o.customerName || o.clientName || ''} ${orderPhone(o)} ${o.address || ''}`
+      const cust = resolveCanonicalOrderCustomer(o, clients);
+      return `${o.id || ''} ${cust.name} ${cust.phone} ${o.address || ''}`
         .toLowerCase()
         .includes(q);
     });
@@ -138,7 +134,24 @@ export function OrderWorkflowBoard({ orders = [], onUpdateOrderStatus, showToast
         </div>
       </div>
 
-      {viewMode === 'kanban' ? (
+      {filteredOrders.length === 0 ? (
+        <div className="bg-surface rounded-3xl border border-line p-10 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-surface2 text-muted mx-auto flex items-center justify-center">
+            <Search className="w-6 h-6" />
+          </div>
+          <div className="text-sm font-black text-fg">لا توجد نتائج مطابقة للبحث</div>
+          <p className="text-xs text-muted">لم يتم العثور على طلبات تطابق «{search || stageFilter}» — جرّب تعديل كلمة البحث أو إعادة ضبط الفلاتر.</p>
+          {(search || stageFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => { setSearch(''); setStageFilter('ALL'); }}
+              className="px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-extrabold transition"
+            >
+              مسح الفلاتر وعرض كل الطلبات
+            </button>
+          )}
+        </div>
+      ) : viewMode === 'kanban' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {ORDER_STAGES.filter(st => stageFilter === 'ALL' || stageFilter === st.id).map(stage => {
             const colOrders = filteredOrders.filter(o => normalizeStage(o.status) === stage.id);

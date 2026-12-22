@@ -117,7 +117,7 @@ export function MarketTermsModal({ open, onClose }) {
   return (
     <Modal open={open} onClose={onClose} title="شروط إعلانات المستخدمين — بيع عندنا" wide>
       <div className="space-y-4 text-[13.5px] leading-relaxed">
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-[12px] font-bold">{MP_LEGAL_NOTE} (إصدار: {MP_TERMS_VERSION})</div>
+        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-[12px] font-bold">{MP_LEGAL_NOTE} (الإصدار المعتمد)</div>
         {MP_TERMS_SECTIONS.map((s, i) => (<section key={s.title}><h4 className="font-black mb-1">{i + 1}. {s.title}</h4><p className="text-muted font-semibold">{s.body}</p></section>))}
         <section><h4 className="font-black mb-1">إقرارات صاحب الإعلان (إلزامية قبل النشر)</h4>
           <ol className="list-decimal ps-5 space-y-1 text-muted font-semibold">{MP_CLAUSES.map((c) => <li key={c}>{c}</li>)}</ol></section>
@@ -287,7 +287,7 @@ export function SellPhoneModal({ open, onClose, currentClient, openLogin, showTo
                 <div className="flex items-center justify-between"><span className="font-black text-sm">إقرارات وموافقة قانونية (إلزامية)</span>
                   <button type="button" onClick={() => setTermsOpen(true)} className="text-[11px] font-black text-[#0066CC] hover:underline flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> الشروط الكاملة</button></div>
                 <ol className="list-decimal ps-5 space-y-1 text-[12px] font-semibold text-muted max-h-44 overflow-y-auto pe-2">{MP_CLAUSES.map((c) => <li key={c}>{c}</li>)}</ol>
-                <label className="flex items-start gap-2 text-[13px] font-black"><input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> أقر وأوافق على جميع البنود الـ 12 أعلاه (إصدار {MP_TERMS_VERSION})</label>
+                <label className="flex items-start gap-2 text-[13px] font-black"><input type="checkbox" className="mt-1" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> أقر وأوافق على جميع البنود الـ 12 أعلاه (الإصدار المعتمد)</label>
               </div>
             )}
 

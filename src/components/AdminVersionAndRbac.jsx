@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   History, RotateCcw, ShieldCheck, Plus, Save, AlertTriangle, CheckCircle2,
-  GitCompare, Archive, Trash2, UserCheck
+  GitCompare, Archive, Trash2, UserCheck, X
 } from 'lucide-react';
 import {
   ADVANCED_RBAC_ROLES,
@@ -27,7 +27,13 @@ export function AdminVersionHistoryPanel({
     () => (scopeFilter === 'ALL' ? history : history.filter((h) => h.scope === scopeFilter)),
     [history, scopeFilter]
   );
-  const selected = useMemo(() => history.find((h) => h.id === selectedId) || filtered[0] || null, [history, filtered, selectedId]);
+  const selected = useMemo(() => (selectedId ? history.find((h) => h.id === selectedId) || null : null), [history, selectedId]);
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (e) => { if (e.key === 'Escape') setSelectedId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId]);
   const diffs = useMemo(() => (selected ? computeJsonDiff(selected.previousValue, selected.newValue) : []), [selected]);
 
   const createManualBackup = () => {
@@ -173,9 +179,19 @@ export function AdminVersionHistoryPanel({
                   <h3 className="text-sm font-black text-fg flex items-center gap-1.5"><GitCompare className="w-4 h-4 text-[#0071E3]" /> مقارنة التغييرات — {selected.label}</h3>
                   <div className="text-[11px] text-muted mt-0.5">المدير: {selected.actorName} ({selected.actorRole}) · {fmtDate(selected.createdAt)}</div>
                 </div>
-                <button type="button" onClick={() => restoreEntry(selected)} className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black inline-flex items-center gap-1.5">
-                  <RotateCcw className="w-3.5 h-3.5" /> استعادة هذه النسخة
-                </button>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => restoreEntry(selected)} className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black inline-flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5" /> استعادة هذه النسخة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    title="إغلاق مقارنة التغييرات (Esc)"
+                    className="px-3 py-2 rounded-xl bg-surface2 hover:bg-line/70 border border-line text-fg text-xs font-extrabold inline-flex items-center gap-1"
+                  >
+                    <X className="w-3.5 h-3.5" /> إغلاق
+                  </button>
+                </div>
               </div>
 
               <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-[11px] text-fg flex items-start gap-2">

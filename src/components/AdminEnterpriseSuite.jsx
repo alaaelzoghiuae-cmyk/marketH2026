@@ -40,7 +40,7 @@ function downloadCsv(filename, headers, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function AdminEnterpriseSuite({ ctx }) {
+export default function AdminEnterpriseSuite({ ctx, pendingStoreReviewCount }) {
   const parts = Array.isArray(ctx?.parts) ? ctx.parts : [];
   const orders = Array.isArray(ctx?.orders) ? ctx.orders : [];
   const clients = Array.isArray(ctx?.clients) ? ctx.clients : [];
@@ -321,7 +321,7 @@ export default function AdminEnterpriseSuite({ ctx }) {
     { id: 'analytics', label: 'تحليلات و SLA والرادار', icon: BarChart3 },
     { id: 'search', label: 'بحث شامل وتصدير', icon: Search },
     { id: 'bulk', label: 'تعديل جماعي للمنتجات', icon: Layers },
-    { id: 'shops', label: `مراجعة المحلات (${pendingAccountRequestCount(accountRequests, ctx?.clients || [])})`, icon: Store },
+    { id: 'shops', label: `مراجعة المحلات (${typeof pendingStoreReviewCount === 'number' ? pendingStoreReviewCount : pendingAccountRequestCount(accountRequests, ctx?.clients || [])})`, icon: Store },
     { id: 'notifs', label: `مركز الإشعارات (${adminNotifs.filter(n => !n.read && !n.archived).length})`, icon: Bell },
     { id: 'audit', label: `سجل التدقيق (${auditLogs.length})`, icon: ShieldCheck },
     { id: 'ops', label: 'التحكم و RBAC والملاحظات', icon: Sliders },

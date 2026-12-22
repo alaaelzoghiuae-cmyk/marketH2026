@@ -7,7 +7,7 @@
 // Bump CACHE_VERSION whenever this file's strategy changes; activate()
 // deletes every cache that is not the current version.
 
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const STATIC_CACHE = `elzoghbi-static-${CACHE_VERSION}`;
 const SHELL_CACHE = `elzoghbi-shell-${CACHE_VERSION}`;
 const SHELL_URLS = ['/', '/manifest.json', '/favicon.svg', '/elzoghbi-emblem.webp'];
